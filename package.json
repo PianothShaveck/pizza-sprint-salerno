@@ -1,0 +1,10 @@
+{
+  "name": "pizza-sprint-salerno",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node test/guida.mjs && node test/gioco.mjs && node test/turni.mjs && node test/pizzerie.mjs"
+  }
+}

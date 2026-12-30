@@ -1,0 +1,13 @@
+node_modules/
+__pycache__/
+.venv/
+.env
+.env.*
+.DS_Store
+tools/map/sud.pbf
+tools/map/raw.json
+tools/map/salerno.json
+tools/map/checksclip.json
+tools/map/conparcheggi.json
+tools/map/relief.json
+tools/map/terrain/w450*_s10/

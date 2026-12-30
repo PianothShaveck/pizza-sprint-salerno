@@ -1,0 +1,6 @@
+osmium
+shapely>=2
+networkx
+numpy
+scipy
+rasterio
