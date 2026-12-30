@@ -1,5 +1,5 @@
 import * as T from './three.module.js'
-import {Batch,tela,texture} from './forme.js'
+import {Part,tela,texture} from './forme.js'
 import {clamp,mix,sin,cos,PI} from './corsa.js'
 
 // Project a delivery decal onto the same four-metre grid and diagonals as
@@ -56,15 +56,44 @@ export class StopZone {
  }
 }
 
-// Keep the speaker centred just to the side of the rider at any aspect
-// ratio. The previous fixed aim point cropped the face on narrow phones.
-export function frameExchange(cam,r,Y,actor,side,landscape,clearance){
+// Choose a visible kerb outside the union of the road strips, not the
+// centreline of an arbitrary incident edge. Keep out of walls at junctions.
+export function meetingSpot(r,city){
  const hd=r.heading,fx=sin(hd),fz=-cos(hd),nx=cos(hd),nz=sin(hd);
- const behind=Math.max(.82,Math.min(landscape?2.77:2.55,clearance-.28));
- const x=r.x-fx*behind+nx*.14*side,z=r.z-fz*behind+nz*.14*side;
- const y=Math.max(Y(x,z)+.91,r.y+1.52-r.slope*behind);
+ const edges=r.net.streetAt(r.x,r.z);
+ let best,score=Infinity;
+ for(const side of [1,-1])for(const along of [1.32,2.1,.64]){
+  for(let shift=1;shift<=5.4;shift+=.2){
+   const dx=fx*along+side*nx*shift,dz=fz*along+side*nz*shift;
+   const x=r.x+dx,z=r.z+dz,len=Math.hypot(dx,dz);
+   if(city.clearance(r.x,r.z,dx/len,dz/len,len+.46)<len+.44)continue;
+   let gap=Infinity;
+   for(const e of edges){
+    const u=x-e.a.x,v=z-e.a.z,s=clamp(e.dx*u+e.dz*v,0,e.l);
+    gap=Math.min(gap,Math.hypot(u-e.dx*s,v-e.dz*s)-e.w/2)
+   }
+   const cost=(gap<.32?7-gap:0)+shift+Math.abs(along-1.32)*.86+(side<0?.16:0);
+   if(cost<score){score=cost;best={side,along,shift}}
+   if(gap>=.32)break
+  }
+ }
+ return best||{side:1,along:1.32,shift:1.06}
+}
+
+// Pivot around the rider as the distance to the kerb changes. A fixed
+// camera aimed down the road crops the speaker on narrow phones.
+export function frameExchange(cam,r,Y,actor,side,landscape,city){
+ // Frame around the rear delivery case. When the customer is several
+ // metres to one side it can otherwise hide the hands and the pizza.
+ const ax=r.x-.72*sin(r.heading),az=r.z+.72*cos(r.heading);
+ const length=Math.hypot(actor.x-ax,actor.z-az);
+ const angle=Math.atan2(actor.x-ax,az-actor.z)-side*Math.asin(Math.min(.8,(landscape?1.18:.92)/length));
+ const bx=-sin(angle),bz=cos(angle),lateral=side*(landscape?.59:.46);
+ const behind=Math.max(.82,Math.min(landscape?2.77:2.55,city.clearance(ax,az,bx,bz,3.2)-.38));
+ const x=ax+bx*behind+bz*lateral,z=az+bz*behind-bx*lateral;
+ const y=Y(x,z)+1.52;
  const dx=actor.x-x,dz=actor.z-z,dist=Math.hypot(dx,dz);
- const vertical=Math.max(landscape?.423:.539,1.53/dist,.95/(dist*cam.aspect));
+ const vertical=Math.max(landscape?.291:.329,(landscape?1.73:2.12)/dist,.96/(dist*cam.aspect));
  const horizontal=vertical*cam.aspect;
  const yaw=Math.atan2(dx,-dz)-side*Math.atan((landscape?.115:.178)*horizontal);
  const pitch=Math.atan2(y-actor.y-.9,dist)+Math.atan((landscape?.075:.155)*vertical);
@@ -74,27 +103,6 @@ export function frameExchange(cam,r,Y,actor,side,landscape,clearance){
 
 // One small, jointed character per regular. All parts use a common material
 // and the meshes are retained between deliveries.
-class Part extends Batch {
- oval(x,y,z,rx,ry,rz,col,n=8){
-  this.loft(x,y,z,[
-   [-ry,.1*rx,.1*rz],[-.65*ry,rx*.78,rz*.78],[0,rx,rz],
-   [.65*ry,rx*.78,rz*.78],[ry,.1*rx,.1*rz]
-  ],col,n)
- }
- loft(x,y,z,rows,col,n=8){
-  let prev;
-  for(const [h,a,b] of rows){
-   const next=[];
-   for(let j=0;j<n;j++){
-    const theta=2*PI*j/n;next.push([x+a*cos(theta),y+h,z+b*sin(theta)])
-   }
-   if(prev)for(let j=0;j<n;j++){
-    let k=(j+1)%n;this.quad(prev[j],next[j],next[k],prev[k],col)
-   }
-   prev=next
-  }
- }
-}
 const ivory=0xfff3d9,ink=0x1d2634;
 export function customer(variant){
  const [skin,hair,top,accent,jeans]=[

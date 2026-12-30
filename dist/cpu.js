@@ -135,17 +135,31 @@ export class CPURenderer {
   }
   background(bg){
     if(bg?.isTexture && bg.image) {
-      if(!this.sky || this.sky.tex!==bg || this.sky.version!==bg.version) {
+      const {x:u,y:v}=bg.offset,{x:s,y:t}=bg.repeat;
+      if(!this.sky || this.sky.tex!==bg || this.sky.version!==bg.version ||
+         u!==this.sky.u || v!==this.sky.v || s!==this.sky.s || t!==this.sky.t) {
         if(!this.skySource||this.skySource.tex!==bg||this.skySource.version!==bg.version){
           this.skySource={tex:bg,version:bg.version,source:readTexture(bg,false).mip[0]};
         }
         const {w,h,words:src}=this.skySource.source;
-        const dst=new Uint32Array(this.w*this.h);
-        for(let y=0, p=0; y<this.h; y++) {
-          const row=Math.min(h-1,Math.floor((y+0.5)*h/this.h))*w;
-          for(let x=0; x<this.w; x++) dst[p++]=src[row+Math.floor((x+0.5)*w/this.w)]|0xff000000;
+        // Match the horizontal panorama transform used by WebGL. Keeping
+        // one row lookup table avoids a modulo per pixel and frame-sized
+        // allocations when the rider turns their head.
+        const sky=this.sky??={dst:new Uint32Array(this.w*this.h),cols:new Uint32Array(this.w)};
+        const {dst,cols}=sky;
+        const repeat=bg.wrapS===T.RepeatWrapping;
+        for(let x=0;x<this.w;x++){
+          const a=u+(x+.5)*s/this.w;
+          cols[x]=Math.floor(w*(repeat?a-Math.floor(a):Math.max(0,Math.min(1-1/w,a))));
         }
-        this.sky={tex:bg,version:bg.version,dst};
+        let last=-1;
+        for(let y=0, p=0; y<this.h; y++) {
+          const row=Math.max(0,Math.min(h-1,Math.floor(h*(1-v-t+(y+.5)*t/this.h))))*w;
+          if(row===last){dst.copyWithin(p,p-this.w,p);p+=this.w;continue}
+          for(let x=0; x<this.w; x++) dst[p++]=src[row+cols[x]]|0xff000000;
+          last=row;
+        }
+        sky.tex=bg;sky.version=bg.version;sky.u=u;sky.v=v;sky.s=s;sky.t=t;
       }
       this.rgba.set(this.sky.dst);
     } else {

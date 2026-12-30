@@ -56,16 +56,17 @@ export class Batch{
 }
 // Four different bays wrap horizontally. Eight rows share one draw call
 // per tile, from the historic quarter to the apartments in Pastena.
-export function facade(shop=false){
- const c=tela(1024,shop?1024:2048),R=rng(7952);
+export function facade(shop=false,dusk=false,material=null){
+ const c=material?material.map.image.getContext('2d'):tela(1024,shop?1024:2048),R=rng(7952);
  const rect=(x,y,w,h,t)=>{c.fillStyle=t;c.fillRect(x,y,w,h)};
  const arch=(x,y,w,h,t)=>{
   c.beginPath();c.arc(x+w/2,y+w/2,w/2,PI,PI*2);c.lineTo(x+w,y+h);c.lineTo(x,y+h);c.closePath();c.fillStyle=t;c.fill()
  };
  const glass=(x,y,w,h,k)=>{
   let gradient=c.createLinearGradient(0,y,0,y+h);
-  gradient.addColorStop(0,['#76a3b8','#8ca7b2','#548496','#99bbca'][k%4]);
-  gradient.addColorStop(.38,'#4e707e');gradient.addColorStop(1,'#243444');
+  const lit=dusk&&(shop||k%3===1);
+  gradient.addColorStop(0,lit?'#ffcd72':dusk?'#835773':['#76a3b8','#8ca7b2','#548496','#99bbca'][k%4]);
+  gradient.addColorStop(.38,lit?'#fff5b4':dusk?'#423e66':'#4e707e');gradient.addColorStop(1,lit?'#ed8441':'#243444');
   rect(x,y,w,h,gradient);
   rect(x+2,y+2,w-4,h*.12,'#10263266');
   rect(x+w*.16,y,3,h,'#cee5e84f');rect(x+w*.72,y,w*.2,h,'#effbdd21');
@@ -173,46 +174,74 @@ export function facade(shop=false){
   }
   c.restore()
  }
+ if(material){material.map.needsUpdate=true;return material}
  return new T.MeshLambertMaterial({vertexColors:true,map:texture(c,true),side:T.DoubleSide})
 }
 export function sky(dusk=false){
- let c=tela(1536,768),g=c.createLinearGradient(0,0,0,515);
- g.addColorStop(0,dusk?'#6258ae':'#278be1');g.addColorStop(.30,dusk?'#c880a3':'#69c6fa');g.addColorStop(.56,dusk?'#ffba88':'#b5e1f4');g.addColorStop(.85,dusk?'#ffe5ac':'#ffe9cb');g.addColorStop(1,'#e5e3d6');c.fillStyle=g;c.fillRect(0,0,1536,768);
- let R=rng(453);
- for(let [x,y,a] of [[85,84,.8],[434,173,.47],[1240,121,1],[842,218,.35],[1339,204,.48],[215,210,.36]]){
-  c.save();c.translate(x,y);c.scale(a,a*.68);
-  for(let i=0;i<34;i++){
-   let dx=R()*340-170,h=(1-Math.abs(dx)/180);
-   c.beginPath();c.ellipse(dx,R()*17-h*23,40+R()*50,7+R()*45*h,0,0,7);c.fillStyle='rgba(255,255,255,'+(.035+R()*.12)+')';c.fill()
+ const c=tela(2048,768),g=c.createLinearGradient(0,0,0,403),R=rng(453);
+ g.addColorStop(0,dusk?'#282752':'#195eb2');
+ g.addColorStop(.51,dusk?'#59498e':'#2a9ae0');
+ g.addColorStop(.74,dusk?'#c35d88':'#65c6f4');
+ g.addColorStop(.88,dusk?'#ff9569':'#a0dbf5');
+ g.addColorStop(1,dusk?'#ffda9d':'#dceff5');
+ c.fillStyle=g;c.fillRect(0,0,2048,768);
+ // One panorama, oriented west-southwest toward the gulf.
+ const sx=220,sy=dusk?331:119;
+ let glow=c.createRadialGradient(sx,sy,7,sx,sy,149);
+ glow.addColorStop(0,'#ffffe4');glow.addColorStop(.18,'#ffecaca8');glow.addColorStop(1,'#ffda8500');
+ c.fillStyle=glow;c.fillRect(sx-154,sy-154,308,308);
+ c.fillStyle='#fffee2';c.beginPath();c.arc(sx,sy,dusk?13:9,0,2*PI);c.fill();
+ for(let i=0;i<34;i++){
+  const x=75+R()*1898,y=136+R()*229,a=.33+R()*.74;
+  c.save();c.translate(x,y);c.scale(a,a*(.34+R()*.38));
+  for(let j=0;j<12;j++){
+   const dx=R()*98-49,k=1-Math.abs(dx)/55,h=(8+R()*18)*k;
+   c.beginPath();c.ellipse(dx,-.72*h,17+R()*15,h,0,0,2*PI);
+   c.fillStyle=dusk?'#ffe4b52d':'#fffcf340';c.fill()
   }c.restore()
  }
- return texture(c)
+ const t=texture(c);t.wrapS=T.RepeatWrapping;return t
 }
-export function palm(b,x,y,z,h,rand){
+export function palm(b,x,y,z,h,rand,detailed=true){
  const a=rand()*.65-.32,tx=x+a,tz=z+a*.6;
  b.pole(x,y-.25,z,.235,h+.25,0x966746,.15,tx,tz);
- for(let j=0;j<6;j++)b.pole(x+a*j/6,y+h*j/6,z+a*j/10,.24-j*.013,.10,0x77523e,.24-j*.013);
- b.ball(tx,y+h-.3,tz,.45,.67,.46,0x916238);
- for(let i=0;i<14;i++){
+ if(detailed){
+  for(let j=0;j<6;j++)b.pole(x+a*j/6,y+h*j/6,z+a*j/10,.24-j*.013,.10,0x77523e,.24-j*.013);
+  b.ball(tx,y+h-.3,tz,.45,.67,.46,0x916238);
+ }
+ for(let i=0;i<(detailed?14:10);i++){
   let t=i*2.4,a=cos(t),e=sin(t),l=1.6+rand()*1.7,f=i<5?1.1:i<10?.53:.06,
   col=[0x239053,0x458c3d,0x77ae3e,0x277746,0x328545,0x97bd3c,0x326940][i%7],
   p=[tx,y+h,tz],m=[tx+a*l*.54,y+h+f*1.35+.24,tz+e*l*.54],q=[tx+a*l,y+h+f*2-1.08,tz+e*l];
   for(let s of [-1,1]){
    let w=[m[0]-e*.38*s,m[1]-.17,m[2]+a*.38*s];b.tri(p,m,w,col);b.tri(w,m,q,col);
-   if(i%2===0)for(let j of [.28,.58,.76]){
+   if(detailed&&i%2===0)for(let j of [.28,.58,.76]){
     let k=j+.23,pt=(t,d)=>[tx+a*l*t-e*d*s,y+h+f*t*2+Math.sin(t*PI)*.74-t*t*1.1-.29*d,tz+e*l*t+a*d*s];
     b.tri(pt(j,0),pt(k,0),pt(k+.02,.46-j*.16),col)
    }
   }
  }
 }
-export function person(b,x,y,z,rand){
- const top=[0xf76f46,0xf5ddb7,0x266691,0xffb538,0x28a38e,0xf1f1ea][rand()*6|0],skin=rand()<.7?0xe9a577:0x975734;
- for(let a of [-1,1]){
-  b.box(x+a*.1,y,z+a*.05,.14,.8,.16,0x36475b);b.box(x+a*.23,y+.8,z,.105,.48,.14,skin);
-  b.box(x+a*.1,y,z+a*.05,.15,.1,.25,0xeee9e1)
+export class Part extends Batch {
+ oval(x,y,z,rx,ry,rz,col,n=8){
+  this.loft(x,y,z,[
+   [-ry,.1*rx,.1*rz],[-.65*ry,rx*.78,rz*.78],[0,rx,rz],
+   [.65*ry,rx*.78,rz*.78],[ry,.1*rx,.1*rz]
+  ],col,n)
  }
- b.box(x,y+.76,z,.4,.6,.28,top);b.box(x,y+1.36,z,.26,.31,.26,skin);b.box(x,y+1.59,z,.29,.12,.29,0x4d3025)
+ loft(x,y,z,rows,col,n=8){
+  let prev;
+  for(const [h,a,b] of rows){
+   const next=[];
+   for(let j=0;j<n;j++){
+    const theta=2*PI*j/n;next.push([x+a*cos(theta),y+h,z+b*sin(theta)])
+   }
+   if(prev)for(let j=0;j<n;j++){
+    let k=(j+1)%n;this.quad(prev[j],next[j],next[k],prev[k],col)
+   }
+   prev=next
+  }
+ }
 }
 export function boat(b,x,y,z,s=1){
  b.box(x,y,z,s*2.6,.6*s,6*s,0xf4efe7);b.box(x,y+.5*s,z,s*2.35,.17*s,6.1*s,0x245276);

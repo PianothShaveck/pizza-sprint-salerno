@@ -678,9 +678,18 @@ export function monumenti(){
       box(x,-2,0,.72,6.01,2.31,stone);box(x,-2,0,.97,2.56,2.75,sand);
       box(x,3.71,0,1.12,.35,2.73,stone);
       if(i<15){
+        // Deep, shaded shop bays make the arcade readable from the road.
+        box(x+2,-1.45,-.79,3.52,6.83,.21,0x514041);
+        box(x+2,.06,-.66,2.49,3.35,.17,0x304350);
+        for(let s of [-1,0,1])box(x+2+s*1.15,.04,-.52,.083,3.35,.13,0x986c49);
+        box(x+2,2.55,-.52,2.44,.106,.13,0xf2c98b);
         for(let j=0;j<8;j++){
           const p=(j,top=false)=>[x+2-1.67*cos(j*P/8),top?5.43:2.72+1.55*sin(j*P/8),1.2];
-          quad(p(j),p(j+1),p(j+1,true),p(j,true),sand)
+          const lip=k=>[x+2-1.87*cos(k*P/8),2.72+1.76*sin(k*P/8),1.24];
+          const back=k=>[...p(k).slice(0,2),-.52];
+          quad(p(j),p(j+1),p(j+1,true),p(j,true),sand);
+          quad(p(j),p(j+1),lip(j+1),lip(j),stone);
+          quad(p(j),p(j+1),back(j+1),back(j),0xad7e5d)
         }
       }
     }

@@ -1,8 +1,10 @@
 import * as T from './three.module.js'
 import {rng,cos,sin,PI,min,max,abs,hypot,atan2,clamp,dist} from './corsa.js'
-import {Batch,facade,boat,person,palm,tela,texture} from './forme.js'
+import {Batch,facade,boat,palm,tela,texture} from './forme.js'
 import {monumenti} from './monumenti.js'
 import {roadSections} from './viabilita.js'
+import {Illuminations} from './luci.js'
+import {Pedestrians} from './passeggio.js'
 const tile=128,F=Math.floor,K=(i,j)=>i+j*400;
 const skip=new Set([93219444,104213919,398179921,670934102,274364814,274913998,1483059609,672183803,124048428,51014450,619260920,619260921,619260922]);
 const muro=[0xffdca1,0xf6ab80,0xffefdb,0xf1ba90,0xfbddb9,0xf9eac9,0xf4c888,0xfff0cc,0xf7b7a0,0xf3dbba,0xe5c09b,0xf6e6c6];
@@ -50,7 +52,7 @@ function nearWay(x,z,roads){
 export class City{
  constructor(scene,map,Y,cpu){
   this.scene=scene;this.Y=Y;this.cpu=cpu;this.map=map;this.noise=noise();this.tiles=new Map;this.live=new Map;
-  this.wall=facade(false);this.shops=facade(true);this.paving=paving();
+  this.wall=facade(false);this.shops=facade(true);this.paving=paving();this.crowds=new Set();
   this.coast=new Path2D();let coast=map.coast;
   this.coast.moveTo(coast[0],coast[1]);for(let i=2;i<coast.length;i+=2)this.coast.lineTo(coast[i],coast[i+1]);this.coast.lineTo(22000,28000);this.coast.lineTo(-17000,28000);this.coast.lineTo(-17000,4200);this.coast.closePath();
   const index=(kind,item,p,margin=14)=>{
@@ -78,6 +80,7 @@ export class City{
    }
   };
   const {open,closed,gates}=roadSections(map);
+  this.illuminations=new Illuminations(open,(x,z)=>this.cell(F(x/tile),F(z/tile)),Y);
   for(let r of closed)indexLine('closed',r,4,14);
   for(let r of open){
    if(r[3]&&r[0].startsWith('Lungomare'))r[1]=max(r[1],6.8);
@@ -220,6 +223,24 @@ export class City{
   let key=K(i,j),t=this.tiles.get(key);
   if(!t){t={i,j,roads:[],closed:[],build:[],shadows:[],areas:[],paths:[],plants:[],deco:[],cross:[]};this.tiles.set(key,t)}return t
  }
+ light(dusk){
+  if(this.dusk===dusk)return;
+  const repaint=!!this.dusk!==dusk;
+  this.dusk=dusk;
+  if(repaint){
+   facade(false,dusk,this.wall);facade(true,dusk,this.shops)
+  }
+  this.illuminations.light(dusk);
+  this.mountains.color.set(dusk?0xe4b0ba:0xffffff);
+  this.offshore.color.set(dusk?0x946892:0x58aaca);
+  this.distant.color.set(dusk?0xffbeac:0xffffff);
+  for(let m of this.live.values()){
+   m.children[0].material.color.set(dusk?0xd89ba4:0xffffff);
+   if(dusk&&m.userData.q&&!m.userData.lit){
+    this.illuminations.add(m,m.userData.cell);m.userData.lit=true
+   }
+  }
+ }
  // Physical wayfinding signs, grouped into one atlas and two meshes.
  signage(){
   const sites=[
@@ -253,19 +274,20 @@ export class City{
   this.scene.add(b.mesh(),face.mesh(new T.MeshBasicMaterial({map:texture(c)})))
  }
  backdrop(){
-  let hills=new Map,Y=this.Y,grid=this.cpu?142:108,sea=new Batch(),seed=rng(528);
+  let hills=new Map,Y=this.Y,grid=this.cpu?168:126,sea=new Batch(),seed=rng(528);
   for(let x=-9200;x<13400;x+=grid)for(let z=-10500;z<8200;z+=grid){
    let a=Y(x,z),d=Y(x+grid,z),e=Y(x+grid,z+grid),f=Y(x,z+grid);
    if(max(a,d,e,f)<6)continue;
-   let key=K(F(x/1800),F(z/1800));
+   let key=K(F(x/3024),F(z/3024));
    if(!hills.has(key))hills.set(key,new Batch());
    let b=hills.get(key);
    let col=new T.Color(0x6da591).lerp(new T.Color(0x6d93b0),clamp((a+e)/1100,0,1)).multiplyScalar(.92+seed()*.13+clamp((f-a)/440,-.12,.12));
    b.quad([x,a-18,z],[x,f-18,z+grid],[x+grid,e-18,z+grid],[x+grid,d-18,z],col)
   }
-  let terrain=new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true,fog:false});
+  let terrain=this.mountains=new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true,fog:false});
   for(let b of hills.values())this.scene.add(b.mesh(terrain));
-  sea.quad([-16000,-2,18500],[20000,-2,18500],[20000,-2,-13000],[-16000,-2,-13000],0x3394ba);this.scene.add(sea.mesh(new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})));
+  this.offshore=new T.MeshBasicMaterial({color:0x58aaca,side:T.DoubleSide,fog:false});
+  sea.quad([-16000,-2,18500],[20000,-2,18500],[20000,-2,-13000],[-16000,-2,-13000],0xffffff);this.scene.add(sea.mesh(this.offshore));
   let boats=new Batch();
   for(let i=0;i<55;i++){
    let x=-620+seed()*4500,z=-836+max(0,x+130)*.425+max(0,x-1250)*.35+seed()*200+80;
@@ -293,21 +315,29 @@ export class City{
    }
   }
   this.scene.add(ferries.mesh());
-  // A distant silhouette keeps the waterfront visible beyond local road tiles.
-  const gulf=new Batch();
-  for(let i=0;i<115;i++){
-   let x=1520+seed()*2960,z=x*.68-1120+seed()*77,h=11+seed()*26;
-   if(this.noWater(x,z))gulf.box(x,0,z,12+seed()*26,h,18,[0x97b1bf,0xacc5cf,0xb3c8c8,0x95b6c4][i%4],.58)
+  // An inset shell inside selected OSM footprints stays behind the detailed
+  // facades when a tile streams in. No camera-coordinate cut across town.
+  const chunks=new Map();
+  for(const [id,h,p] of this.map.buildings){
+   if(skip.has(id)||p.length>24||id%(this.cpu?11:6)!==0)continue;
+   const y=Y(p[0],p[1]);
+   if(h<5&&y<37||h<2||y>260)continue;
+   let x=0,z=0;
+   for(let j=0;j<p.length;j+=2){x+=p[j];z+=p[j+1]}
+   x*=2/p.length;z*=2/p.length;
+   const key=K(F(x/1680),F(z/1680));
+   if(!chunks.has(key))chunks.set(key,new Batch());
+   const b=chunks.get(key),top=Y(x,z)+3.35*h-1.6;
+   const pos=(j,v)=>[x*.16+p[j]*.84,v,z*.16+p[j+1]*.84];
+   for(let j=0;j<p.length;j+=2){
+    const k=(j+2)%p.length;
+    const col=[0x9db6c0,0xb7c9c7,0xb6b8ad,0xd1c4af][(id+j/2)%4];
+    b.quad(pos(j,top-3.35*h-22),pos(k,top-3.35*h-22),pos(k,top),pos(j,top),col);
+    b.tri(pos(j,top),pos(k,top),[x,top,z],0xb79c8b);
+   }
   }
-  for(let i=0;i<150;i++){
-   let x=-1290+seed()*1920,z=-1850+seed()*390,y=Y(x,z);
-   if(y<39||y>153)continue;
-   gulf.box(x,y-34,z,12+seed()*25,29+seed()*17,18,[0xa2adb5,0xbcb8af,0xe3c4a4,0xa9bbc0][i%4],.2)
-  }
-  // Keep the distant band outside the playable foreground.
-  this.skyline=gulf.mesh(new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,fog:false}));
-  this.scene.add(this.skyline)
-
+  this.distant=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,fog:false});
+  for(const b of chunks.values())this.scene.add(b.mesh(this.distant))
  }
  noWater(x,z){if(!this.test)this.test=tela(2);return !this.test.isPointInPath(this.coast,x,z)}
  ground(t,quality){
@@ -440,7 +470,7 @@ export class City{
   let n=quality===2?32:quality===1?16:8,g=new T.PlaneGeometry(tile,tile,n,n);g.rotateX(-PI/2);g.translate(x+64,0,z+64);
   let attr=g.attributes.position;
   for(let i=0;i<attr.count;i++)attr.setY(i,this.Y(attr.getX(i),attr.getZ(i)));
-  let mat=new T.MeshBasicMaterial({map:texture(c),side:T.DoubleSide,color:this.dusk?0xe9a7a5:0xffffff}),mesh=new T.Mesh(g,mat);mesh.userData.unique=true;return mesh
+  let mat=new T.MeshBasicMaterial({map:texture(c),side:T.DoubleSide,color:this.dusk?0xd89ba4:0xffffff}),mesh=new T.Mesh(g,mat);mesh.userData.unique=true;return mesh
  }
  buildTile(t,q,ready=null){
   let group=new T.Group(),b=new Batch(),walls=new Batch(),doors=new Batch(),Y=this.Y;
@@ -554,7 +584,7 @@ export class City{
   if(q)for(let [x,z,a,type,side,seed] of t.deco){
    let r=rng(seed),y=Y(x,z),dx=sin(a)*side,dz=-cos(a)*side;
    if(type===0){
-    if(q===2||!this.cpu)palm(b,x,y,z,4.35+r()*3.05,r);
+    if(q===2||!this.cpu)palm(b,x,y,z,4.35+r()*3.05,r,q===2);
     else{let h=4.35+r()*3.05;b.pole(x,y-.2,z,.2,h,0x966746,.14);b.ball(x,y+h,z,2.4,1.3,2.6,0x419046)}
    }
    if(type===1&&q===1&&this.cpu){b.ball(x,y+4.4,z,2.7,3.8,2.7,0x488b41);continue}
@@ -563,6 +593,7 @@ export class City{
     b.ball(x,y+5.25,z,2.52,2.15,2.1,0x3e803a,8);
     b.ball(x-.97,y+5.39,z+.64,1.7,1.6,1.8,0x4a923f,7);
     b.ball(x+.95,y+5.57,z-.84,1.58,1.65,1.45,0x629f3f);
+    if(q===1)continue;
     b.ball(x+.05,y+6.21,z-.12,1.79,1.45,1.71,0x79ab47,7);
     b.ball(x+1.1,y+4.6,z+.57,1.9,1.6,1.66,0x71a439);
     b.ball(x-.81,y+4.6,z-.57,1.85,1.75,1.96,0x377a46)
@@ -684,7 +715,6 @@ export class City{
      for(const o of [-.012,.012])b.quad(q(-.32,-.085,o),q(.32,-.085,o),q(.32,.085,o),q(-.32,.085,o),0xfff8de)
     }
    }
-   if(type===5&&q>1)person(b,x,y,z,r)
   }
   if(q===2)for(let [x,z,sig] of t.cross){
    if(F(x/tile)!==t.i||F(z/tile)!==t.j)continue;
@@ -702,9 +732,16 @@ export class City{
   if(b.p.length)group.add(b.mesh());
   if(walls.p.length)group.add(walls.mesh(this.wall));
   if(doors.p.length)group.add(doors.mesh(this.shops));
-  group.userData.q=q;this.scene.add(group);return group
+  if(q===2&&t.deco.some(item=>item[3]===5)){
+   const crowd=new Pedestrians(t,this,nearWay);
+   group.userData.crowd=crowd;this.crowds.add(crowd);group.add(crowd.mesh)
+  }
+  group.userData.q=q;group.userData.cell=t;
+  if(q&&this.dusk){this.illuminations.add(group,t);group.userData.lit=true}
+  this.scene.add(group);return group
  }
  remove(m){
+  if(m.userData.crowd)this.crowds.delete(m.userData.crowd);
   m.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.userData.unique){o.material.map.dispose();o.material.dispose()}});
   this.scene.remove(m)
  }
@@ -722,6 +759,8 @@ export class City{
   return maxD
  }
  update(p,sync=false){
+  if(!sync&&!this.pending&&!this.moreJobs&&abs(p.x-this.lastX)+abs(p.z-this.lastZ)<1.9)return;
+  this.lastX=p.x;this.lastZ=p.z;
   const x=F(p.x/tile),z=F(p.z/tile),needed=new Map(),jobs=[],rad=this.cpu?2:3;
   const forward=sin(p.heading||0),across=-cos(p.heading||0);
   for(let i=x-rad;i<=x+rad;i++)for(let j=z-rad;j<=z+rad;j++){
@@ -744,6 +783,7 @@ export class City{
    this.remove(this.pending.g);this.pending=null
   }
   jobs.sort((a,b)=>a.priority-b.priority);
+  this.moreJobs=!sync&&jobs.length>1;
   // Canvas painting and detailed street geometry are separate jobs.
   // Keep the old tile live through both, then swap atomically.
   if(this.pending){
@@ -762,7 +802,6 @@ export class City{
    this.live.set(k,next);
    if(!sync)break
   }
-  this.skyline.visible=p.x<902&&p.z>-1180;
   for(let m of this.landmarks)m.object.visible=dist(p,m.object.position)<(m.radius+420)
  }
 }

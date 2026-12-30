@@ -5,7 +5,7 @@ import {creaParcheggiatore} from './parcheggio.js'
 import {City} from './citta.js'
 import {Batch,sky,tela,texture} from './forme.js'
 import {mix,sin,cos,min,max,dist,PI,wrap,clamp,HANDOFF,STOP_RADIUS} from './corsa.js'
-import {StopZone,customer,frameExchange} from './consegna.js'
+import {StopZone,customer,frameExchange,meetingSpot} from './consegna.js'
 const palette=[0xf1dfbc,0xc34037,0x3569ab,0xcbd6da,0x20465f,0xe89e33,0x7bb8ab];
 function target(){
  let c=tela(192);c.fillStyle='#ff4737';c.strokeStyle='#fffbeb';c.lineWidth=7;
@@ -58,11 +58,10 @@ export class Stage{
   this.sun.position.set(-5.3,dusk?3.5:9,6.5);
   this.sun.color.set(dusk?0xffba70:0xffefd9);
   this.sun.intensity=dusk?2.45:2.04;
-  this.hem.intensity=dusk?1.54:2.1;
+  this.hem.intensity=dusk?1.45:2.1;
   this.hem.color.set(dusk?0xe7d2ff:0xfafaff);this.hem.groundColor.set(dusk?0xd4a5a1:0xf6e3de);
   this.scene.fog.color.set(dusk?0xffc399:0xb5e1f4);
-  this.city.dusk=dusk;
-  for(let m of this.city.live.values())m.children[0].material.color.set(dusk?0xe9a7a5:0xffffff);
+  this.city.light(this.dusk)
  }
  resize(){
   let w=innerWidth,h=innerHeight;this.aspect=w/h;
@@ -120,16 +119,14 @@ export class Stage{
   if(this.client)this.client.visible=false;
   this.pizza.visible=!!(g&&!home&&r.hold>0);
   const exchange=this.pizza.visible||r.encounter;
-  if(exchange&&!this.exchange){
-   const room=s=>this.city.clearance(r.x,r.z,(sin(hd)+s*cos(hd))*.707,(s*sin(hd)-cos(hd))*.707,2.65);
-   this.side=room(1)<2.13&&room(-1)>room(1)?-1:1
-  }
-  this.exchange=!!exchange;
-  const actor=(mesh,shift,along,bob)=>{
-   let x=r.x+cos(hd)*shift*this.side+sin(hd)*along,z=r.z+sin(hd)*shift*this.side-cos(hd)*along;
+  if(exchange&&!this.spot)this.spot=meetingSpot(r,this.city);
+  if(!exchange)this.spot=null;
+  const actor=(mesh,approach,bob)=>{
+   const {side,shift,along}=this.spot,forward=along+approach*.32;
+   let x=r.x+cos(hd)*shift*side+sin(hd)*forward,z=r.z+sin(hd)*shift*side-cos(hd)*forward;
    mesh.position.set(x,Y(x,z)+.02+bob,z);
-   mesh.rotation.y=-hd-this.side*.37;
-   frameExchange(cam,r,Y,mesh.position,this.side,landscape,this.city.clearance(r.x,r.z,-sin(hd),cos(hd),3.2))
+   mesh.rotation.y=Math.atan2(r.x-x,r.z-z)+side*.23;
+   frameExchange(cam,r,Y,mesh.position,side,landscape,this.city)
   };
   if(g&&!home&&r.range<80&&!r.encounter){
    const variant=r.customer?.variant??0;
@@ -139,13 +136,13 @@ export class Stage{
    client.userData.animate(t,receive,r.bill?.quality??100);
    if(this.pizza.visible){
     const approach=(1-clamp(receive*2.25,0,1))**2;
-    actor(client,1.04+approach*.24,1.20+approach*.42,.041*sin(approach*PI*2));
+    actor(client,approach,.041*sin(approach*PI*2));
     const {x:cx,y:cy,z:cz}=client.position;
-    const f=clamp((receive-.08)/.61,0,1),v=f*f*(3-2*f);
+    const f=clamp((receive-.045)/.54,0,1),v=f*f*(3-2*f);
     this.pizza.position.set(mix(r.x-sin(hd)*.58,cx+sin(client.rotation.y)*.353,v),
-     mix(r.y+1.16,cy+1.114,v)+sin(PI*v)*.28,
+     mix(r.y+1.31,cy+1.123,v)+sin(PI*v)*.089,
      mix(r.z+cos(hd)*.58,cz+cos(client.rotation.y)*.353,v));
-    this.pizza.rotation.y=-hd-this.side*.37*v
+    this.pizza.rotation.y=-hd+wrap(client.rotation.y+hd)*v
    }else{
     const e=r.route[r.route.length-1],s=e.w*.5+.67;
     const cx=g.x-e.dz*s-e.dx*2.2,cz=g.z+e.dx*s-e.dz*2.2;
@@ -160,10 +157,16 @@ export class Stage{
   this.man.visible=!!(r.encounter&&!home);
   if(this.man.visible){
    const {age}=r.encounter,approach=1-clamp(age*1.7,0,1);
-   actor(this.man,1.05+approach*.33,1.39+approach*.45,Math.sin(approach*PI*3)*.035);
+   actor(this.man,approach,Math.sin(approach*PI*3)*.035);
    this.man.userData.animate(t);
   }
+  const focus=this.man.visible?this.man.position:this.pizza.visible?this.client.position:null;
+  for(const crowd of this.city.crowds)crowd.animate(t,r,focus,-cam.rotation.y);
   this.effects?.update(dt,home,braking);
+  const background=this.scene.background,vertical=cam.fov*PI/180;
+  const horizontal=Math.atan(Math.tan(vertical*.5)*cam.aspect)/PI;
+  background.repeat.set(horizontal,vertical/(.75*PI));
+  background.offset.set(.5-.5*horizontal-cam.rotation.y/(2*PI),.5-.5*background.repeat.y+cam.rotation.x/(.75*PI));
   this.renderer.render(this.scene,cam)
  }
 }
