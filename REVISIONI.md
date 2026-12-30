@@ -32,3 +32,14 @@ Antigravity ha restituito il modello `gemini-4-neon-high`. Prima lettura statica
 | Media | Monumenti passivi, quartieri indistinti in corsa, selezione mappa incoerente. |
 
 Il primo turno WebGL sul Lungomare con il pilota di prova nel browser a 390 × 844 CSS px, partenza seme 827, ha coperto 905 m con 6 urti, 4 sorpassi e 16,12 €. Su 10.816 intervalli di rendering in marcia, 139,3 fps medi, P95 7,4 ms e 26 oltre 33,4 ms. Si tratta di un PC ad alta frequenza, con finestra simulata. I numeri non misurano il comportamento su telefono.
+
+## R1 · Neon, 00:48 CET
+Nuovo thread con accesso alla griglia, alla prima critica, alle schermate prima/dopo e ai dati delle prove. Valutazione di avanzamento con contesto, quindi esposta all'influenza dei punteggi precedenti. Voti 5,8 / 5,9 / 6,3 / 6,8 / 6,9 / 5,8 / 4,3 / 6,0. Media **6,02/10**.
+
+- Risolti per il revisore il conflitto fra i pollici, le collisioni disattivate dopo il sorpasso e il raggio di sosta incoerente. Ha verificato fotogrammi e logica a 320 × 568 e 667 × 375, scambio di 1,15 s saltato col gas e stato delle richieste visibile.
+- **Critica** la convenienza della camminata in 23 casi su 28. Aggiunto un premio di 1,25 € da 85% di qualità, incluso nella mancia e mostrato nell'anteprima. Stesso trattamento visivo delle due opzioni. Dopo la taratura, la camminata rende di più in 14 campagne su 28, 17 rivincite su 28 e 23 partenze da pizzeria su 39.
+- **Alte** la sterzata eccessiva a bassa velocità, le schivate larghe ignorate, la prima strada passiva e la barra ferma al 4%. Corretto l'impulso in funzione della velocità angolare e dell'assistenza. Premiata anche la schivata anticipata sulla traiettoria di collisione. Introdotta una seconda barriera sfalsata, caricamento per fasi e indicazioni touch su schermi stretti.
+- **Media** la posizione degli attori. Provata una visuale laterale verso il marciapiede. Rimangono da verificare occlusioni in strade strette e la leggibilità dei pedoni.
+- Prova nel browser con eventi PointerEvent sintetici e cattura del puntatore simulata, 390 × 844. Gas, primo tocco a sinistra a 51 m, secondo a destra dopo 97 m, turbo e scorrimento sul freno. Due schivate, un sorpasso, serie da tre, nessun urto e consegna al 100%. Prova distinta dal pilota automatico.
+
+Dalla valutazione successiva ogni giudizio qualitativo parte in un thread nuovo con una copia del gioco, immagini, prove e criteri privi dei voti. Il confronto con le critiche precedenti avviene solo dopo la consegna del giudizio indipendente.

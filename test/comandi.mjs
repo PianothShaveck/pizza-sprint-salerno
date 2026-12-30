@@ -28,4 +28,12 @@ pad.keyDown('Space');assert(pad.read().brake&&!pad.read().gas);
 pad.keyUp('Space');assert(pad.read().gas);
 pad.down(1,'left',50);pad.up(1);assert.equal(turn(),-1);
 pad.steering(pad.read(),.23);assert.equal(turn(),0);
+function pulse(v,assist){
+ pad.clear();pad.down(2,'left',50);pad.up(2);
+ let duration=0;
+ while(pad.steering(pad.read(),.005,{v,assist,grip:1})<0)duration+=.005;
+ return duration
+}
+assert(pulse(21,true)>.22&&pulse(8,true)<.1);
+assert(pulse(8,false)<.061);
 console.log('Due pollici, scorrimento pedali, sterzo opzionale, tocco breve, annullamento e tastiera OK')

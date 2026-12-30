@@ -1,11 +1,13 @@
 // All amounts are cents. A request changes the optional tip, never the
 // delivery radius, legal routes or the time available for the delivery.
+export const HOT_QUALITY=85, HOT_BONUS=125;
+export const HANDOFF=1.15, STOP_RADIUS=13.7;
 const requests={
  clean:['Bufalina','Senza urti',150,'Evita urti e buche fino alla consegna.'],
- time:['Diavola','Sprint',150,'Anche il tratto a piedi conta per il bonus.'],
+ time:['Diavola','Sprint',150,'Consegna in {s} s, tragitto a piedi incluso.'],
  pass:['Capricciosa','Un sorpasso',125,'Spostati di lato e supera un’auto senza toccarla.'],
- dodge:['Calzone','Una schivata',150,'Sterza per sfiorare un ostacolo senza colpirlo.'],
- precision:['Marinara','Stop entro 6 m',100,'Fermati nel cerchio interno della consegna.'],
+ dodge:['Calzone','Una schivata',150,'Evita un ostacolo con una sterzata.'],
+ precision:['Marinara','Stop entro 6 m',100,'Fermati nel cerchio interno, entro 6 m.'],
  curve:['Ortolana','Una piega',150,'Affronta una curva decisa senza urti e raddrizza lo scooter.'],
  turbo:['Quattro formaggi','Turbo 45 m',125,'Prendi velocità, poi percorri 45 m con un solo turbo.']
 };
@@ -24,8 +26,8 @@ const replays=[
  ['turbo','pass','curve'],
  ['turbo','curve','precision'],
  ['pass','turbo','dodge'],
- ['curve','dodge','time'],
- ['curve','turbo','clean']
+ ['turbo','dodge','time'],
+ ['time','turbo','curve']
 ];
 const names=['Ciro','Anna','Enzo','Rosa','Luca','Teresa','Peppe','Lucia','Nino','Irene','Marco','Sara','Rino','Giulia','Vito','Emma'];
 
@@ -51,7 +53,8 @@ function possible(r,kind){
   const prev=r.route[i-1],at=starts.get(e);
   if(!prev||at<20||r.initial-at<23||r.takenCorners.has(e.a))return false;
   const angle=Math.acos(Math.cos(e.dir-prev.dir));
-  return angle>.74&&angle<1.78&&Math.min(e.w,prev.w)>=5.2&&Math.min(e.l,prev.l)>=6
+  const width=Math.min(e.w,prev.w);
+  return angle>.74&&angle<(width>=6.2?2:1.2)&&width>=4.3&&Math.min(e.l,prev.l)>=5
  });
  if(kind==='pass')return r.cars.some(c=>{
   if(c.spent||!starts.has(c.e)||c.v>=14)return false;
@@ -95,7 +98,7 @@ export function newOrder(r){
  const target=({time:deadline,precision:6,clean:0,turbo:45})[kind]??1;
  const start=({pass:r.passes,dodge:r.dodges,curve:r.curves})[kind]??0;
  customer.order=order;
- return {customer,job:{kind,label:kind==='time'?'Entro '+deadline+' s':label,prize,target,start,deadline,help,progress:0,last:r.odometer}}
+ return {customer,job:{kind,label:kind==='time'?'Entro '+deadline+' s':label,prize,target,start,deadline,help:help.replace('{s}',deadline),progress:0,last:r.odometer}}
 }
 
 function achieved(r,time){
@@ -120,6 +123,7 @@ export function objective(r){
  let state='active',text=j.label;
  if(j.kind==='time')text='Sprint '+Math.max(0,Math.ceil(j.deadline-(r.limit-r.time)))+' s';
  if(j.kind==='turbo'&&j.progress>0&&!ok)text='Turbo '+Math.floor(j.progress)+'/45 m';
+ if(j.kind==='precision'&&r.range<=STOP_RADIUS)text=ok?'Stop qui!':'Ancora '+Math.ceil(r.range-j.target)+' m';
  if(j.kind==='time'||j.kind==='clean'){
   if(!ok)state='lost'
  }else if(j.kind!=='precision'&&ok)state='won';
@@ -140,8 +144,9 @@ export function receipt(r,fee=0,delay=0){
  const grade=quality(r,time);
  const fare=Math.round(200+r.initial*.11);
  const extra=achieved(r,time)?r.job.prize:0;
- const tip=5*Math.round(45*(grade/100)**1.5)+extra;
- return {fare,tip,extra,fee,net:fare+tip-fee+r.bag,delay,bonus:r.bag,quality:grade}
+ const hot=grade>=HOT_QUALITY?HOT_BONUS:0;
+ const tip=5*Math.round(45*(grade/100)**1.5)+extra+hot;
+ return {fare,tip,extra,hot,fee,net:fare+tip-fee+r.bag,delay,bonus:r.bag,quality:grade}
 }
 
 export function parking(r){
@@ -149,6 +154,6 @@ export function parking(r){
  // Compress walking time for the game, particularly in the hills.
  const metres=r.goal.parking;
  const fee=r.zone===1||metres>250?200:100;
- const wait=Math.round(8+Math.min(18,Math.sqrt(metres)));
+ const wait=Math.round(12+Math.min(18,Math.sqrt(metres)));
  return {age:0,fee,wait,pay:receipt(r,fee),walk:receipt(r,0,wait)}
 }

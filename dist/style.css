@@ -172,7 +172,7 @@ h1{font:1.95rem/1.15 Race;letter-spacing:-.025em;margin:0}p{margin:8px 0 12px;li
 .bargain small{font-size:.77rem;letter-spacing:.09em;text-transform:uppercase;color:#ffda62}
 #line{font:1.45rem/1.15 Race;letter-spacing:-.02em;margin:4px 0 11px}
 .decide{display:flex;gap:8px}.decide button{flex:1;flex-direction:column;gap:1px;background:#ffffff16;border:1px solid #ffffff66;padding:6px;border-radius:14px;font-size:.95rem}
-.decide button:first-child{color:#102645;background:linear-gradient(#ffe97f,#ffbf2c);border-color:#fff1b1}
+.decide button:not(:disabled) b{color:#ffe27a}
 .decide b{font:1.28rem/1.1 Race}
 #gain{font-size:1.7rem;text-align:center;padding:9px 16px}
 #gain span{font: .97rem Nun;display:block}
@@ -292,7 +292,10 @@ h1{font:1.95rem/1.15 Race;letter-spacing:-.025em;margin:0}p{margin:8px 0 12px;li
 #coach:active{transform:translateX(-50%) scale(.97)}
 #coach i{padding:7px}
 #coach #lesson{max-width:68vw}
-#hud.drop #gas{opacity:.83}
+#hud.drop #gas{animation:hint .68s infinite}
+@media(min-width:950px) and (pointer:fine){
+ .keyboard .key:not(.teach):not(.pressed){opacity:.42}
+}
 #gain{top:auto;bottom:calc(var(--bottom) + 80px);font-size:1.55rem}
 #gain span{font-size:.87rem}
 #parking{padding-bottom:4px}
@@ -341,4 +344,17 @@ h1{font:1.95rem/1.15 Race;letter-spacing:-.025em;margin:0}p{margin:8px 0 12px;li
  #rush.on,#gas.hint,#brake.hint,#hud .teach{animation:none}
  #hud .teach,#gas.hint,#brake.hint{outline:3px solid #fff;outline-offset:3px}
  #rush.on{opacity:.5}
+}
+.orderInfo{border-radius:16px;background:#ffffff0b;padding:9px 13px;color:var(--yellow)}
+#card .orderInfo p{margin:2px 0}
+#batch:not(.hot) #quality{color:#ffb89a}
+@media(min-width:376px) and (max-width:412px) and (orientation:portrait){
+ #batch{padding-inline:6px;gap:2px}
+ #batch img{width:24px;height:24px}
+ #time{min-width:80px;padding-inline:8px;gap:3px}
+}
+@media(max-width:350px){
+ #time{left:53%}
+ #quality:not(:empty){padding-left:2px}
+ #batch{gap:1px}
 }

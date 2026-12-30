@@ -24,17 +24,18 @@ function vehicle(s=20,lane=1.56,v=6){
 }
 function sample(object,gap,lane,{v=16,steer=false,opposite=false}={}){
   const {x,z,s}=position(object.s+gap,lane)
-  Object.assign(r,{x,z,s,v,heading:r.e.dir+(opposite?Math.PI:0),flick:steer?1:0,prevWorld:{x,z}})
+  Object.assign(r,{x,z,s,v,heading:r.e.dir+(opposite?Math.PI:0),prevWorld:{x,z}})
+  if(steer)r.lastSteer=r.seconds
   r.traffic(1/60)
 }
 function pass(car,lane=-.9){
-  for(let i=-20;i<=8;i++)sample(car,i/2,lane)
+  for(let i=-20;i<=8;i++)sample(car,i/2,i<-13?0:lane,{steer:i===-13&&lane!==0})
 }
 
 // The previous implementation rewarded a pass even 113 m down another road.
 fixture()
 let car=vehicle()
-for(const gap of [-8,-3,-1,0,1,73.9,113.2])sample(car,gap,-.9)
+for(const gap of [-8,-3,-1,0,1,73.9,113.2])sample(car,gap,-.9,{steer:true})
 assert.equal(r.passes,0)
 fixture();car=vehicle()
 pass(car,0)
@@ -79,8 +80,8 @@ for(const kind of ['lavori','incidente','buca']){
 }
 assert.equal(r.dodges,4)
 assert.equal(r.bestChain,4)
-assert.deepEqual(events.filter(e=>e.name==='collect').map(e=>e.payload.amount),[10,15,20,25])
-assert.equal(r.bag,70)
+assert.deepEqual(events.filter(e=>e.name==='collect').map(e=>e.payload.amount),[15,20,25,30])
+assert.equal(r.bag,90)
 r.events=[]
 for(let i=0;i<r.chainLimit*60+2;i++)r.step(1/60,{brake:true})
 assert.equal(r.chain,0)
@@ -119,16 +120,39 @@ for(let i=0;i<zones.length;i++){
   assert.equal(events.at(-1).payload.amount,0)
 }
 
-// A deliberate, well-timed tap in the actual introduction dodges the hole.
-for(const hz of [45,60,90])for(const at of [44,55,61,65]){
-  Math.random=rng(584);r.reset(0)
-  let tap=.225
-  for(let i=0;i<hz*15&&r.odometer<84;i++){
-    const steer=r.odometer>=at&&tap>0?-1:0
+// The actual introduction rewards a wide early dodge, a closer one a little
+// more, and a second deliberate tap sets up a safe pass on the right.
+function opening(hz,at,back=Infinity,duration=.225,end=252){
+  Math.random=rng(827);r.reset(0);events.length=0
+  let tap=duration,returnTap=.225
+  for(let i=0;i<hz*24&&r.odometer<end;i++){
+    const steer=r.odometer>=at&&tap>0?-1:r.odometer>=back&&returnTap>0?1:0
     r.step(1/hz,{gas:true,steer})
-    if(steer)tap-=1/hz
+    // The barrier is on the continuation of a bend. It must be signalled
+    // before the second tap, then dismissed as soon as the lane is clear.
+    if(r.odometer>=92&&r.odometer<=98)assert.equal(r.hint?.kind,'lavori')
+    if(back<=113&&r.odometer>=128&&r.odometer<=135)assert.equal(r.hint,null)
+    if(steer<0)tap-=1/hz
+    if(steer>0)returnTap-=1/hz
   }
-  assert.equal(r.dodges,1)
+  assert(r.odometer>=end)
+  return events.filter(e=>e.payload?.kind==='dodge').map(e=>e.payload)
+}
+const [early]=opening(60,35,Infinity,.41,85)
+assert.equal(early.close,false)
+assert.equal(early.amount,10)
+opening(60,Infinity)
+assert.equal(r.crashes,2)
+assert.equal(r.bestChain,0)
+assert.equal(r.damage,23)
+for(const hz of [45,60,90])for(const at of [44,55,61,65]){
+  const [first,second]=opening(hz,at,at+58)
+  assert.equal(first.close,true)
+  assert.equal(first.amount,early.amount+5)
+  assert.equal(second.close,true)
+  assert.equal(r.dodges,2)
+  assert.equal(r.passes,1)
+  assert.equal(r.bestChain,3)
   assert.equal(r.crashes,0)
 }
 Math.random=rng(829);r.intro=false;r.reset(0)

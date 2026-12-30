@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
-import {Ride,streets,field,rng,zones,HANDOFF,STOP_RADIUS} from '../dist/corsa.js'
-import {newOrder,objective,parking,receipt} from '../dist/ordini.js'
+import {Ride,streets,field,rng,zones,wrap,clamp,HANDOFF,STOP_RADIUS} from '../dist/corsa.js'
+import {newOrder,objective,parking,receipt,HOT_QUALITY,HOT_BONUS} from '../dist/ordini.js'
 import {Driver,drive,load} from './driver.mjs'
 
 // Isolate each request from traffic randomness. Reusing the same paid
 // pass or dodge from a previous customer must never satisfy a new job.
-const e={w:7,l:300}
+const e={w:7,l:300,dir:0}
 const sample={intro:false,done:0,assigned:[],s:0,e,route:[e],initial:300,turns:1,
- range:5,time:60,limit:60,damage:0,bag:35,passes:3,dodges:2,
+ range:5,time:60,limit:60,damage:0,bag:35,passes:3,dodges:2,curves:1,charge:1,odometer:0,takenCorners:new Set,
  cars:[{e,s:55,v:6}],events:[{e,s:80,kind:'buca'}],goal:{parking:64}}
 function order(zone,options={}){
  const ride={...sample,zone,...options}
@@ -24,6 +24,11 @@ for(const [zone,key,kind] of [[2,'passes','pass'],[3,'dodges','dodge']]){
  assert.notEqual(order(zone,{cars:[],events:[]}).job.kind,kind)
  assert.notEqual(order(zone,{cars:[{e,s:55,v:6,spent:true}],events:[{e,s:80,kind:'buca',spent:true}]}).job.kind,kind)
 }
+assert.notEqual(order(2,{cars:[{e,s:190,v:6}]}).job.kind,'pass') // too far at 14 m/s
+const junction={...e,l:60,b:{out:[{dir:0,b:{}}]}}
+assert.notEqual(order(2,{e:junction,route:[junction,{...e,dir:.3}],cars:[{e:junction,s:50,v:6}]}).job.kind,'pass')
+assert.notEqual(order(0,{roundIndex:1,charge:.5}).job.kind,'turbo')
+assert.notEqual(order(0,{roundIndex:1,done:1}).job.kind,'curve')
 const clean=order(5)
 assert.equal(receipt(clean).extra,clean.job.prize)
 clean.damage=9
@@ -38,9 +43,17 @@ assert.equal(objective(sprint).state,'lost')
 assert.equal(receipt(sprint).extra,0)
 const exact=order(1,{range:6})
 assert.equal(receipt(exact).extra,exact.job.prize)
+assert.equal(objective(exact).text,'Stop qui!')
 exact.range+=.01
 assert.equal(receipt(exact).extra,0)
+assert.equal(objective(exact).text,'Ancora 1 m')
 assert(exact.range<STOP_RADIUS)
+
+const warm=receipt(order(1,{damage:100-HOT_QUALITY}))
+const cold=receipt(order(1,{damage:101-HOT_QUALITY}))
+assert.equal(warm.hot,HOT_BONUS)
+assert.equal(cold.hot,0)
+assert(warm.tip-cold.tip>=HOT_BONUS)
 
 // Warmth and tip must not improve as time goes by. At the exact boundary
 // there is no walking option, and no quote with a zero-second delivery.
@@ -109,9 +122,53 @@ for(let i=0;i<zones.length;i++){
  assert(r.jobsWon>=0&&r.jobsWon<=3)
  assert(!r.depart())
 }
+
+// Hold about 14 m/s in Torrione. Change lane when the leading car is
+// close enough.
+Math.random=rng(839)
+r.reset(2)
+assert.equal(r.job.kind,'pass')
+const car=r.cars.find(c=>r.route.includes(c.e))
+for(let f=0;f<60*20&&!r.passes;f++){
+ const e=r.e,lane=(r.z-e.a.z)*e.dx-(r.x-e.a.x)*e.dz
+ const front=(car.x-r.x)*e.dx+(car.z-r.z)*e.dz
+ const target=front<21?-Math.sign(car.lane)*1.4:e.lane
+ const steer=clamp(.19*(target-lane)-1.9*wrap(r.heading-e.dir),-1,1)
+ r.step(1/60,{gas:r.v<13.9,steer})
+ assert(r.v<14.05)
+}
+assert.equal(r.objective.state,'won')
+
+// A replay on the Lungomare asks for a full-speed boost then a bend.
+// Starting the boost from rest cannot cover 45 m. The second run takes a
+// rolling start and carries enough speed into the turn on the next leg.
+r.roundIndex=1
+Math.random=rng(828)
+r.reset(0)
+assert.equal(r.job.kind,'turbo')
+assert(r.turbo())
+for(let i=0;i<130;i++)r.step(1/60,{gas:true})
+assert.equal(r.objective.state,'active')
+assert.equal(r.job.progress,0)
+Math.random=rng(828)
+r.reset(0)
+const rider=new Driver()
+for(let i=0;i<60*160&&r.done<2&&!r.finished;i++){
+ if(r.encounter)r.resolveParking(true)
+ if(!r.hold&&r.goal!==rider.goal){
+  rider.start(r)
+  if(r.job.kind==='curve')for(const q of rider.turns)q.speed=Math.max(q.speed,6.8)
+ }
+ const input=rider.input(r)
+ if(r.job.kind==='turbo'&&r.objective.state==='active'&&r.v>14)r.turbo()
+ if(r.boost)input.brake=false
+ r.step(1/60,input)
+}
+assert.deepEqual(r.assigned,['turbo','curve'])
+assert.equal(r.jobsWon,2)
 r.reset(0,true)
 assert.equal(r.customer,null)
 assert.equal(r.objective,null)
 assert.equal(r.jobsWon,0)
 assert(!r.deliver())
-console.log('5 obiettivi, 7 quartieri, mance, anteprime parcheggio, arrivo tardivo e ripartenza OK')
+console.log('7 obiettivi, 7 quartieri, mance, anteprime parcheggio, arrivo tardivo e rivincita OK')

@@ -68,7 +68,14 @@ export class Controls{
   if(left&&right)this.pulse=0;
   return {left,right,gas:gas&&!brake,brake,drag}
  }
- steering(frame,dt){
+ steering(frame,dt,ride){
+  // With stabilisation disabled there is no return to the street tangent.
+  // Let the player make short corrective inputs. At low speed a scooter
+  // yaws much faster, so a fixed pulse oversteers in a narrow alley.
+  if(this.pulse&&ride){
+   const rate=Math.min(2.92,.98+ride.v*.25,21.8/Math.max(1,ride.v))*ride.grip;
+   this.pulse=Math.min(this.pulse,ride.assist?Math.max(.085,.245/rate):.055)
+  }
   const tap=this.pulse>0?this.dir:0;
   this.pulse=Math.max(0,this.pulse-dt);
   if(frame.left||frame.right)return Number(frame.right)-Number(frame.left);

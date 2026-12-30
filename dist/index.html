@@ -82,6 +82,10 @@
 <div id="crash"></div>
 <button id="attrib" data-act="about">© OpenStreetMap</button>
 <div id="problem" hidden>Caricamento interrotto<br><button class="primary" onclick="location.reload()">Riprova</button></div>
-<script>setTimeout(()=>{if(document.body.dataset.state==="loading")document.getElementById("problem").hidden=false},32000)</script>
-<script type="module" src="gioco.js"></script>
+<script type="module">
+ const problem=document.getElementById('problem');
+ const failed=()=>{if(document.body.dataset.state==='loading')problem.hidden=false};
+ const timeout=setTimeout(failed,32000);
+ import('./gioco.js').catch(error=>{console.error(error);failed()}).finally(()=>clearTimeout(timeout))
+</script>
 </body></html>

@@ -1,11 +1,12 @@
 import {Controls,codes} from './comandi.js'
 import {Ride,STOP_RADIUS,streets,field,zones,nearbyOrders,abs,min,max,dist,clamp} from './corsa.js'
+import {HOT_QUALITY,HOT_BONUS} from './ordini.js'
 import {Stage} from './scena.js'
 import {Sound} from './audio.js'
 import {icon,prepIcons,metric,euro,drawMap} from './ui.js'
 
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
-const config={sound:true,music:true,oneHand:false,dusk:false,assist:true,far:false,stars:{},best:{},played:false,bank:0,tune:[0,0,0,0],guide:true,school:0};
+const config={sound:true,music:true,oneHand:false,dusk:false,assist:true,far:false,stars:{},best:{},wins:{},played:false,bank:0,tune:[0,0,0,0],guide:true,school:0};
 try{Object.assign(config,JSON.parse(localStorage.getItem('pizza-sprint-v1')||'{}'))}catch{}
 const save=()=>{try{localStorage.setItem('pizza-sprint-v1',JSON.stringify(config))}catch{}};
 const parts=[
@@ -21,9 +22,19 @@ let dismissed='',tutorialDone=false,missed=false;
 let returnTo='',view=null,coach='',slow=1,steerTime=0,lastResize=0,usedPower=false,seenCurve=false,looking=null;
 const audio=new Sound(config.sound,config.music),stage=new Stage();
 let state='loading',modal='',zone=0,free=false,origin=null,screenMode=false,latest=0,until=0,prompt='',near=[],minimapAt=-200,radarCenter=null,prevKey='',firstBrake=false;
-const get=f=>fetch(f+'.json').then(d=>{if(!d.ok)throw Error('Mappa');return d.json()});
+const progress=$('#loading');
+const get=async(f,weight)=>{
+ const response=await fetch(f+'.json');
+ if(!response.ok)throw Error('Mappa · '+f);
+ const json=await response.json();
+ progress.value+=weight;
+ return json
+};
+const paintProgress=()=>new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
 prepIcons();
-const [data,heights]=await Promise.all([get('salerno'),get('relief')]);
+progress.value=17;
+const [data,heights]=await Promise.all([get('salerno',34),get('relief',19)]);
+await paintProgress();
 const Y=field(heights),net=streets(data),ride=new Ride(net,Y,signal);
 const points=zones.map(z=>net.near(z[1]));
 const places=[...new Map(data.pizzerie.filter(p=>p[2]).map(p=>[p[2],net.near(p)])).entries()].sort((a,b)=>a[0].localeCompare(b[0],'it'));
@@ -32,10 +43,16 @@ const roundName=()=>free?'Giro libero':shop>=0?places[shop][0]:zones[zone][0];
 const recordId=()=>shop>=0?'p'+shop:zone;
 const safeRound=()=>roundName().replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 ride.assist=config.assist;ride.tune=config.tune;
+progress.value=82;await paintProgress();
 await stage.init($('#world'),ride,data,Y);stage.far=config.far;stage.light(config.dusk);
+progress.value=96;
 stage.render(.016,true);
-let phone=matchMedia('(pointer:coarse)').matches;
-document.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'||e.pointerType==='pen')phone=true},true);
+progress.value=100;
+let phone=matchMedia('(any-pointer:coarse)').matches||innerWidth<=900;
+document.addEventListener('pointerdown',e=>{
+ document.body.classList.remove('keyboard');
+ if(e.pointerType==='touch'||e.pointerType==='pen')phone=true
+},true);
 function soundIcons(){all('[data-act=sound]').forEach(n=>n.innerHTML=icon(config.sound?'sound':'mute'))}
 function syncScreen(){
  screenMode=!!document.fullscreenElement;
@@ -56,13 +73,14 @@ function show(next){
  if(next==='ride'){hud(performance.now());minimapAt=-200}
 }
 function account(){
- return '<div class="bill"><div>Consegne<b>'+euro(ride.fares)+'</b></div><div>Mance<b>+'+euro(ride.tips)+'</b></div>'+(ride.bonus?'<div class="extra">Bonus e sorpassi<b>+'+euro(ride.bonus)+'</b></div>':'')+(ride.fees?'<div>Parcheggiatore<b>−'+euro(ride.fees)+'</b></div>':'')+'</div>'
+ return '<div class="bill"><div>Consegne<b>'+euro(ride.fares)+'</b></div><div>Mance<b>+'+euro(ride.tips)+'</b></div>'+(ride.bonus?'<div class="extra">Bonus e manovre<b>+'+euro(ride.bonus)+'</b></div>':'')+(ride.fees?'<div>Parcheggiatore<b>−'+euro(ride.fees)+'</b></div>':'')+'</div>'
 }
 function clearMeeting(){
  $('#parking').hidden=true;$('#hud').classList.remove('meet','drop');$('#gain').textContent=''
 }
 function start(){
  clearMeeting();
+ ride.roundIndex=config.wins[recordId()]||0;
  ride.intro=config.school<9;ride.reset(shop>=0?7:zone,free,free?origin:null,shop>=0?orders:null);ride.assist=config.assist;
  stage.last=null;stage.look=0;stage.orbit=0;stage.theta=ride.heading;stage.pitch=Math.atan(ride.slope);
  stage.scale=stage.cpu?.60:1;stage.resize();stage.city.update(ride,true);
@@ -86,12 +104,13 @@ function signal(k,value){
  if(k==='collect'){
   const {kind,amount,chain}=value;
   audio.fx(kind==='turbo'?'bonus':kind,chain);
-  const title=({pass:'Sorpasso',dodge:'Schivata',curve:'Piega',turbo:'Carico!',bonus:'Bonus'})[kind]||'Bonus';
+  const title=({pass:'Sorpasso',dodge:value.close?'A pelo!':'Schivata',curve:'Piega',turbo:'Carico!',bonus:'Bonus'})[kind]||'Bonus';
   reward((kind==='bonus'&&!free?'':title)+(!free&&amount?' +'+euro(amount):''));return
  }
  if(k==='finish'||k==='timeout'){
   audio.fx(k==='finish'?'finish':'late');
   if(k==='finish'){
+   config.wins[recordId()]=(config.wins[recordId()]||0)+1;
    config.best[recordId()]=max(config.best[recordId()]||0,ride.money);
    config.stars[recordId()]=max(config.stars[recordId()]||0,ride.stars);save()
   }
@@ -105,11 +124,11 @@ function signal(k,value){
   $('#hud').classList.add('meet');$('#parking').hidden=false;
   $('#line').textContent=value.fee===100?'«Dottò, lo guardo io!»':'«Capo, qui sta sicuro!»';
   $('#fee').textContent='Paga '+value.fee/100+' €';
-  $('#paid').textContent='+'+euro(value.pay.net);$('#paidQuality').textContent=value.pay.quality+'%';
+  $('#paid').textContent='+'+euro(value.pay.net);$('#paidQuality').textContent=value.pay.quality+'%'+(value.pay.hot?' · Calda':'');
   $('#delay').textContent='A piedi · '+value.wait+' s';
   $('[data-act=walk]').disabled=!value.walk;
   $('#walked').textContent=value.walk?'+'+euro(value.walk.net):'Fuori tempo';
-  $('#walkedQuality').textContent=value.walk?value.walk.quality+'%':'—';return
+  $('#walkedQuality').textContent=value.walk?value.walk.quality+'%'+(value.walk.hot?' · Calda':''):'—';return
  }
  if(k==='drop'){
   clearMeeting();resetKeys();audio.fx('drop');$('#hud').classList.add('drop');
@@ -159,14 +178,15 @@ function openPanel(mode){
    (config.school<9?row('skip','Termina tutorial','close'):'')+row('help','Comandi','help')+'<button class="small" data-act="about">Mappa e crediti</button>'
  }else if(mode==='help'){
   title.textContent='Comandi';
-  content=row('learn','Ripeti il tutorial','play')+'<p>Giallo per accelerare, rosso per frenare. Un tocco a sinistra o a destra sposta lo scooter, una pressione lunga lo fa girare. Scorri dal gas al freno per rallentare. In Opzioni puoi attivare lo sterzo sul gas. Scorri sul paesaggio per guardarti intorno.</p><p>Il radar suggerisce un percorso. Toccalo per cambiare itinerario o spegnere il GPS. Il tasto di inversione compare da fermo.</p><p>In curva il numero arancione è una velocità consigliata. Più vai forte, più spazio ti serve. Fermati entro 13 m dalla casa.</p><p>Schiva le buche e le auto. I sorpassi in serie e i gettoni aumentano il compenso. Il fulmine dà uno scatto. Il freno lo interrompe.</p><p>Le mance dipendono da puntualità e condizioni della pizza. Gli obiettivi facoltativi le aumentano. Se trovi un parcheggiatore abusivo puoi cambiare posto e fare un tratto a piedi.</p>'+(phone?'':'<p>Usa WASD o le frecce. Spazio frena, Maiusc attiva il turbo, U inverte, M apre la mappa, Esc mette in pausa, C cambia visuale.</p>')+'<div class="end">'+btn('close','OK','on','primary')+'</div>'
+  content=row('learn','Ripeti il tutorial','play')+'<p>Giallo per accelerare, rosso per frenare. Un tocco a sinistra o a destra sposta lo scooter, una pressione lunga lo fa girare. Scorri dal gas al freno per rallentare. In Opzioni puoi attivare lo sterzo sul gas. Scorri sul paesaggio per guardarti intorno.</p><p>Il radar suggerisce un percorso. Toccalo per cambiare itinerario o spegnere il GPS. Il tasto di inversione compare da fermo.</p><p>In curva il numero arancione è una velocità consigliata. Più vai forte, più spazio ti serve. Fermati entro 13 m dalla casa.</p><p>Schiva le buche e le auto. Schivate, pieghe e sorpassi puliti in serie aumentano il compenso e ricaricano il turbo. Il fulmine dà uno scatto. Il freno lo interrompe.</p><p>Urti e ritardo riducono la qualità. La pizza calda (almeno 85%) dà una mancia extra. Gli obiettivi facoltativi le aumentano. Se trovi un parcheggiatore abusivo puoi cambiare posto e fare un tratto a piedi.</p>'+(phone?'':'<p>Usa WASD o le frecce. Spazio frena, Maiusc attiva il turbo, U inverte, M apre la mappa, Esc mette in pausa, C cambia visuale.</p>')+'<div class="end">'+btn('close','OK','on','primary')+'</div>'
  }else if(mode==='about'){
   title.textContent='Mappa e crediti';
   content='<div class="about">© <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Dati del 29 dicembre 2026 via Geofabrik. <a download href="salerno.json">Mappa adattata</a> distribuita con licenza <a target="_blank" rel="noopener" href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>.<p>Il gioco segue la rete percorribile del comune di Salerno. Edifici, traffico e percorsi sono adattati al gioco. Ordini, clienti e incontri coi parcheggiatori sono di fantasia. Le pizzerie sono punti sulla mappa e non sono affiliate al gioco. Non usare per la navigazione.</p>Rilievo ricampionato e filtrato da Tarquini S., I. Isola, M. Favalli, A. Battistini, G. Dotta (2023). <a target="_blank" rel="noopener" href="https://doi.org/10.13127/tinitaly/1.1">TINITALY 1.1</a>, INGV. <a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.<p><a target="_blank" href="./three-LICENSE.txt">Three.js</a> · '+['Lobster','Racing Sans One','Barlow Condensed','Nunito Sans'].map(n=>'<a target="_blank" href="./'+n.replaceAll(' ','-').toLowerCase()+'-LICENSE.txt">'+n+'</a>').join(' · ')+'</p></div>'
  }else if(mode==='pause'){
   title.textContent='Pausa';
   content='<div class="row">'+icon('map')+'<span>'+safeRound()+'</span><b>'+(free?metric(ride.odometer):euro(ride.money))+'</b></div>'+
-   (ride.job?'<p>'+ride.job.label+' · +'+euro(ride.job.prize)+'</p>':'')+(free?'':account())+row('garage','Officina','spanner','<b>'+euro(config.bank)+'</b>')+row('options','Opzioni e comandi','settings')+row('restart','Ricomincia','restart')+
+   (ride.job?'<div class="orderInfo"><b>'+ride.customer.order+' · '+ride.customer.name+'</b><p>'+ride.job.help+' +'+euro(ride.job.prize)+'</p></div>':'')+
+   (free?'':account()+'<p class="center">Calda da '+HOT_QUALITY+'% · +'+euro(HOT_BONUS)+'<br>Qualità media · ★★ 72% · ★★★ 91%</p>')+row('garage','Officina','spanner','<b>'+euro(config.bank)+'</b>')+row('options','Opzioni e comandi','settings')+row('restart','Ricomincia','restart')+
    '<div class="end">'+btn('home','Menu','home')+btn('close','Riprendi','play','primary')+'</div>'
  }else{
   const won=mode==='finish';
@@ -324,7 +344,7 @@ for(const event of ['pointerup','pointercancel','lostpointercapture'])pane.addEv
  if(looking?.id===e.pointerId){stage.freeLook=0;looking=null}
 });
 onkeydown=e=>{
- if(codes[e.code])phone=false;
+ if(codes[e.code]){phone=false;document.body.classList.add('keyboard')}
  if(e.code==='Escape'&&!e.repeat){if(modal)close();else if(state==='ride')openPanel('pause');return}
  if(modal||state==='loading')return;
  if(state==='home'){if(e.code==='Enter'&&document.activeElement===document.body){audio.enable();start()}return}
@@ -345,6 +365,7 @@ $('#world').addEventListener('webglcontextlost',event=>{event.preventDefault();p
 $('#world').addEventListener('webglcontextrestored',()=>{stage.resize();stage.render(0,state==='home')});
 window.addEventListener('resize',()=>{stage.resize();paintAtlas();stage.render(0,state==='home')});
 const lessons={
+ right:['#rightKey','Un tocco a destra per rientrare','Tocca → per rientrare'],
  go:['#gas','Tieni il giallo · Vai alla casa rossa','Tieni ↑ · Vai alla casa rossa'],
  free:['#gas','Tieni il giallo · Esplora Salerno','Tieni ↑ · Esplora Salerno'],
  steer:['#left','Un tocco a sinistra per schivare','Tocca ← per schivare'],
@@ -383,8 +404,10 @@ function teach(r,stop,curve,turn){
    if(!free&&shop<0&&zone===0&&d>36&&d<76&&r.hint?.kind==='buca'){
     id='steer';pace=.69
    }else if((free||shop>=0||zone!==0)&&d>22&&d<70&&steerTime<.11)id='freeSteer';
-   else if(d>88&&d<148&&!r.hint)id='gps';
-   else if(!usedPower&&r.charge>=.99&&d>172&&d<231&&r.left>78&&!r.hint)id='turbo'
+   else if(!free&&shop<0&&zone===0&&d>92&&d<136&&r.hint?.kind==='lavori'){
+    id='right';pace=.69
+   }else if(d>239&&d<290&&!r.hint&&r.left>62)id='gps';
+   else if(!usedPower&&r.charge>=.99&&d>158&&d<223&&r.left>78&&!r.hint)id='turbo'
   }
   if((coach==='turnL'||coach==='turnR')&&id!==coach)seenCurve=true;
   if(r.done>=2&&!free&&!tutorialDone){config.school=9;save();tutorialDone=true;id=''}
@@ -415,8 +438,9 @@ function orderHud(r){
   let q=r.quality;
   setText(condition,q<100?q+'%':'');
   if(heat.dataset.q!==String(q)){
+   $('#batch').classList.toggle('hot',q>=HOT_QUALITY);
    heat.dataset.q=q;heat.style.transform='scaleX('+q/100+')';
-   heat.style.background=q>=91?'var(--aqua)':q>=72?'var(--yellow)':'#ff6956'
+   heat.style.background=q>=HOT_QUALITY?'var(--aqua)':q>=72?'var(--yellow)':'#ff6956'
   }
  }
  combo.hidden=!r.chain||!r.chainTime||!!r.hold||!!r.encounter;
@@ -453,7 +477,8 @@ function hud(t){
  }
  let dx=r.goal?r.goal.x-r.x:0,dz=r.goal?r.goal.z-r.z:0;
  let approaching=r.range<=STOP_RADIUS||dx*Math.sin(r.heading)-dz*Math.cos(r.heading)>0;
- let stop=r.range<9+r.v*r.v/(2*r.brakes)+r.v*.30||r.range<=STOP_RADIUS;
+ const precise=r.job?.kind==='precision',target=precise?r.job.target:STOP_RADIUS;
+ let stop=r.range<(precise?2.3:8.5)+r.v*r.v/(2*r.brakes)+r.v*.30||r.range<=target;
  stop=stop&&approaching&&!r.hold&&!r.encounter;
  if(stop&&!firstBrake){firstBrake=true;audio.fx('brake')}
  $('#gas').classList.toggle('hint',!r.move&&!r.hold);
@@ -463,7 +488,7 @@ function hud(t){
  teach(r,stop,curve,turn);
  let hint='',tone='';
  if(stop){hint=r.v<1.6?(r.park?'✓':'Lascia il gas'):coach==='brake'?'':'Frena!';tone='alert'}
- else if(r.range<23&&approaching&&r.v<2)hint='Ancora '+metric(r.range-12);
+ else if(r.range<23&&approaching&&r.v<2)hint='Ancora '+metric(r.range-target);
  else if(missed)hint=r.v>=2?'Casa superata · Frena':coach?'':'Inverti';
  else if(r.wrong){hint='Contromano';tone='alert'}
  else if(braking&&r.v>safe+1){hint='Rallenta · '+speedAdvice+' km/h';tone='alert'}
@@ -489,7 +514,7 @@ function frame(time){
   if(ctrl.left||ctrl.right||abs(ctrl.drag)>.2)steerTime+=dt;
   let elapsed=dt*(ride.hold||ride.encounter?1:slow),n=Math.ceil(elapsed/.023);
   for(let i=0;i<n&&!modal;i++){
-   let step=elapsed/n,steer=pad.steering(ctrl,step);
+   let step=elapsed/n,steer=pad.steering(ctrl,step,ride);
    ride.step(step,{gas:ctrl.gas,brake:ctrl.brake,steer})
   }
   if(!modal){
