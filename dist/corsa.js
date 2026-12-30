@@ -1,3 +1,5 @@
+import {newOrder,objective,quality,receipt,parking} from './ordini.js';
+export const HANDOFF=1.15, STOP_RADIUS=13.7;
 export const {min,max,sin,cos,hypot,abs,atan2,PI}=Math;
 export const clamp=(v,l,h)=>max(l,min(h,v)),mix=(a,b,t)=>a+(b-a)*t,wrap=a=>atan2(sin(a),cos(a)),dist=(a,b)=>hypot(a.x-b.x,a.z-b.z);
 export function rng(seed){return ()=>((seed=(Math.imul(seed,1664525)+1013904223)|0)>>>0)/4294967296}
@@ -92,10 +94,14 @@ export class Ride{
  }
  reset(id,free=false,origin=null,order=null){
   Object.assign(this,{finished:false,zone:id,free,done:0,money:0,pts:0,odometer:0,seconds:0,move:false,cool:0,stun:0,park:0,hold:0,roll:0,v:0,steer:0,lean:0,cars:[],crashes:0,fares:0,tips:0,fees:0,encounter:null,bill:null,bonus:0,bag:0,chain:0,passes:0,charge:1,boost:0,events:[],cell:null,prevWorld:null,waypoint:null,trail:[],hint:null,expired:0,bruises:0,drift:0});
+  this.chainLimit=7;this.chainTime=this.bestChain=this.dodges=this.curves=0;
+  this.flick=0;this.corner=null;this.takenCorners=new Set;
   this.wrong=false;this.stops=order||zones[id].slice(1).map(p=>this.net.near(p));
-  let lots=this.stops.slice(1).map(p=>p.parking+Math.random()*180);
-  this.meet=free?-1:id===0?0:lots.indexOf(min(...lots));
-  this.potential=this.stops.slice(1).map(()=>[150,200,250,300,350][Math.floor(Math.random()*5)]);
+  this.jobsWon=0;this.assigned=[];
+  this.roundIndex=id===0&&this.intro!==false?0:max(0,this.roundIndex|0);
+  const lots=this.stops.slice(1).map(p=>p.parking);
+  const first=id===0?0:lots.indexOf(min(...lots));
+  this.meet=free?-1:(first+this.roundIndex)%3;
   let p=origin||this.stops[0];this.begin(p)
  }
  get maxSpeed(){return 21+this.tune[0]*1.65}
@@ -116,14 +122,8 @@ export class Ride{
   this.events=this.events.filter(q=>!q.hit&&dist(this,q)>26&&(!this.goal||dist(q,this.goal)>18));
   this.cars=this.cars.filter(c=>dist(c,this)>25);
   this.populate(true);
-  this.job=null;
-  if(!this.free&&(this.zone!==0||this.done)){
-   const canPass=this.cars.some(c=>dist(c,this)<.68*this.initial&&this.route.includes(c.e));
-   let type=(this.zone+this.done)%3;
-   if(type===2&&!canPass)type=0;
-   const deadline=Math.ceil(8+this.initial/15+min(15,this.turns)*1.8);
-   this.job={type,deadline,passes:this.passes,prize:type===1?150:125,label:['Pizza intatta','Consegna in '+deadline+' s','Un sorpasso'][type]}
-  }
+  Object.assign(this,newOrder(this));
+  if(this.job)this.assigned.push(this.job.kind)
  }
  // A user-selected via point is purely navigational. The timer, payout and
  // delivery radius are tied to the original order, also when ignoring GPS.
@@ -218,6 +218,25 @@ export class Ride{
    this.left-=step
   }
   this.wrong=!edge.rev&&cos(this.heading-edge.dir)<-.65
+  this.flick=abs(input)>.18&&speed>3?2.2:max(0,this.flick-dt);
+  // A clean bend needs a real change of street direction and a steady exit.
+  // Track the physical junction once per shift, independently of navigation.
+  let c=this.corner;
+  if(this.cool||clear>0||speed<5||!this.move||(c&&this.odometer-c.at>32))this.corner=null;
+  else if(!c){
+   if(abs(input)>.28&&abs(delta)<.42)this.corner={at:this.odometer,heading:this.heading,dir,settled:0}
+  }else{
+   const out=edge.dir+(cos(this.heading-edge.dir)<0?PI:0);
+   const turn=abs(wrap(out-c.dir));
+   if(changed&&!c.node&&turn>.45)c.node=cos(this.heading-edge.dir)>0?edge.a:edge.b;
+   c.settled=abs(wrap(out-this.heading))<.2&&abs(this.steer)<.27?c.settled+dt:0;
+   if(c.settled>.14){
+    if(c.node&&turn>.66&&turn<2.6&&abs(wrap(this.heading-c.heading))>.58&&!this.takenCorners.has(c.node)){
+     this.takenCorners.add(c.node);this.credit('curve')
+    }
+    this.corner=null
+   }
+  }
  }
  reverse(){
   if(this.v>2||this.hold||this.encounter)return false;
@@ -227,6 +246,7 @@ export class Ride{
  }
  impact(value,kind){
   if(this.cool>0)return;
+  this.chainTime=0;this.corner=null;
   this.cool=1.05;this.damage+=value*(1-.2*this.tune[3]);this.crashes++;this.chain=0;this.boost=0;
   this.v*=kind==='incidente'||kind==='bump'?.38:kind==='curb'?.76:.6;
   this.stun=.16;this.emit(kind)
@@ -236,46 +256,80 @@ export class Ride{
   this.move=true;this.charge=0;this.boost=1.95;this.emit('turbo');return true
  }
  credit(kind){
-  let amount=0;
-  if(kind==='bonus')amount=50;
-  if(kind==='pass'){this.passes++;this.chain=min(5,this.chain+1);amount=15*this.chain}
-  this.charge=min(1,this.charge+(kind==='turbo'?1:.27));
+  let amount=kind==='bonus'?50:0,charge=kind==='turbo'?1:.27;
+  if(!cash(kind)){
+   if(kind==='pass')this.passes++;
+   if(kind==='dodge')this.dodges++;
+   if(kind==='curve')this.curves++;
+   this.chainTime=this.chainLimit;this.chain++;this.bestChain=max(this.chain,this.bestChain);
+   const streak=min(4,this.chain-1);
+   amount=(kind==='pass'?15:10)+streak*5;
+   charge=.18+.035*streak
+  }
+  this.charge=min(1,this.charge+charge);
   if(!this.free)this.bag+=amount;
-  this.emit('collect',{kind,amount,chain:this.chain})
+  this.emit('collect',{kind,amount:this.free?0:amount,chain:this.chain})
  }
+ // Each neighbourhood has a different pace, spacing and mix. Choose it from
+ // the current position, also for custom starts and cross-district rides.
+ static districts=[
+  {cars:10,speed:1,step:34,mix:['bonus','auto','lavori','buca','turbo','incidente','bonus']}, // Lungomare
+  {cars:7,speed:.80,step:28,mix:['bonus','buca','turbo','auto','bonus','buca','lavori']}, // Centro
+  {cars:12,speed:1.04,step:30,mix:['auto','buca','turbo','auto','bonus','incidente','lavori']}, // Torrione
+  {cars:14,speed:.94,step:30,mix:['auto','bonus','auto','buca','auto','turbo','lavori']}, // Pastena
+  {cars:11,speed:1.22,step:39,mix:['turbo','auto','bonus','incidente','turbo','auto','buca']}, // Stadio
+  {cars:10,speed:.92,step:32,mix:['lavori','bonus','auto','buca','turbo','lavori','auto']}, // Fratte
+  {cars:8,speed:.87,step:37,mix:['buca','bonus','auto','buca','turbo','bonus','lavori']} // Casa Manzo
+ ];
  // Seed the vicinity, including side streets, then replenish beyond sight
  // as the rider moves. Pickups belong to the shift, not the GPS itinerary.
  populate(first=false){
+  if(first){this.flick=0;this.corner=null}
   this.prevWorld={x:this.x,z:this.z};this.events=this.events.filter(q=>dist(q,this)<212);
   this.cars=this.cars.filter(c=>dist(c,this)<210);
+  let nearest=Infinity;
+  for(let i=0;i<zones.length;i++)for(let j=1;j<zones[i].length;j++){
+   const [x,z]=zones[i][j],d=(this.x-x)**2+(this.z-z)**2;
+   if(d<nearest){nearest=d;this.trafficZone=i}
+  }
+  const profile=Ride.districts[this.trafficZone];
   const links=this.net.nearby(this),start=this.intro!==false&&this.zone===0&&!this.done&&!this.free;
   const place=(e,s,sign,kind,v=5.8)=>{
    let car=kind==='auto';
+   if(car?this.cars.length>=profile.cars:this.events.length>=30)return;
    if((car||!cash(kind)&&kind!=='buca')&&e.w<5.4)return;
    if(e.w<4.2&&!cash(kind))return;
    if(kind==='incidente'&&e.w<6.2)kind='lavori';
+   if(kind==='incidente'||kind==='lavori'){
+    const crossing=q=>abs(q.dx*e.dx+q.dz*e.dz)<.77;
+    if(s<7&&(e.a.out.some(crossing)||e.a.inc.some(crossing))||
+       e.l-s<7&&(e.b.out.some(crossing)||e.b.inc.some(crossing)))kind='bonus'
+   }
    let lane=sign*min(car?2:1.75,e.w*.224);
+   // Not all hazards sit on the same pair of rails. Leave the narrow
+   // streets and the first teaching sequence predictable.
+   if(!start&&e.w>=5.4&&(kind==='buca'||kind==='lavori')&&Math.random()<.38)lane*=.47;
    if(start&&first&&e.r[0]===this.e.r[0]&&dist(this,along(e,s))<90)lane=kind==='bonus'?0:.55;
    let p=along(e,s,lane);
    if(this.goal&&dist(p,this.goal)<(car?14:20))return;
    if(this.events.some(q=>dist(p,q)<(car?10:21))||this.cars.some(c=>dist(p,c)<(car?24:12)))return;
-   if(car)this.cars.push({...p,e,s,dir:e.dir,v,lane,color:Math.random()*7|0});
-   else this.events.push({...p,id:++this.serial,kind,dir:e.dir,hit:false})
+   if(car)this.cars.push({...p,e,s,dir:e.dir,v:v*profile.speed,lane,homeLane:sign,color:Math.random()*7|0});
+   else this.events.push({...p,id:++this.serial,e,s,lane,kind,dir:e.dir,hit:false})
   };
   if(first&&!this.free){
    let i=0,d=-(this.route[0]===this.e?this.s:this.e.l-this.s);
    let next=32;
-   let menu=start?['bonus','buca','auto','turbo','lavori','bonus','incidente']:['bonus','auto','lavori','buca','turbo','incidente','bonus'];
+   let menu=start?['bonus','buca','auto','turbo','lavori','bonus','incidente']:profile.mix.slice();
    if(!start)for(let k=menu.length-1;k>0;k--){let j=Math.random()*(k+1)|0;[menu[j],menu[k]]=[menu[k],menu[j]]}
    for(let e of this.route){
-    while(next<d+e.l&&next<min(380,this.left-23)){
+    while(next<d+e.l&&next<min(234,this.left-23)){
      let kind=menu[i%menu.length],sign=start?[1,1,-1,1,-1,1,1][i%7]:Math.random()<.5?1:-1;
      if(!e.r[2]&&kind==='auto')sign=1;
      if(kind==='auto'&&e.w<5.4)kind='bonus';
      place(e,next-d,sign,kind,4+Math.random()*2);
-     next+=start?43:32+Math.random()*20;i++
+     next+=start?43:profile.step+Math.random()*16;i++
     }
-    d+=e.l;if(d>=380)break
+    d+=e.l;if(d>=234)break
    }
   }
   for(let i=0;i<130&&links.length;i++){
@@ -283,67 +337,128 @@ export class Ride{
    if(e.l<4)continue;
    let p=along(e,s),m=dist(p,this);
    if(m<(first?46:100)||m>191)continue;
-   let car=this.cars.length<13&&Math.random()<.45;
-   if(!car&&this.events.length>=29)continue;
-   if(first&&!this.free&&this.route.includes(e))continue;
-   let kind=['bonus','buca','lavori','turbo','incidente','bonus','buca'][Math.random()*7|0];
-   place(e,s,(!e.r[2]&&car)||Math.random()<.5?1:-1,car?'auto':kind,5+Math.random()*5)
+   if(first&&!this.free&&(this.route.includes(e)||e.rev&&this.route.includes(e.rev)))continue;
+   let kind=profile.mix[Math.random()*profile.mix.length|0];
+   if(this.cars.length<profile.cars&&Math.random()<.23)kind='auto';
+   place(e,s,(!e.r[2]&&kind==='auto')||Math.random()<.5?1:-1,kind,5+Math.random()*5)
   }
   // Fill long uninterrupted roads, even if there is no vertex nearby.
   if(!first||this.free){
    let e=this.e,offset=this.s+(first?39:110);
    for(let i=0;i<60&&offset>e.l;i++){offset-=e.l;e=ahead(e)}
-   if(offset<=e.l)place(e,offset,Math.random()<.5?-1:1,['bonus','buca','auto','lavori','turbo','incidente'][Math.random()*6|0])
+   if(offset<=e.l)place(e,offset,e.r[2]&&Math.random()<.5?-1:1,profile.mix[Math.random()*profile.mix.length|0])
   }
+ }
+ // Follow one object from approach to clearance. Being behind a vehicle on a
+ // parallel road cannot turn into a pass much later at the next intersection.
+ precision(o,kind,ahead,side,w,l,dt){
+  if(o.spent)return;
+  const pass=kind==='pass';
+  if(!kind||this.cool||this.v<(pass?6:8)||abs(side)>4.8||ahead>34||ahead< -l-2){
+   o.run=null;return
+  }
+  let a=o.run;
+  if(a&&(a.kind!==kind||a.ahead-ahead>1.8||ahead-a.ahead>.45||a.age>3))a=o.run=null;
+  // Measure the rider's lane relative to the asphalt, not to the tangent
+  // of a hazard around a bend or a car changing lanes.
+  const e=this.e,lane=((this.z-e.a.z)*e.dx-(this.x-e.a.x)*e.dz)*(cos(this.heading-e.dir)<0?-1:1);
+  if(!a){
+   if(ahead>l+.8)o.run={kind,ahead,entry:lane,age:0};
+   return
+  }
+  a.age+=dt;a.ahead=ahead;
+  if(abs(ahead)<l){
+   if(abs(side)<w){o.run=null;return}
+   if(abs(side)-w<(pass?2.9:1)){
+    if(pass?abs(lane)>.38||this.flick:this.flick&&abs(lane-a.entry)>.42)a.clean=true
+   }
+  }else if(ahead<=-l){
+   o.run=null;
+   if(a.clean){o.spent=true;this.credit(kind)}
+  }
+ }
+ // Glance off a vehicle or barrier towards the nearest usable shoulder.
+ // A bounded correction keeps control with the player even on narrow streets.
+ deflect(o,side,width,dt){
+  const dir=abs(side)>.12?Math.sign(side):o.lane>0?-1:1;
+  const edge=o.e.w*.5-.35;
+  const goal=clamp(o.lane+dir*(width+.04),-edge,edge);
+  const shift=clamp(goal-o.lane-side,-dt*11,dt*11)*cos(this.heading-o.e.dir);
+  // Resolve only across the rider, never push back into the previous street.
+  this.x+=cos(this.heading)*shift;this.z+=sin(this.heading)*shift
  }
  traffic(dt){
   if(dist(this.prevWorld,this)>33)this.populate();
   let danger=50;this.hint=null;
+  const sx=sin(this.heading),sz=-cos(this.heading);
   for(let q of this.events){
-   if(q.hit)continue;
+   if(q.hit&&(cash(q.kind)||q.kind==='buca'))continue;
    const dx=q.x-this.x,dz=q.z-this.z;
-   if(abs(dx)>52||abs(dz)>52)continue;
+   if(abs(dx)>52||abs(dz)>52){q.run=null;continue}
    if(cash(q.kind)){
     if(dx*dx+dz*dz<1.46){q.hit=true;this.credit(q.kind)}
     continue
    }
-   let side=dx*cos(q.dir)+dz*sin(q.dir),gap=dx*sin(q.dir)-dz*cos(q.dir);
+   let side=dx*q.e.dz-dz*q.e.dx,gap=dx*q.e.dx+dz*q.e.dz;
    const [w,l]=size[q.kind];
-   let fwd=dx*sin(this.heading)-dz*cos(this.heading);
-   if(fwd>0&&fwd<danger&&abs(side)<w+.44&&abs(dx*cos(this.heading)+dz*sin(this.heading))<5.6){
-    danger=fwd;this.hint={kind:q.kind,m:fwd,side}
+   let fwd=dx*sx+dz*sz,align=sx*q.e.dx+sz*q.e.dz;
+   if(fwd>0&&fwd<danger&&abs(side)<w+.44&&abs(dz*sx-dx*sz)<5.6){
+    danger=fwd;this.hint={kind:q.kind,m:fwd,side:-side}
    }
    if(abs(gap)<l&&abs(side)<w){
-    q.hit=true;this.impact(q.kind==='buca'?9:q.kind==='lavori'?14:22,q.kind)
-   }
+    if(!q.contact){
+     q.contact=q.hit=q.spent=true;
+     this.impact(q.kind==='buca'?9:q.kind==='lavori'?14:22,q.kind)
+    }
+    if(q.kind!=='buca')this.deflect(q,side,w,dt)
+   }else if(abs(gap)>l+2||abs(side)>w+.8)q.contact=false;
+   this.precision(q,abs(align)>.77?'dodge':null,align>0?gap:-gap,side,w,l,dt)
   }
   for(let c of this.cars){
-   let {e}=c,t=1;
-   for(let f of this.cars)if(c!==f&&(f.x-c.x)**2+(f.z-c.z)**2<43&&cos(c.dir-f.dir)>.8&&(f.x-c.x)*e.dx+(f.z-c.z)*e.dz>.01)t=.49;
-   let target=e.r[2]?c.lane<0?-min(1.7,e.w*.23):min(1.7,e.w*.23):e.lane;
+   let {e}=c,speed=c.v;
+   // Match a slower queue in the same lane, keeping a full car length even
+   // behind stopped traffic. Cars in the adjacent lane can move freely.
+   for(let f of this.cars){
+    if(c===f)continue;
+    const dx=f.x-c.x,dz=f.z-c.z;
+    if(abs(dx)>15||abs(dz)>15||abs(dz*e.dx-dx*e.dz)>1.82)continue;
+    const gap=dx*e.dx+dz*e.dz;
+    if(gap>0&&gap<15&&cos(c.dir-f.dir)>.72)speed=min(speed,max(0,(gap-4.5)*1.6))
+   }
+   const laneWidth=max(0,min(e.w*.5-.98,clamp(e.w*.23,1.33,1.7)));
+   let target=e.r[2]?c.homeLane*laneWidth:e.lane;
    for(let q of this.events){
-    if(q.hit||cash(q.kind)||q.kind==='buca')continue;
+    if(cash(q.kind)||q.kind==='buca')continue;
     let dx=q.x-c.x,dz=q.z-c.z,gap=dx*e.dx+dz*e.dz;
     if(gap< -5||gap>25)continue;
     let offset=dz*e.dx-dx*e.dz+c.lane;
     if(abs(offset)<e.w/2)target=(offset>0?-1:1)*min(1.8,e.w*.25)
    }
+   const dx=this.x-c.x,dz=this.z-c.z,gap=dx*e.dx+dz*e.dz,side=dz*e.dx-dx*e.dz;
+   const align=sx*e.dx+sz*e.dz,same=align>.78;
+   if(abs(side)<1.4&&gap>0&&gap<11){
+    if(same||this.v<1.3)speed=min(speed,max(0,(gap-3.3)*1.8));
+    if(!same&&this.v<1.3)target=(side+c.lane>0?-1:1)*min(1.8,e.w*.25)
+   }
+   if(!same||abs(side)>1.9||gap< -12||gap>0)c.follow=false;
+   if(c.follow&&abs(side)<1.17)this.v=min(this.v,max(0,speed-(gap+3.1)*1.5));
+   if(abs(gap)<2.78&&abs(side)<1.17){
+    if(!c.contact&&this.v>1.3&&(!same||this.v>speed+.2)){
+     this.impact(16,'bump');c.spent=true;c.follow=same&&gap<0
+    }
+    c.contact=true;
+    if(same&&gap< -1.9)this.v=min(this.v,speed);
+    else this.deflect(c,side,1.17,dt)
+   }else if(abs(gap)>4||abs(side)>1.9)c.contact=false;
+   const kind=same&&this.v>speed+.3?'pass':align<-.78?'dodge':null;
+   this.precision(c,kind,same?-gap:gap,side,1.17,2.78,dt);
    c.lane=mix(c.lane,target,min(1,dt*2.35));
-   let dx=this.x-c.x,dz=this.z-c.z,gap=dx*e.dx+dz*e.dz,side=abs(dz*e.dx-dx*e.dz);
-   let same=cos(this.heading-c.dir)>.78;
-   if(same&&side<1.22&&gap>0&&gap<6)t=min(t,max(0,(this.v+(gap-4)*2)/c.v));
-   if(!c.passed&&abs(gap)<2.78&&side<1.17&&this.v>1.3&&(!same||this.v>c.v*t+.2)){
-    this.impact(16,'bump');c.passed=true;
+   c.speed=speed;c.s+=speed*dt;
+   while(c.s>=e.l){
+    c.s-=e.l;e=ahead(e);c.e=e
    }
-   if(same&&gap<0&&gap>-3&&side<1.17)this.v=min(this.v,c.v*t);
-   if(!c.passed&&same&&gap< -1.5&&gap> -14)c.behind=true;
-   if(c.behind&&!c.passed&&same&&gap>1.55&&side<4.9&&this.v>c.v){
-    c.passed=true;this.credit('pass')
-   }
-   c.s+=c.v*dt*t;
-   while(c.s>=e.l){c.s-=e.l;e=ahead(e);c.e=e}
-   c.x=e.a.x+e.dx*c.s-e.dz*c.lane;c.z=e.a.z+e.dz*c.s+e.dx*c.lane;
-   c.dir+=wrap(e.dir-c.dir)*min(1,dt*8)
+   c.dir+=wrap(e.dir-c.dir)*min(1,dt*8);
+   c.x=e.a.x+e.dx*c.s+cos(c.dir)*c.lane;c.z=e.a.z+e.dz*c.s+sin(c.dir)*c.lane
   }
  }
  step(dt,{gas=false,brake=false,steer=0}={}){
@@ -358,6 +473,8 @@ export class Ride{
   this.cool=max(0,this.cool-dt);this.stun=max(0,this.stun-dt);
   if(gas)this.move=true;
   if(this.move){
+   this.chainTime=max(0,this.chainTime-dt);
+   if(!this.chainTime)this.chain=0;
    this.time-=dt;this.seconds+=dt;
    if(this.time<=0){this.finished=true;this.emit('timeout');return}
   }
@@ -369,37 +486,46 @@ export class Ride{
   if(!this.stun)this.v=clamp(this.v+dt*(accel-.003*this.v*this.v-this.slope*5),0,max(this.v,top));
   this.drive(dt,steer);
   if(this.move)this.traffic(dt);
-  if(this.range<13.7&&this.v<1.6&&(!gas||brake)){
+  const j=this.job;
+  if(j?.kind==='turbo'&&j.progress<j.target){
+   j.progress=this.boost>0?j.progress+this.odometer-j.last:0;
+   j.last=this.odometer
+  }
+  if(this.range<=STOP_RADIUS&&this.v<1.6&&(!gas||brake)){
    this.park+=dt;
    if(this.park>.27){
     this.v=0;this.boost=0;
     if(this.done===this.meet){
-     const fee=this.zone===0||Math.random()<.78?100:200;
-     const wait=Math.round(13+Math.random()*13);
-     this.encounter={fee,wait,age:0};this.emit('parking',this.encounter)
-    }else this.deliver(0,0)
+     this.encounter=parking(this);this.emit('parking',this.encounter)
+    }else this.deliver()
    }
   }else this.park=0
  }
+ get quality(){return quality(this)}
+ get objective(){return objective(this)}
+ // A fresh accelerator press may skip the rest of the handoff. Advance
+ // only the cutscene, using the same transition as an automatic restart.
+ depart(){
+  if(!this.hold||this.done>=3||this.finished)return false;
+  this.step(this.hold);return true
+ }
  resolveParking(pay){
   if(!this.encounter||this.hold>0||this.finished)return false;
-  let {fee,wait}=this.encounter;this.encounter=null;
-  this.deliver(pay?fee:0,pay?0:wait);return true
+  const choice=pay?this.encounter.pay:this.encounter.walk;
+  if(!choice)return false;
+  this.encounter=null;
+  return this.deliver(choice.fee,choice.delay)
  }
- deliver(fee,delay){
-  if(this.hold>0||this.done>=3)return;
-  this.time=max(0,this.time-delay);this.seconds+=delay;
-  const quality=clamp(100-this.damage-30*max(0,.51-this.time/this.limit)-delay*.63,0,100);
-  const fare=Math.round(200+this.initial*.11);
-  const hot=clamp(this.time/(this.limit*.43),0,1);
-  const j=this.job;
-  const success=j&&(j.type===0?this.damage===0:j.type===1?this.limit-this.time<=j.deadline:this.passes>j.passes);
-  const extra=success?j.prize:0;
-  const tip=Math.round(this.potential[this.done]*quality*.01*hot/5)*5+extra;
-  this.bill={fare,tip,extra,fee,net:fare+tip-fee+this.bag,delay,bonus:this.bag};this.bonus+=this.bag;
-  this.fares+=fare;this.tips+=tip;this.fees+=fee;this.money+=this.bill.net;
-  this.pts+=quality;this.done++;this.hold=2.4;
-  this.emit('drop',this.bill)
+ deliver(fee=0,delay=0){
+  if(this.hold>0||this.done>=3||this.finished||this.encounter)return false;
+  const bill=receipt(this,fee,delay);
+  if(!bill)return false;
+  this.time-=delay;this.seconds+=delay;
+  this.bill=bill;this.bonus+=bill.bonus;
+  this.fares+=bill.fare;this.tips+=bill.tip;this.fees+=bill.fee;this.money+=bill.net;
+  if(bill.extra)this.jobsWon++;
+  this.pts+=bill.quality;this.done++;this.hold=HANDOFF;
+  this.emit('drop',bill);return true
  }
  get stars(){return this.done<3?0:this.pts>=273?3:this.pts>=216?2:1}
 }

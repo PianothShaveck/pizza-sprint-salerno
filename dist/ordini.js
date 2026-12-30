@@ -1,0 +1,154 @@
+// All amounts are cents. A request changes the optional tip, never the
+// delivery radius, legal routes or the time available for the delivery.
+const requests={
+ clean:['Bufalina','Senza urti',150,'Evita urti e buche fino alla consegna.'],
+ time:['Diavola','Sprint',150,'Anche il tratto a piedi conta per il bonus.'],
+ pass:['Capricciosa','Un sorpasso',125,'Spostati di lato e supera un’auto senza toccarla.'],
+ dodge:['Calzone','Una schivata',150,'Sterza per sfiorare un ostacolo senza colpirlo.'],
+ precision:['Marinara','Stop entro 6 m',100,'Fermati nel cerchio interno della consegna.'],
+ curve:['Ortolana','Una piega',150,'Affronta una curva decisa senza urti e raddrizza lo scooter.'],
+ turbo:['Quattro formaggi','Turbo 45 m',125,'Prendi velocità, poi percorri 45 m con un solo turbo.']
+};
+const districts=[
+ ['dodge','time','precision'], // Lungomare
+ ['precision','clean','time'], // Centro storico
+ ['pass','dodge','time'],      // Torrione
+ ['dodge','time','pass'],      // Pastena
+ ['time','pass','dodge'],      // Stadio Arechi
+ ['clean','precision','pass'], // Fratte
+ ['clean','dodge','precision'] // Casa Manzo
+];
+const replays=[
+ ['turbo','curve','time'],
+ ['curve','time','clean'],
+ ['turbo','pass','curve'],
+ ['turbo','curve','precision'],
+ ['pass','turbo','dodge'],
+ ['curve','dodge','time'],
+ ['curve','turbo','clean']
+];
+const names=['Ciro','Anna','Enzo','Rosa','Luca','Teresa','Peppe','Lucia','Nino','Irene','Marco','Sara','Rino','Giulia','Vito','Emma'];
+
+// Check for a suitable location at departure. The actual manoeuvre can
+// happen on any street, including a detour or an unplanned side road.
+function possible(r,kind){
+ if(!['pass','dodge','turbo','curve'].includes(kind))return true;
+ const starts=new Map();
+ let m=r.route[0]===r.e?-r.s:r.s-r.e.l;
+ for(const e of r.route){starts.set(e,m);m+=e.l}
+ if(kind==='turbo'){
+  if(r.charge<.99)return false;
+  let length=0,heading=0;
+  for(const e of r.route){
+   if(e.w<6.2){length=0;continue}
+   if(!length||Math.cos(e.dir-heading)<.97){length=0;heading=e.dir}
+   length+=e.l+Math.min(0,starts.get(e));
+   if(length>=95)return true
+  }
+  return false
+ }
+ if(kind==='curve')return r.route.some((e,i)=>{
+  const prev=r.route[i-1],at=starts.get(e);
+  if(!prev||at<20||r.initial-at<23||r.takenCorners.has(e.a))return false;
+  const angle=Math.acos(Math.cos(e.dir-prev.dir));
+  return angle>.74&&angle<1.78&&Math.min(e.w,prev.w)>=5.2&&Math.min(e.l,prev.l)>=6
+ });
+ if(kind==='pass')return r.cars.some(c=>{
+  if(c.spent||!starts.has(c.e)||c.v>=14)return false;
+  // 14 m/s cruising speed, a 1.3 s acceleration allowance and 5 m
+  // to clear the front of the vehicle. Leave space to brake afterwards.
+  const d=starts.get(c.e)+c.s;
+  const catchAt=(d+1.3*c.v+5)/(1-c.v/14);
+  if(d<=20||catchAt+20>=r.initial||c.e.w<5.4)return false;
+  // Traffic takes the straightest exit. A car that peels off before
+  // the rider could catch it is not a useful overtaking opportunity.
+  for(let i=r.route.indexOf(c.e)+1;i<r.route.length&&starts.get(r.route[i])<catchAt+6;i++){
+   const e=r.route[i-1],next=r.route[i],alignment=Math.cos(next.dir-e.dir);
+   if(next.w<5.4||alignment<.9||e.b.out.some(f=>f.b!==e.a&&Math.cos(f.dir-e.dir)>alignment))return false
+  }
+  return true
+ });
+ return r.events.some(q=>{
+  if(q.hit||q.spent||!['buca','lavori','incidente'].includes(q.kind))return false;
+  if(!starts.has(q.e)&&!starts.has(q.e.rev))return false;
+  const d=starts.has(q.e)?starts.get(q.e)+q.s:starts.get(q.e.rev)+q.e.l-q.s;
+  return d>30&&d<r.initial-25&&q.e.w>=5.4
+ })
+}
+
+export function newOrder(r){
+ if(r.free)return {job:null,customer:null};
+ const shop=r.zone>=districts.length;
+ const district=shop?r.trafficZone:r.zone,round=r.roundIndex||0;
+ const id=((shop?r.stops[0].i:district)*3+r.done+round*5)%names.length;
+ const customer={name:names[id],variant:id%4,order:'Margherita'};
+ if(r.intro!==false&&r.zone===0&&!r.done)return {job:null,customer};
+ const index=(r.done+(shop?r.stops[0].i:0)+Math.floor(round/2))%3;
+ const choices=[districts[district][index],'clean','precision','time'];
+ if(round%2)choices.unshift(replays[district][index]);
+ const kind=choices.find(k=>!r.assigned.includes(k)&&possible(r,k));
+ const [order,label,prize,help]=requests[kind];
+ // The first timed run on the Lungomare teaches turns. Other express
+ // orders reward using the boost or braking later on long straights.
+ const beginner=r.intro!==false&&r.zone===0;
+ const deadline=Math.ceil((beginner?6:3)+r.initial/(beginner?15:18.5)+Math.min(15,r.turns)*1.65);
+ const target=({time:deadline,precision:6,clean:0,turbo:45})[kind]??1;
+ const start=({pass:r.passes,dodge:r.dodges,curve:r.curves})[kind]??0;
+ customer.order=order;
+ return {customer,job:{kind,label:kind==='time'?'Entro '+deadline+' s':label,prize,target,start,deadline,help,progress:0,last:r.odometer}}
+}
+
+function achieved(r,time){
+ const j=r.job;
+ switch(j?.kind){
+  case 'clean':return r.damage===0;
+  case 'time':return r.limit-time<=j.deadline+1e-8;
+  case 'pass':return r.passes-j.start>=j.target;
+  case 'dodge':return r.dodges-j.start>=j.target;
+  case 'precision':return r.range<=j.target;
+  case 'curve':return r.curves-j.start>=j.target;
+  case 'turbo':return j.progress>=j.target;
+  default:return false
+ }
+}
+
+export function objective(r){
+ const j=r.job;
+ if(!j)return null;
+ if(r.bill)return {state:r.bill.extra?'won':'lost',text:j.label};
+ const ok=achieved(r,r.time);
+ let state='active',text=j.label;
+ if(j.kind==='time')text='Sprint '+Math.max(0,Math.ceil(j.deadline-(r.limit-r.time)))+' s';
+ if(j.kind==='turbo'&&j.progress>0&&!ok)text='Turbo '+Math.floor(j.progress)+'/45 m';
+ if(j.kind==='time'||j.kind==='clean'){
+  if(!ok)state='lost'
+ }else if(j.kind!=='precision'&&ok)state='won';
+ return {state,text}
+}
+
+export function quality(r,time=r.time){
+ if(r.free)return 100;
+ // At 42% elapsed the pizza starts cooling. Walking has the same cost as
+ // riding for that duration, so both alternatives use the same formula.
+ const cold=Math.max(0,58-100*time/r.limit);
+ return Math.max(0,Math.round(100-r.damage-cold))
+}
+
+export function receipt(r,fee=0,delay=0){
+ const time=r.time-delay;
+ if(time<=0||r.free)return null;
+ const grade=quality(r,time);
+ const fare=Math.round(200+r.initial*.11);
+ const extra=achieved(r,time)?r.job.prize:0;
+ const tip=5*Math.round(45*(grade/100)**1.5)+extra;
+ return {fare,tip,extra,fee,net:fare+tip-fee+r.bag,delay,bonus:r.bag,quality:grade}
+}
+
+export function parking(r){
+ // OSM distances are in metres to the nearest mapped public parking area.
+ // Compress walking time for the game, particularly in the hills.
+ const metres=r.goal.parking;
+ const fee=r.zone===1||metres>250?200:100;
+ const wait=Math.round(8+Math.min(18,Math.sqrt(metres)));
+ return {age:0,fee,wait,pay:receipt(r,fee),walk:receipt(r,0,wait)}
+}

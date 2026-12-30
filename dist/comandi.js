@@ -1,0 +1,77 @@
+// Input is sampled once per frame. The physics loop consumes the minimum
+// tap duration in simulation seconds, so quick taps survive a dropped frame.
+const direction=key=>key==='left'?-1:key==='right'?1:0;
+const pedal=key=>key==='gas'||key==='brake';
+export const codes={ArrowUp:'gas',ArrowDown:'brake',ArrowLeft:'left',ArrowRight:'right',
+ KeyW:'gas',KeyS:'brake',Space:'brake',KeyA:'left',KeyD:'right'};
+
+export class Controls{
+ constructor(){
+  this.keys=new Map();
+  this.fingers=new Map();
+  this.clear()
+ }
+ clear(){
+  this.keys.clear();this.fingers.clear();
+  this.pulse=0;this.dir=0
+ }
+ press(key){
+  if(direction(key)){
+   this.dir=direction(key);
+   this.pulse=.225
+  }
+ }
+ keyDown(code){
+  if(!codes[code]||this.keys.has(code))return;
+  this.keys.set(code,codes[code]);this.press(codes[code])
+ }
+ keyUp(code){this.keys.delete(code)}
+ down(id,key,x){
+  this.press(key);
+  this.fingers.set(id,{key,x,steer:0})
+ }
+ move(id,over,x,oneHand=false){
+  const touch=this.fingers.get(id);
+  if(!touch)return;
+  if(direction(touch.key)){
+   if(direction(over)&&touch.key!==over){
+    touch.key=over;this.press(over)
+   }
+  }else if(pedal(over)&&over!==touch.key){
+   touch.key=over;touch.x=x;touch.steer=0
+  }else if(touch.key==='gas'&&oneHand){
+   // A thumb can rest off-centre. Only the displacement beyond the
+   // dead zone counts, without a sudden jump at its boundary.
+   const d=x-touch.x;
+   touch.steer=Math.sign(d)*Math.min(1,Math.max(0,Math.abs(d)-14)/42)
+  }
+ }
+ up(id,cancel=false){
+  const touch=this.fingers.get(id);
+  if(cancel&&touch&&direction(touch.key)===this.dir)this.pulse=0;
+  this.fingers.delete(id)
+ }
+ read(){
+  let left=false,right=false,gas=false,brake=false,drag=0;
+  for(const key of this.keys.values()){
+   if(key==='left')left=true;
+   if(key==='right')right=true;
+   if(key==='gas')gas=true;
+   if(key==='brake')brake=true
+  }
+  for(const touch of this.fingers.values()){
+   if(touch.key==='left')left=true;
+   if(touch.key==='right')right=true;
+   if(touch.key==='gas'){gas=true;drag=touch.steer}
+   if(touch.key==='brake')brake=true
+  }
+  if(left&&right)this.pulse=0;
+  return {left,right,gas:gas&&!brake,brake,drag}
+ }
+ steering(frame,dt){
+  const tap=this.pulse>0?this.dir:0;
+  this.pulse=Math.max(0,this.pulse-dt);
+  if(frame.left||frame.right)return Number(frame.right)-Number(frame.left);
+  return tap||frame.drag
+ }
+}
