@@ -3,8 +3,9 @@ import * as T from './three.module.js'
 import {creaScooter,creaAuto} from './veicoli.js'
 import {creaParcheggiatore} from './parcheggio.js'
 import {City} from './citta.js'
-import {Batch,sky,tela,texture,person} from './forme.js'
-import {mix,sin,cos,min,max,dist,PI,wrap,clamp} from './corsa.js'
+import {Batch,sky,tela,texture} from './forme.js'
+import {mix,sin,cos,min,max,dist,PI,wrap,clamp,HANDOFF,STOP_RADIUS} from './corsa.js'
+import {StopZone,customer,frameExchange} from './consegna.js'
 const palette=[0xf1dfbc,0xc34037,0x3569ab,0xcbd6da,0x20465f,0xe89e33,0x7bb8ab];
 function target(){
  let c=tela(192);c.fillStyle='#ff4737';c.strokeStyle='#fffbeb';c.lineWidth=7;
@@ -33,15 +34,13 @@ export class Stage{
   this.bike=creaScooter();scene.add(this.bike);
   this.carCache=palette.map(()=>[]);this.cars=new Map;this.obstacles=new Imprevisti(scene,Y,this.cpu);
   this.sign=target();scene.add(this.sign);
-  let p=new Batch();person(p,0,0,0,()=>.79);
-  this.client=p.mesh();scene.add(this.client);
+  this.customers=[];
   this.man=creaParcheggiatore();scene.add(this.man);
   let pack=new Batch();
   pack.box(0,0,0,.42,.069,.42,0xffe6a8);pack.box(0,.067,0,.43,.012,.43,0xf05135);pack.box(0,.08,0,.25,.005,.25,0xffdc83);
   this.pizza=pack.mesh();scene.add(this.pizza);
 
-  this.halo=new T.Mesh(new T.RingGeometry(2.45,2.75,40),new T.MeshBasicMaterial({color:0xffd441,side:T.DoubleSide}));
-  this.halo.rotation.x=-PI/2;scene.add(this.halo);
+  this.zoneMark=new StopZone(Y,STOP_RADIUS);scene.add(this.zoneMark.mesh);
   let birds=new Batch;
   for(let i=0;i<8;i++){
    let x=Math.sin(9*i)*12+i*1.6,y=sin(i*13.4)*2+3,z=i*2.35;
@@ -53,6 +52,7 @@ export class Stage{
   this.birds=birds.mesh();scene.add(this.birds)
  }
  light(dusk){
+  this.dusk=!!dusk;
   if(dusk&&!this.evening)this.evening=sky(true);
   this.scene.background=dusk?this.evening:this.day;
   this.sun.position.set(-5.3,dusk?3.5:9,6.5);
@@ -71,17 +71,19 @@ export class Stage{
  }
  render(dt,home,braking=false){
   let r=this.r,cam=this.cam,bike=this.bike,Y=this.Y,t=this.t+=dt;
-  let landscape=this.aspect>1.17,wide=this.aspect>1.6;
+  let landscape=this.aspect>1.17;
   let f=home?1:0;this.look=this.last===null?f:mix(this.look,f,min(1,dt*5.2));
   let l=this.look,hd=r.heading;this.theta+=wrap(hd-this.theta)*(1-Math.exp(-dt*12.7));
   if(this.last===null||this.last!==r.zone||dist(this.prev||r,r)>70){this.theta=hd;this.city.update(r,true)}else this.city.update(r);
   this.prev={x:r.x,z:r.z};this.last=r.zone;
   this.orbit=mix(this.orbit,home||r.hold||r.encounter?0:this.freeLook,1-Math.exp(-dt*15));
-  let yaw=this.theta+this.orbit+l*((landscape?.385:.308)+sin(t*.22)*.078);
+  let yaw=this.theta+this.orbit+l*((landscape?.385:.308)+sin(t*.22)*.078)+r.roll*.206*(1-l);
   this.pitch=mix(this.pitch||0,Math.atan(r.slope),min(1,dt*7));
   let h=this.pitch*cos(this.orbit),forward=sin(yaw),front=-cos(yaw),right=cos(yaw),side=sin(yaw);
-  let distCam=mix((landscape?5.79:5.72)+(this.far?2.9:0)+r.v*.026,landscape?4.48:4.99,l);
-  let height=mix((landscape?3.24:3.55)+(this.far?2.48:0)+r.v*.012,landscape?1.93:2.2,l);
+  const rush=clamp(r.v/24,0,1);
+  this.surge=mix(this.surge||0,min(1,r.boost*2.7),1-Math.exp(-dt*8));
+  let distCam=mix((landscape?5.79:5.72)+(this.far?2.9:0)+rush*.27+this.surge*.16,landscape?4.48:4.99,l);
+  let height=mix((landscape?3.24:3.55)+(this.far?2.48:0)-rush*.19,landscape?1.93:2.2,l);
   this.shake=max(0,this.shake-dt*1.5);
   let clear=this.city.clearance(r.x,r.z,-forward,-front,distCam+.6)-.55;
   let desired=max(1.25,min(distCam,clear));
@@ -91,12 +93,11 @@ export class Stage{
    height=height*(.73+.27*ratio);distCam=this.offset
   }
   let X=r.x-forward*distCam,Z=r.z-front*distCam;
-  let up=max(Y(X,Z)+1.03,r.y+height-h*distCam)+this.shake*Math.sin(t*84)*.126;
-  let service=r.hold>0?Math.sin(r.hold*PI/2.4):0;
-  let pan=l*(landscape?1.17:0)-service*(landscape?.86:1.04);
-  cam.fov=mix((landscape?56:69)+r.v*.34+min(1,r.boost*2)*6,landscape?44:56,l);cam.updateProjectionMatrix();
+  let up=max(Y(X,Z)+1.03,r.y+height-h*distCam)+this.shake*Math.sin(t*42)*.107;
+  let pan=l*(landscape?1.17:0);
+  cam.fov=mix((landscape?56:69)+r.v*.235+this.surge*5.4,landscape?44:56,l);cam.updateProjectionMatrix();
   cam.position.set(X-right*pan,up,Z-side*pan);
-  let pitch=mix((landscape?.289:.249)+(this.far?.135:0),landscape?.165:.155,l)-h;
+  let pitch=mix((landscape?.289:.249)+(this.far?.135:0)-rush*.048,landscape?.165:.155,l)-h;
   if(!home&&clear<4.8)pitch=mix(pitch,Math.atan((up-r.y-1)/distCam),clamp((4.8-clear)/3.35,0,1));
   cam.rotation.order='YXZ';cam.rotation.set(-pitch,-yaw,-r.roll*.078,'YXZ');
   bike.position.set(r.x,r.y+.026+Math.sin(t*11)*r.v*.00045,r.z);
@@ -114,42 +115,55 @@ export class Stage{
    car.rotation.set(clamp((Y(c.x+sin(c.dir)*2,c.z-cos(c.dir)*2)-Y(c.x-sin(c.dir)*2,c.z+cos(c.dir)*2))*.25,-.27,.27),-c.dir,0,'YXZ')
   }
   this.obstacles.update(home?[]:r.events,r,t);
-  let g=r.goal;this.sign.visible=this.halo.visible=!!(g&&!home&&r.range<112&&r.hold<=0&&!r.encounter);
-  this.client.visible=!!(g&&!home&&r.range<80&&!r.encounter);
-  this.pizza.visible=!!(this.client.visible&&r.hold>0);
-  if(this.client.visible){
-   let e=r.route[r.route.length-1],s=e.w*.5+.67;
-   let cx=g.x-e.dz*s+e.dx*1.35,cz=g.z+e.dx*s+e.dz*1.35;
+  let g=r.goal;this.sign.visible=!!(g&&!home&&r.range<112&&r.hold<=0&&!r.encounter);
+  this.zoneMark.update(r,this.sign.visible&&r.range<83,t);
+  if(this.client)this.client.visible=false;
+  this.pizza.visible=!!(g&&!home&&r.hold>0);
+  const exchange=this.pizza.visible||r.encounter;
+  if(exchange&&!this.exchange){
+   const room=s=>this.city.clearance(r.x,r.z,(sin(hd)+s*cos(hd))*.707,(s*sin(hd)-cos(hd))*.707,2.65);
+   this.side=room(1)<2.13&&room(-1)>room(1)?-1:1
+  }
+  this.exchange=!!exchange;
+  const actor=(mesh,shift,along,bob)=>{
+   let x=r.x+cos(hd)*shift*this.side+sin(hd)*along,z=r.z+sin(hd)*shift*this.side-cos(hd)*along;
+   mesh.position.set(x,Y(x,z)+.02+bob,z);
+   mesh.rotation.y=-hd-this.side*.37;
+   frameExchange(cam,r,Y,mesh.position,this.side,landscape,this.city.clearance(r.x,r.z,-sin(hd),cos(hd),3.2))
+  };
+  if(g&&!home&&r.range<80&&!r.encounter){
+   const variant=r.customer?.variant??0;
+   if(!this.customers[variant]){this.customers[variant]=customer(variant);this.scene.add(this.customers[variant])}
+   const client=this.client=this.customers[variant];client.visible=true;
+   const receive=this.pizza.visible?clamp(1-r.hold/HANDOFF,0,1):0;
+   client.userData.animate(t,receive,r.bill?.quality??100);
    if(this.pizza.visible){
-    let approach=clamp((2.4-r.hold)*1.3,0,1);
-    cx=mix(cx,r.x-e.dz*1.47+e.dx*1.32,approach);
-    cz=mix(cz,r.z+e.dx*1.47+e.dz*1.32,approach)
-   }
-   this.client.position.set(cx,Y(cx,cz),cz);this.client.rotation.y=-e.dir-PI/2;
-   if(this.pizza.visible){
-    let f=clamp((2.4-r.hold)/1.35,0,1);
-    this.pizza.position.set(mix(r.x,cx+e.dz*.35,f),mix(r.y+1.23,Y(cx,cz)+1.08,f)+sin(PI*f)*.18,mix(r.z,cz-e.dx*.35,f));this.pizza.rotation.y=PI*f
+    const approach=(1-clamp(receive*2.25,0,1))**2;
+    actor(client,1.04+approach*.24,1.20+approach*.42,.041*sin(approach*PI*2));
+    const {x:cx,y:cy,z:cz}=client.position;
+    const f=clamp((receive-.08)/.61,0,1),v=f*f*(3-2*f);
+    this.pizza.position.set(mix(r.x-sin(hd)*.58,cx+sin(client.rotation.y)*.353,v),
+     mix(r.y+1.16,cy+1.114,v)+sin(PI*v)*.28,
+     mix(r.z+cos(hd)*.58,cz+cos(client.rotation.y)*.353,v));
+    this.pizza.rotation.y=-hd-this.side*.37*v
+   }else{
+    const e=r.route[r.route.length-1],s=e.w*.5+.67;
+    const cx=g.x-e.dz*s-e.dx*2.2,cz=g.z+e.dx*s-e.dz*2.2;
+    client.position.set(cx,Y(cx,cz),cz);client.rotation.y=Math.atan2(r.x-cx,r.z-cz)
    }
   }
   if(this.sign.visible){
    let sz=max(1.5,r.range*.086);
    this.sign.position.set(g.x,Y(g.x,g.z)+1.87+sz*.6+sin(t*3)*.17,g.z);
    this.sign.quaternion.copy(cam.quaternion);this.sign.scale.setScalar(sz);
-   this.halo.position.set(g.x,Y(g.x,g.z)+.105,g.z);this.halo.scale.setScalar(1+sin(t*4)*.06)
   }
   this.man.visible=!!(r.encounter&&!home);
   if(this.man.visible){
    const {age}=r.encounter,approach=1-clamp(age*1.7,0,1);
-   const shift=1.0+approach*.77,along=1.67+approach*.42;
-   const x=r.x+cos(hd)*shift+sin(hd)*along,z=r.z+sin(hd)*shift-cos(hd)*along;
-   this.man.position.set(x,Y(x,z)+.02+Math.sin(approach*PI*3)*.035,z);
-   this.man.rotation.y=-hd-.26;
+   actor(this.man,1.05+approach*.33,1.39+approach*.45,Math.sin(approach*PI*3)*.035);
    this.man.userData.animate(t);
-   let behind=landscape?2.36:1.75,dx=r.x-sin(hd)*behind+cos(hd)*.52,dz=r.z+cos(hd)*behind+sin(hd)*.52;
-   cam.position.set(dx,Y(dx,dz)+1.62,dz);
-   cam.fov=landscape?44:57;cam.updateProjectionMatrix();
-   cam.lookAt(r.x+cos(hd)*(landscape?.3:.73)+sin(hd)*1.65,Y(x,z)+(landscape?.84:.55),r.z+sin(hd)*(landscape?.3:.73)-cos(hd)*1.65)
   }
+  this.effects?.update(dt,home,braking);
   this.renderer.render(this.scene,cam)
  }
 }

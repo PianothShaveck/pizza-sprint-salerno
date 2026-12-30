@@ -2,6 +2,7 @@ import * as T from './three.module.js'
 import {rng,cos,sin,PI,min,max,abs,hypot,atan2,clamp,dist} from './corsa.js'
 import {Batch,facade,boat,person,palm,tela,texture} from './forme.js'
 import {monumenti} from './monumenti.js'
+import {roadSections} from './viabilita.js'
 const tile=128,F=Math.floor,K=(i,j)=>i+j*400;
 const skip=new Set([93219444,104213919,398179921,670934102,274364814,274913998,1483059609,672183803,124048428,51014450,619260920,619260921,619260922]);
 const muro=[0xffdca1,0xf6ab80,0xffefdb,0xf1ba90,0xfbddb9,0xf9eac9,0xf4c888,0xfff0cc,0xf7b7a0,0xf3dbba,0xe5c09b,0xf6e6c6];
@@ -32,6 +33,15 @@ function noise(){
  for(let i=0;i<img.data.length;i+=4){let a=r();img.data[i]=img.data[i+1]=img.data[i+2]=a>.5?255:12;img.data[i+3]=r()*15}
  c.putImageData(img,0,0);return c.canvas
 }
+function paving(){
+ // Two courses of staggered stone. Painting one repeated pattern avoids
+ // thousands of tiny fillRect calls when entering a dense historic tile.
+ const c=tela(8,8);
+ c.fillStyle='#322e4349';c.fillRect(0,0,.78,8);c.fillRect(4,0,.78,8);
+ c.fillRect(0,0,4,.72);c.fillRect(4,4,4,.72);
+ c.fillStyle='#fff1d923';c.fillRect(1,1,3,.6);c.fillRect(5,5,3,.6);
+ return c.canvas
+}
 function nearWay(x,z,roads){
  let best=999,r,angle;
  for(let w of roads){let [d,a]=atLine(x,z,w[4]);if(d-w[1]*.5<best){r=w;best=d-w[1]*.5;angle=a}}
@@ -40,7 +50,7 @@ function nearWay(x,z,roads){
 export class City{
  constructor(scene,map,Y,cpu){
   this.scene=scene;this.Y=Y;this.cpu=cpu;this.map=map;this.noise=noise();this.tiles=new Map;this.live=new Map;
-  this.wall=facade(false);this.shops=facade(true);
+  this.wall=facade(false);this.shops=facade(true);this.paving=paving();
   this.coast=new Path2D();let coast=map.coast;
   this.coast.moveTo(coast[0],coast[1]);for(let i=2;i<coast.length;i+=2)this.coast.lineTo(coast[i],coast[i+1]);this.coast.lineTo(22000,28000);this.coast.lineTo(-17000,28000);this.coast.lineTo(-17000,4200);this.coast.closePath();
   const index=(kind,item,p,margin=14)=>{
@@ -67,7 +77,9 @@ export class City{
     }
    }
   };
-  for(let r of map.roads){
+  const {open,closed,gates}=roadSections(map);
+  for(let r of closed)indexLine('closed',r,4,14);
+  for(let r of open){
    if(r[3]&&r[0].startsWith('Lungomare'))r[1]=max(r[1],6.8);
    indexLine('roads',r,4,14)
   }
@@ -86,6 +98,11 @@ export class City{
    t.deco.push(item);
    if(type<3||type===8)index('plants',item,[x,z],12)
   }
+  for(const [x,z,a,w] of gates){
+   const span=min(3.2,w*.37);
+   const t=this.cell(F(x/tile),F(z/tile));
+   if(nearWay(x,z,t.roads)[0]>span+.5)t.deco.push([x,z,a,15,span,0])
+  }
   for(let [x,z] of map.trees)decor(x,z,0,1);
   let plantContext=tela(1);
   for(let [kind,p] of map.land){
@@ -97,7 +114,7 @@ export class City{
     if(plantContext.isPointInPath(g,x,z)&&Y(x,z)>9)decor(x,z,0,1)
    }
   }
-  for(let [name,w,one,major,p] of map.roads){
+  for(let [name,w,one,major,p] of open){
    let seaside=name.startsWith('Lungomare')&&major,space=seaside?13.5:major?24:42,offset=seed()*space,count=0;
    if(!name||w<4.4)continue;
    for(let k=2;k<p.length;k+=2){
@@ -128,7 +145,7 @@ export class City{
   for(let i=0;i<5;i++)decor(-375-i*8.15,-980-i*.8,.09,13);
   for(let i=0;i<4;i++)decor(-145+i*10,-915+i*4,.41,13);
   for(let i=0;i<4;i++)decor(-401-i*9,-876+i*4.44,-.45,13);
-  for(let [name,w,one,major,p] of map.roads){
+  for(let [name,w,one,major,p] of open){
    if(p[0]<4690||p[0]>5730||p[1]<2340||p[1]>3260||w<4.6)continue;
    for(let i=2;i<p.length;i+=2){
     let a=atan2(p[i+1]-p[i-1],p[i]-p[i-2]),l=hypot(p[i+1]-p[i-1],p[i]-p[i-2]);
@@ -177,7 +194,7 @@ export class City{
    if(i%2===0)decor(x+1.9,z-2.8,.48,5)
   }
   // View corridors over the Irno and green hillside accents.
-  for(let [name,w,one,major,p] of map.roads){
+  for(let [name,w,one,major,p] of open){
    if(!major||!name||p[0]<1030||p[1]>-1100)continue;
    for(let i=2;i<p.length;i+=2){
     let dx=p[i]-p[i-2],dz=p[i+1]-p[i-1],a=atan2(dz,dx),l=hypot(dx,dz);
@@ -201,7 +218,7 @@ export class City{
  }
  cell(i,j){
   let key=K(i,j),t=this.tiles.get(key);
-  if(!t){t={i,j,roads:[],build:[],shadows:[],areas:[],paths:[],plants:[],deco:[],cross:[]};this.tiles.set(key,t)}return t
+  if(!t){t={i,j,roads:[],closed:[],build:[],shadows:[],areas:[],paths:[],plants:[],deco:[],cross:[]};this.tiles.set(key,t)}return t
  }
  // Physical wayfinding signs, grouped into one atlas and two meshes.
  signage(){
@@ -329,6 +346,9 @@ export class City{
    if(k===1)stroke(p,1.42,'#555b62')
   }
   let roads=t.roads;
+  for(const [,w,,,p] of t.closed){
+   stroke(p,w+.58,'#b1aa9c');stroke(p,w,'#c7bcac')
+  }
   for(let r of roads)stroke(r[4],r[1]+4,'#b1aa9c');
   for(let r of roads)stroke(r[4],r[1]+3.7,centro?'#eed3ad':'#dfcebc');
   if(quality===2){
@@ -343,14 +363,14 @@ export class City{
    const col=old?'#938379':slow?'#807d78':lungo?'#646b79':roma?'#686676':r[3]?'#636672':'#76767e';
    stroke(r[4],r[1],col);
    if(slow&&quality===2){
-    c.setLineDash([.089,.45]);stroke(r[4],r[1],'#312b4147');c.setLineDash([]);
     c.lineCap='butt';
     for(let i=2;i<r[4].length;i+=2){
      const p=r[4],dx=p[i]-p[i-2],dz=p[i+1]-p[i-1],len=hypot(dx,dz),v=r[1]/2;
      if(len<.2)continue;
      c.save();c.translate(p[i-2],p[i-1]);c.rotate(atan2(dz,dx));
-     c.fillStyle='#44364138';
-     for(let j=0;j<len;j+=.54)for(let k=-v+(F(j/.54)%2)*.52;k<v;k+=1.04)c.fillRect(j,k,.54,.088);
+     c.save();c.scale(.135,.13);
+     c.fillStyle=c.createPattern(this.paving,'repeat');
+     c.fillRect(0,-v/.13,len/.135,v*2/.13);c.restore();
      c.fillStyle=old?'#cfbda699':'#47485545';
      for(let dir of [-1,1])c.fillRect(0,(v-.3)*dir,len,.19);
      c.restore()
@@ -647,6 +667,22 @@ export class City{
     b.pole(x,y-.1,z,.084,6.7,0x55616f);
     const pt=(d,h)=>[x-d*sin(a),y+h,z+d*cos(a)];
     for(let [i,h,c] of [[3.26,.3,0xffefdb],[3.56,1.84,0x851936],[5.4,.4,0xffefdb],[5.8,.7,0x851936]])b.quad(pt(0,i),pt(1.15,i),pt(1.15,i+h),pt(0,i+h),c)
+   }
+   if(type===15){
+    // Paired bollards and a white-on-red bar mark scenery-only access.
+    for(let i=-1;i<=1;i++){
+     let X=x-sin(a)*i*side,Z=z+cos(a)*i*side,H=Y(X,Z);
+     b.pole(X,H-.14,Z,.116,1.1,0x354858);
+     b.pole(X,H+.64,Z,.12,.17,0xfff0d8);
+     if(i)continue;
+     b.pole(X,H+.85,Z,.057,1.26,0x354858);
+     const q=(u,v,o=0)=>[x-u*sin(a)+o*cos(a),H+2+v,z+u*cos(a)+o*sin(a)];
+     for(let j=0;j<12;j++){
+      const p=k=>q(cos(k*PI/6)*.46,sin(k*PI/6)*.46);
+      b.tri(q(0,0),p(j),p(j+1),0xdd3027)
+     }
+     for(const o of [-.012,.012])b.quad(q(-.32,-.085,o),q(.32,-.085,o),q(.32,.085,o),q(-.32,.085,o),0xfff8de)
+    }
    }
    if(type===5&&q>1)person(b,x,y,z,r)
   }
