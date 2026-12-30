@@ -14,7 +14,7 @@ export class Sound{
    const ac=this.ctx=new (window.AudioContext||window.webkitAudioContext)();
    this.bus=ac.createGain();this.bus.connect(ac.destination);this.bus.gain.value=.5;
    this.musicBus=ac.createGain();this.musicBus.gain.value=0;this.musicBus.connect(this.bus);
-   const amp=ac.createGain();amp.gain.value=0;this.vol=amp;
+   const amp=ac.createGain();amp.gain.value=0;this.vol=amp.gain;
    const o=ac.createOscillator(),second=ac.createOscillator();
    o.type='sawtooth';second.type='triangle';
    const filter=ac.createBiquadFilter();filter.type='lowpass';this.tone=filter.frequency;
