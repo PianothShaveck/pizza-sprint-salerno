@@ -1,9 +1,11 @@
-import {Ride,streets,field,zones,nearbyOrders,abs,min,max,dist,clamp} from './corsa.js'
+import {Controls,codes} from './comandi.js'
+import {Ride,STOP_RADIUS,streets,field,zones,nearbyOrders,abs,min,max,dist,clamp} from './corsa.js'
 import {Stage} from './scena.js'
-import {Sound,icon,prepIcons,metric,euro,drawMap} from './ui.js'
+import {Sound} from './audio.js'
+import {icon,prepIcons,metric,euro,drawMap} from './ui.js'
 
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
-const config={sound:true,dusk:false,assist:true,far:false,stars:{},best:{},played:false,bank:0,tune:[0,0,0,0],guide:true,school:0};
+const config={sound:true,music:true,oneHand:false,dusk:false,assist:true,far:false,stars:{},best:{},played:false,bank:0,tune:[0,0,0,0],guide:true,school:0};
 try{Object.assign(config,JSON.parse(localStorage.getItem('pizza-sprint-v1')||'{}'))}catch{}
 const save=()=>{try{localStorage.setItem('pizza-sprint-v1',JSON.stringify(config))}catch{}};
 const parts=[
@@ -13,9 +15,11 @@ const parts=[
  ['Bauletto','−20% di danni per livello','box',300]
 ];
 const cost=(i)=>parts[i][3]*[1,2,4][config.tune[i]];
-let pulse=0,dir=0;
+const pad=new Controls();
+const keyCaps=all('.key');
+let dismissed='',tutorialDone=false,missed=false;
 let returnTo='',view=null,coach='',slow=1,steerTime=0,lastResize=0,usedPower=false,seenCurve=false,looking=null;
-const audio=new Sound(config.sound),stage=new Stage(),keys=new Set,pointers=new Map;
+const audio=new Sound(config.sound,config.music),stage=new Stage();
 let state='loading',modal='',zone=0,free=false,origin=null,screenMode=false,latest=0,until=0,prompt='',near=[],minimapAt=-200,radarCenter=null,prevKey='',firstBrake=false;
 const get=f=>fetch(f+'.json').then(d=>{if(!d.ok)throw Error('Mappa');return d.json()});
 prepIcons();
@@ -30,14 +34,15 @@ const safeRound=()=>roundName().replaceAll('&','&amp;').replaceAll('<','&lt;').r
 ride.assist=config.assist;ride.tune=config.tune;
 await stage.init($('#world'),ride,data,Y);stage.far=config.far;stage.light(config.dusk);
 stage.render(.016,true);
-const phone=matchMedia('(pointer:coarse)').matches;
+let phone=matchMedia('(pointer:coarse)').matches;
+document.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'||e.pointerType==='pen')phone=true},true);
 function soundIcons(){all('[data-act=sound]').forEach(n=>n.innerHTML=icon(config.sound?'sound':'mute'))}
 function syncScreen(){
  screenMode=!!document.fullscreenElement;
  $('[data-act=screen]').innerHTML=icon(screenMode?'minimize':'fullscreen')
 }
 function resetKeys(){
- pulse=0;keys.clear();pointers.clear();looking=null;stage.freeLook=0;all('.key').forEach(n=>n.classList.remove('pressed'))
+ pad.clear();looking=null;stage.freeLook=0;all('.key').forEach(n=>n.classList.remove('pressed'))
 }
 function show(next){
  state=next;document.body.dataset.state=next;
@@ -61,7 +66,7 @@ function start(){
  ride.intro=config.school<9;ride.reset(shop>=0?7:zone,free,free?origin:null,shop>=0?orders:null);ride.assist=config.assist;
  stage.last=null;stage.look=0;stage.orbit=0;stage.theta=ride.heading;stage.pitch=Math.atan(ride.slope);
  stage.scale=stage.cpu?.60:1;stage.resize();stage.city.update(ride,true);
- firstBrake=false;prompt='';lesson('');slow=1;steerTime=0;usedPower=false;seenCurve=false;$('#coach').hidden=true;$('#gain').textContent='';$('#hud').classList.toggle('free',free);
+ firstBrake=false;prompt='';dismissed='';tutorialDone=false;missed=false;lesson('');slow=1;steerTime=0;usedPower=false;seenCurve=false;$('#coach').hidden=true;$('#gain').textContent='';$('#hud').classList.toggle('free',free);
  $('#time').hidden=free;$('#batch').hidden=free;
  avg=0;frames=0;show('ride');stage.render(0,false);latest=performance.now()
 }
@@ -80,11 +85,12 @@ function signal(k,value){
  if(k==='turbo'){audio.fx('turbo');usedPower=true;return}
  if(k==='collect'){
   const {kind,amount,chain}=value;
-  audio.fx(kind==='turbo'?'bonus':kind);
-  let title=kind==='pass'?'Sorpasso ×'+chain:kind==='turbo'?'Turbo carico':'Bonus';
-  flash(title+(!free&&amount?'  +'+euro(amount):''),1050,'good');return
+  audio.fx(kind==='turbo'?'bonus':kind,chain);
+  const title=({pass:'Sorpasso',dodge:'Schivata',curve:'Piega',turbo:'Carico!',bonus:'Bonus'})[kind]||'Bonus';
+  reward((kind==='bonus'&&!free?'':title)+(!free&&amount?' +'+euro(amount):''));return
  }
  if(k==='finish'||k==='timeout'){
+  audio.fx(k==='finish'?'finish':'late');
   if(k==='finish'){
    config.best[recordId()]=max(config.best[recordId()]||0,ride.money);
    config.stars[recordId()]=max(config.stars[recordId()]||0,ride.stars);save()
@@ -92,24 +98,30 @@ function signal(k,value){
   openPanel(k);return
  }
  if(k==='next'){
-  clearMeeting();firstBrake=false;prompt='';slow=1;return
+  clearMeeting();firstBrake=false;prompt='';slow=1;dismissed='';missed=false;return
  }
  if(k==='parking'){
   resetKeys();audio.fx('tap');prompt='';
   $('#hud').classList.add('meet');$('#parking').hidden=false;
   $('#line').textContent=value.fee===100?'«Dottò, lo guardo io!»':'«Capo, qui sta sicuro!»';
-  $('#fee').textContent=value.fee/100+' €';$('#delay').textContent='−'+value.wait+' s';return
+  $('#fee').textContent='Paga '+value.fee/100+' €';
+  $('#paid').textContent='+'+euro(value.pay.net);$('#paidQuality').textContent=value.pay.quality+'%';
+  $('#delay').textContent='A piedi · '+value.wait+' s';
+  $('[data-act=walk]').disabled=!value.walk;
+  $('#walked').textContent=value.walk?'+'+euro(value.walk.net):'Fuori tempo';
+  $('#walkedQuality').textContent=value.walk?value.walk.quality+'%':'—';return
  }
  if(k==='drop'){
   clearMeeting();resetKeys();audio.fx('drop');$('#hud').classList.add('drop');
-  $('#gain').innerHTML='+'+euro(value.net)+'<span>Mancia '+euro(value.tip-value.extra)+'</span>'+(value.extra?'<span>Obiettivo +'+euro(value.extra)+'</span>':'')+(value.bonus?'<span>Bonus +'+euro(value.bonus)+'</span>':'')+(value.fee?'<span class="deduct">Parcheggio −'+euro(value.fee)+'</span>':value.delay?'<span class="deduct">A piedi · '+value.delay+' s</span>':'');
+  $('#gain').innerHTML='+'+euro(value.net)+'<span>'+ride.customer.name+' · '+(value.extra?'★ +'+euro(value.extra):value.quality+'%')+'</span>';
+  $('#hud').classList.toggle('last',ride.done===3);
   config.played=true;config.bank+=value.net;save();return
  }
  const impacts={bump:'Tamponamento',curb:'Marciapiede',buca:'Buca',lavori:'Barriera',incidente:'Incidente'};
  if(impacts[k]){
   audio.fx('bump');stage.shake=.66;$('#crash').classList.add('hit');setTimeout(()=>$('#crash').classList.remove('hit'),140);
-  if(config.sound)navigator.vibrate?.(45);
-  flash(impacts[k]+(free?'':' · Pizza '+Math.max(0,100-Math.round(ride.damage))+'%'),940,'alert')
+  if(config.sound&&phone&&navigator.userActivation?.hasBeenActive)navigator.vibrate?.(35);
+  flash(impacts[k]+(free?'':' · Pizza '+ride.quality+'%'),940,'alert')
  }
 }
 function stars(n){return '★'.repeat(n)+'☆'.repeat(3-n)}
@@ -139,13 +151,15 @@ function openPanel(mode){
  }else if(mode==='options'){
   title.textContent='Opzioni';
   content=row('audioSetting','Audio',config.sound?'sound':'mute',icon(config.sound?'on':'off'))+
+   row('music','Musica','music',icon(config.music?'on':'off'))+
+   row('oneHand','Sterza anche sul gas','left',icon(config.oneHand?'on':'off'))+
    row('assist','Stabilizza lo sterzo','wheel',icon(config.assist?'on':'off'))+
    row('cam',config.far?'Visuale alta':'Visuale vicina','cam')+
    row('light',config.dusk?'Tramonto':'Giorno',config.dusk?'moon':'sun')+
-   row('help','Comandi','help')+'<button class="small" data-act="about">Mappa e crediti</button>'
+   (config.school<9?row('skip','Termina tutorial','close'):'')+row('help','Comandi','help')+'<button class="small" data-act="about">Mappa e crediti</button>'
  }else if(mode==='help'){
   title.textContent='Comandi';
-  content=row('learn','Ripeti il tutorial','play')+'<p>Giallo per accelerare, rosso per frenare. Un tocco a sinistra o a destra sposta lo scooter, una pressione lunga lo fa girare. Puoi sterzare anche trascinando il dito sul gas. Scorri sul paesaggio per guardarti intorno.</p><p>Il radar suggerisce un percorso. Toccalo per cambiare itinerario o spegnere il GPS. Il tasto di inversione compare da fermo.</p><p>In curva il numero arancione è una velocità consigliata. Più vai forte, più spazio ti serve. Fermati entro 13 m dalla casa.</p><p>Schiva le buche e le auto. I sorpassi in serie e i gettoni aumentano il compenso. Il fulmine dà uno scatto. Il freno lo interrompe.</p><p>Le mance dipendono da puntualità e condizioni della pizza. Gli obiettivi facoltativi le aumentano. Se trovi un parcheggiatore abusivo puoi cambiare posto e fare un tratto a piedi.</p>'+(phone?'':'<p>Usa WASD o le frecce. Spazio frena, Maiusc attiva il turbo, U inverte, M apre la mappa, Esc mette in pausa, C cambia visuale.</p>')+'<div class="end">'+btn('close','OK','on','primary')+'</div>'
+  content=row('learn','Ripeti il tutorial','play')+'<p>Giallo per accelerare, rosso per frenare. Un tocco a sinistra o a destra sposta lo scooter, una pressione lunga lo fa girare. Scorri dal gas al freno per rallentare. In Opzioni puoi attivare lo sterzo sul gas. Scorri sul paesaggio per guardarti intorno.</p><p>Il radar suggerisce un percorso. Toccalo per cambiare itinerario o spegnere il GPS. Il tasto di inversione compare da fermo.</p><p>In curva il numero arancione è una velocità consigliata. Più vai forte, più spazio ti serve. Fermati entro 13 m dalla casa.</p><p>Schiva le buche e le auto. I sorpassi in serie e i gettoni aumentano il compenso. Il fulmine dà uno scatto. Il freno lo interrompe.</p><p>Le mance dipendono da puntualità e condizioni della pizza. Gli obiettivi facoltativi le aumentano. Se trovi un parcheggiatore abusivo puoi cambiare posto e fare un tratto a piedi.</p>'+(phone?'':'<p>Usa WASD o le frecce. Spazio frena, Maiusc attiva il turbo, U inverte, M apre la mappa, Esc mette in pausa, C cambia visuale.</p>')+'<div class="end">'+btn('close','OK','on','primary')+'</div>'
  }else if(mode==='about'){
   title.textContent='Mappa e crediti';
   content='<div class="about">© <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Dati del 29 dicembre 2026 via Geofabrik. <a download href="salerno.json">Mappa adattata</a> distribuita con licenza <a target="_blank" rel="noopener" href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>.<p>Il gioco segue la rete percorribile del comune di Salerno. Edifici, traffico e percorsi sono adattati al gioco. Ordini, clienti e incontri coi parcheggiatori sono di fantasia. Le pizzerie sono punti sulla mappa e non sono affiliate al gioco. Non usare per la navigazione.</p>Rilievo ricampionato e filtrato da Tarquini S., I. Isola, M. Favalli, A. Battistini, G. Dotta (2023). <a target="_blank" rel="noopener" href="https://doi.org/10.13127/tinitaly/1.1">TINITALY 1.1</a>, INGV. <a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.<p><a target="_blank" href="./three-LICENSE.txt">Three.js</a> · '+['Lobster','Racing Sans One','Barlow Condensed','Nunito Sans'].map(n=>'<a target="_blank" href="./'+n.replaceAll(' ','-').toLowerCase()+'-LICENSE.txt">'+n+'</a>').join(' · ')+'</p></div>'
@@ -230,7 +244,7 @@ document.addEventListener('click',async e=>{
  const el=e.target.closest('button[data-act]');if(!el||state==='loading')return;
  let a=el.dataset.act;
  if(a==='sound'||a==='audioSetting'){
-  config.sound=audio.on=!audio.on;save();soundIcons();audio.enable();audio.fx('tap');if(modal==='options')openPanel('options');return
+  config.sound=audio.on=!audio.on;save();soundIcons();audio.mix();audio.enable();audio.fx('tap');if(modal==='options')openPanel('options');return
  }
  audio.enable();audio.fx('tap');
  switch(a){
@@ -240,8 +254,9 @@ document.addEventListener('click',async e=>{
    if(price<=config.bank&&config.tune[i]<3){config.bank-=price;config.tune[i]++;save();audio.fx('drop');openPanel('garage')}
    break
   }
-  case 'learn':config.school=0;save();if(state==='ride')start();else{free=false;shop=-1;zone=0;start()}break;
-  case 'skip':config.school=9;save();slow=1;lesson('');break;
+  case 'learn':config.school=0;save();free=false;shop=-1;zone=0;origin=null;start();break;
+  case 'dismiss':dismissed=coach;slow=1;lesson('');break;
+  case 'skip':config.school=9;save();slow=1;lesson('');openPanel('options');break;
   case 'boost':if(!modal&&state==='ride')ride.turbo();break;
   case 'center':view=null;paintAtlas();break;
   case 'zoomin':case 'zoomout':{
@@ -263,6 +278,8 @@ document.addEventListener('click',async e=>{
   case 'uturn':ride.reverse();break;
   case 'cam':camera();break;
   case 'light':config.dusk=!config.dusk;stage.light(config.dusk);stage.render(0,state==='home');save();openPanel('options');break;
+  case 'music':config.music=audio.music=!audio.music;audio.mix();save();openPanel('options');break;
+  case 'oneHand':config.oneHand=!config.oneHand;save();openPanel('options');break;
   case 'assist':config.assist=!config.assist;ride.assist=config.assist;save();openPanel('options');break;
   default:openPanel(a)
  }
@@ -270,36 +287,28 @@ document.addEventListener('click',async e=>{
 if(!document.fullscreenEnabled)$('[data-act=screen]').hidden=true;
 document.addEventListener('fullscreenchange',syncScreen);
 window.addEventListener('contextmenu',e=>e.preventDefault());
-const codes={ArrowUp:'gas',ArrowDown:'brake',ArrowLeft:'left',ArrowRight:'right',KeyW:'gas',KeyS:'brake',Space:'brake',KeyA:'left',KeyD:'right'};
-
-// Preserve brief thumb taps between two animation frames. A continuous
-// press takes precedence over the buffered input, including a reversal.
-function pressed(key){
- if(key==='left'||key==='right'){dir=key==='left'?-1:1;pulse=.225}
-}
 function controls(){
- let active=new Set(keys),drag=0;
- for(let p of pointers.values()){active.add(p.key);if(p.steer)drag=p.steer}
- for(let el of all('.key'))el.classList.toggle('pressed',active.has(el.dataset.key));
- return {gas:active.has('gas'),brake:active.has('brake'),steer:drag||Number(active.has('right'))-Number(active.has('left'))}
+ const frame=pad.read();
+ for(const el of keyCaps)el.classList.toggle('pressed',frame[el.dataset.key]);
+ return frame
 }
-for(let n of all('.key')){
- n.onpointerdown=e=>{
-  if(modal||state!=='ride'||ride.encounter||ride.hold>0)return;e.preventDefault();audio.enable();n.setPointerCapture(e.pointerId);
-  let key=n.dataset.key;pressed(key);pointers.set(e.pointerId,{key,x:e.clientX,steer:0});n.classList.add('pressed')
+for(const button of keyCaps){
+ button.onpointerdown=e=>{
+  const key=button.dataset.key;
+  if(modal||state!=='ride'||ride.encounter)return;
+  if(ride.hold>0&&(key!=='gas'||!ride.depart()))return;
+  e.preventDefault();audio.enable();
+  button.setPointerCapture(e.pointerId);
+  pad.down(e.pointerId,key,e.clientX);button.classList.add('pressed')
  };
- n.onpointermove=e=>{
-  let p=pointers.get(e.pointerId);if(!p)return;
-  if(p.key==='gas'){
-   let d=e.clientX-p.x,v=abs(d)<11?0:clamp(d/39,-1,1);
-   p.steer=v
-  }
-  if(p.key==='left'||p.key==='right'){
-   let key=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-key]')?.dataset.key;
-   if((key==='left'||key==='right')&&p.key!==key){p.key=key;pressed(key)}
-  }
+ button.onpointermove=e=>{
+  if(!pad.fingers.has(e.pointerId))return;
+  const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-key]');
+  pad.move(e.pointerId,target?.dataset.key,e.clientX,config.oneHand)
  };
- n.onlostpointercapture=n.onpointerup=n.onpointercancel=e=>{pointers.delete(e.pointerId);n.classList.remove('pressed')}
+ button.onlostpointercapture=button.onpointerup=button.onpointercancel=e=>{
+  pad.up(e.pointerId,e.type!=='pointerup');button.classList.remove('pressed')
+ }
 }
 const pane=$('#hud');
 pane.addEventListener('pointerdown',e=>{
@@ -315,75 +324,108 @@ for(const event of ['pointerup','pointercancel','lostpointercapture'])pane.addEv
  if(looking?.id===e.pointerId){stage.freeLook=0;looking=null}
 });
 onkeydown=e=>{
+ if(codes[e.code])phone=false;
  if(e.code==='Escape'&&!e.repeat){if(modal)close();else if(state==='ride')openPanel('pause');return}
  if(modal||state==='loading')return;
  if(state==='home'){if(e.code==='Enter'&&document.activeElement===document.body){audio.enable();start()}return}
- if(ride.encounter||ride.hold>0)return;
+ if(ride.encounter)return;
+ if(ride.hold>0&&(e.repeat||codes[e.code]!=='gas'||!ride.depart()))return;
  if(e.code.startsWith('Shift')&&!e.repeat)ride.turbo();
  if(e.code==='KeyC'&&!e.repeat)camera();
  if(e.code==='KeyM'&&!e.repeat)openPanel('gps');
  if(e.code==='KeyP'&&!e.repeat)openPanel('pause');
  if(e.code==='KeyU'&&!e.repeat)ride.reverse();
- if(codes[e.code]){e.preventDefault();let k=codes[e.code];keys.add(k);if(!e.repeat)pressed(k)}
+ if(codes[e.code]){e.preventDefault();if(!e.repeat)pad.keyDown(e.code)}
 };
-onkeyup=e=>keys.delete(codes[e.code]);
+onkeyup=e=>pad.keyUp(e.code);
 function pause(){resetKeys();if(!modal&&state==='ride'&&!ride.finished)openPanel('pause')}
-document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+document.addEventListener('visibilitychange',()=>{audio.setActive(!document.hidden);if(document.hidden)pause()});
 window.addEventListener('blur',pause);
 $('#world').addEventListener('webglcontextlost',event=>{event.preventDefault();pause()});
 $('#world').addEventListener('webglcontextrestored',()=>{stage.resize();stage.render(0,state==='home')});
 window.addEventListener('resize',()=>{stage.resize();paintAtlas();stage.render(0,state==='home')});
 const lessons={
- go:['#gas','<b>Tieni premuto il giallo</b> per partire. Porta la pizza alla casa rossa.'],
- free:['#gas','<b>Tieni premuto il giallo.</b> Qui puoi esplorare senza tempo limite.'],
- steer:['#left','<b>Premi un attimo a sinistra</b> per schivare la buca. Poi rilascia.'],
- freeSteer:['#left, #rightKey','<b>Tocco breve</b> per spostarti. Tieni premuto per curvare.'],
- gps:['#radar','<b>La strada la scegli tu.</b> Il GPS ricalcola. Tocca il radar per cambiare percorso.'],
- turbo:['#power','<b>Tocca il fulmine</b> per il turbo. Il freno lo interrompe.'],
- brake:['#brake','<b>Frena col rosso.</b> Fermati entro 13 m dalla casa per consegnare.'],
- curve:['#brake','<b>Rallenta prima della curva.</b> La velocità arancione è un consiglio.'],
- turnL:['#left','<b>Svolta a sinistra</b> tenendo premuto. Rilascia quando sei in linea.'],
- turnR:['#rightKey','<b>Svolta a destra</b> tenendo premuto. Rilascia quando sei in linea.']
+ go:['#gas','Tieni il giallo · Vai alla casa rossa','Tieni ↑ · Vai alla casa rossa'],
+ free:['#gas','Tieni il giallo · Esplora Salerno','Tieni ↑ · Esplora Salerno'],
+ steer:['#left','Un tocco a sinistra per schivare','Tocca ← per schivare'],
+ freeSteer:['#left, #rightKey','Tocca per spostarti · Tieni per curvare','← → brevi o tieni per curvare'],
+ gps:['#radar','Scegli tu la strada · Tocca la mappa','Strada libera · M apre la mappa'],
+ turbo:['#power','Fulmine per lo scatto','Maiusc per lo scatto'],
+ brake:['#brake','Frena sul rosso · Fermati nella zona','Spazio · Fermati nella zona'],
+ curve:['#brake','Frena prima della curva','Spazio prima della curva'],
+ turnL:['#left','Tieni sinistra per svoltare','Tieni ← per svoltare'],
+ turnR:['#rightKey','Tieni destra per svoltare','Tieni → per svoltare'],
+ back:['#uturn','Da fermo puoi invertire','Premi U per invertire'],
+ next:['#gas','Gas per il prossimo cliente','↑ per il prossimo cliente']
 };
 function lesson(id){
+ if(id===dismissed)id='';
  if(coach===id)return;
  coach=id;for(let el of all('.teach'))el.classList.remove('teach');
  $('#coach').hidden=!id;if(!id)return;
- let [selector,copy]=lessons[id];
- $('#lesson').innerHTML=copy;
+ let [selector,touch,keys]=lessons[id];
+ $('#lesson').textContent=phone?touch:keys;
  for(let el of all(selector))el.classList.add('teach')
 }
 function teach(r,stop,curve,turn){
- slow=1;
- if(config.school>=9||r.encounter||r.hold||r.finished)return lesson('');
- if(!r.move&&r.done===0)return lesson(free?'free':'go');
- if(stop&&r.done===0){
-  if(r.v>6)slow=.58;
-  return lesson('brake')
- }
- if(curve&&turn.m<39&&turn.m>7&&!seenCurve){
-  slow=.56;return lesson('curve')
- }
- if(curve&&turn.m<=7&&!seenCurve){
-  slow=.49;return lesson(turn.angle<0?'turnL':'turnR')
- }
- if(coach==='turnL'||coach==='turnR'){
-  seenCurve=true;
-  if(r.done&&!free){config.school=9;save()}
- }
- if(!r.done){
-  if(r.odometer<42)return r.odometer>1?lesson('gps'):lesson('');
-  if(r.odometer<75&&steerTime<.11){
-   slow=.56;
-   return lesson(free||shop>=0||zone!==0?'freeSteer':'steer')
+ let pace=1,id='';
+ if(config.school<9&&!r.encounter&&!r.hold&&!r.finished){
+  if(!r.move)id=r.done?'next':free?'free':'go';
+  else if(stop){
+   if(!r.done&&r.v>6)pace=.64;
+   id='brake'
+  }else if(!free&&r.range<41&&r.v<2&&missed)id='back';
+  else if(curve&&turn.m<33&&!seenCurve){
+   id=turn.m>8?'curve':turn.angle<0?'turnL':'turnR';
+   if(turn.m<14)pace=.76
+  }else if(!r.done){
+   const d=r.odometer;
+   if(!free&&shop<0&&zone===0&&d>36&&d<76&&r.hint?.kind==='buca'){
+    id='steer';pace=.69
+   }else if((free||shop>=0||zone!==0)&&d>22&&d<70&&steerTime<.11)id='freeSteer';
+   else if(d>88&&d<148&&!r.hint)id='gps';
+   else if(!usedPower&&r.charge>=.99&&d>172&&d<231&&r.left>78&&!r.hint)id='turbo'
   }
-  if(r.odometer<135)return lesson('');
-  if(!usedPower&&r.charge>=.99&&r.odometer<215&&r.left>78)return lesson('turbo')
+  if((coach==='turnL'||coach==='turnR')&&id!==coach)seenCurve=true;
+  if(r.done>=2&&!free&&!tutorialDone){config.school=9;save();tutorialDone=true;id=''}
  }
- if(r.done>=2&&!free){config.school=9;save()}
- lesson('')
+ lesson(id);
+ slow=coach?pace:1
+}
+const kick=$('#kick');
+let popAnimation;
+function reward(text){
+ kick.textContent=text;
+ popAnimation?.cancel();
+ popAnimation=kick.animate([{opacity:0,transform:'translateY(6px) scale(.8)'},{opacity:1,transform:'translateY(-2px)',offset:.15},{opacity:1,offset:.7},{opacity:0,transform:'translateY(-28px)'}],{duration:940,easing:'ease-out'})
+}
+const request=$('#request'),objectiveName=request.querySelector('span'),rewardValue=request.querySelector('b');
+const combo=$('#combo'),chainText=combo.querySelector('b'),chainBar=combo.querySelector('i');
+const condition=$('#quality'),heat=$('#heat');
+function setText(el,copy){if(el.textContent!==String(copy))el.textContent=copy}
+function orderHud(r){
+ const objective=r.objective;
+ request.hidden=!objective||!!r.hold||!!r.encounter;
+ if(!request.hidden){
+  const {state,text}=objective;
+  if(request.dataset.result!==state)request.dataset.result=state;
+  setText(objectiveName,text);setText(rewardValue,state==='won'?'✓':state==='lost'?'×':'+'+euro(r.job.prize))
+ }
+ if(!r.free){
+  let q=r.quality;
+  setText(condition,q<100?q+'%':'');
+  if(heat.dataset.q!==String(q)){
+   heat.dataset.q=q;heat.style.transform='scaleX('+q/100+')';
+   heat.style.background=q>=91?'var(--aqua)':q>=72?'var(--yellow)':'#ff6956'
+  }
+ }
+ combo.hidden=!r.chain||!r.chainTime||!!r.hold||!!r.encounter;
+ if(!combo.hidden){
+  setText(chainText,'×'+r.chain);chainBar.style.transform='scaleX('+r.chainTime/r.chainLimit+')'
+ }
 }
 function hud(t){
+ orderHud(ride);
  let r=ride,secs=Math.ceil(r.time);
  if(!r.free){
   $('#done').textContent=r.done;$('#seconds').textContent=Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0');$('#time').classList.toggle('warn',secs<16)
@@ -410,27 +452,28 @@ function hud(t){
   drawMap($('#mini'),data,r,{mini:true,near:near.includes(r.e)||near.includes(r.e.rev)?near:[...near,r.e],gps:config.guide});minimapAt=t
  }
  let dx=r.goal?r.goal.x-r.x:0,dz=r.goal?r.goal.z-r.z:0;
- let approaching=r.range<14||dx*Math.sin(r.heading)-dz*Math.cos(r.heading)>0;
- let stop=r.range<9+r.v*r.v/(2*r.brakes)+r.v*.30||r.range<=13.7;
+ let approaching=r.range<=STOP_RADIUS||dx*Math.sin(r.heading)-dz*Math.cos(r.heading)>0;
+ let stop=r.range<9+r.v*r.v/(2*r.brakes)+r.v*.30||r.range<=STOP_RADIUS;
  stop=stop&&approaching&&!r.hold&&!r.encounter;
  if(stop&&!firstBrake){firstBrake=true;audio.fx('brake')}
  $('#gas').classList.toggle('hint',!r.move&&!r.hold);
  $('#brake').classList.toggle('hint',stop||!!braking&&r.v>safe+.6);
  $('#speed').classList.toggle('warn',!!braking&&r.v>safe+.6);
+ missed=!free&&!approaching&&r.range<41;
  teach(r,stop,curve,turn);
  let hint='',tone='';
- if(stop){hint=r.v<1.6?'Lascia il gas':'Frena!';tone='alert'}
+ if(stop){hint=r.v<1.6?(r.park?'✓':'Lascia il gas'):coach==='brake'?'':'Frena!';tone='alert'}
  else if(r.range<23&&approaching&&r.v<2)hint='Ancora '+metric(r.range-12);
- else if(!free&&!approaching&&r.range<41)hint='Casa alle spalle · Fermati e inverti';
+ else if(missed)hint=r.v>=2?'Casa superata · Frena':coach?'':'Inverti';
  else if(r.wrong){hint='Contromano';tone='alert'}
  else if(braking&&r.v>safe+1){hint='Rallenta · '+speedAdvice+' km/h';tone='alert'}
  else if(r.hint&&r.hint.m<max(19,r.v*2.15)){
   hint=({buca:'Buca',lavori:'Lavori',incidente:'Incidente'})[r.hint.kind]+' · '+metric(r.hint.m);tone='alert'
  }
- else if(!r.move&&r.job){hint=r.job.label+' · +'+euro(r.job.prize);tone='good'}
+ else if(!r.move&&r.job){hint=r.customer.order+' · '+r.customer.name;tone='good'}
  else if(!r.move&&shop>=0&&r.done===0)hint=roundName();
  else if(!r.move&&r.free)hint='Scorri per guardarti intorno';
- if(r.hold||r.encounter)hint='';
+ if(r.hold||r.encounter||coach==='free')hint='';
  if(!prompt||t>=until||stop||tone==='alert'){
   prompt='';
   $('#flash').textContent=hint;$('#flash').className=tone
@@ -443,14 +486,14 @@ function frame(time){
  let dt=clamp(delta,0,stage.cpu?.3:.12);latest=time;
  if(state==='ride'){
   let ctrl=controls();
-  if(Math.abs(ctrl.steer)>.2)steerTime+=dt;
+  if(ctrl.left||ctrl.right||abs(ctrl.drag)>.2)steerTime+=dt;
   let elapsed=dt*(ride.hold||ride.encounter?1:slow),n=Math.ceil(elapsed/.023);
   for(let i=0;i<n&&!modal;i++){
-   let step=elapsed/n,steer=ctrl.steer||(pulse>0?dir:0);
-   ride.step(step,{...ctrl,steer});pulse=max(0,pulse-step)
+   let step=elapsed/n,steer=pad.steering(ctrl,step);
+   ride.step(step,{gas:ctrl.gas,brake:ctrl.brake,steer})
   }
   if(!modal){
-   audio.motor(ride.v,ctrl.gas,!ride.encounter&&!ride.hold);hud(time);
+   audio.motor(ride.v,ctrl.gas,!ride.encounter&&!ride.hold,ctrl.brake,ride.boost>0);hud(time);
    avg+=min(delta,.25);frames++;
    if((frames>=34||stage.cpu&&frames>=6&&avg/frames>.10)&&time-lastResize>1700){
     let fps=frames/avg;avg=0;frames=0;

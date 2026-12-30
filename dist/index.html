@@ -22,7 +22,7 @@
   <div class="word second" data-word="SPRINT">SPRINT</div>
   <span class="ribbon">SALERNO</span>
  </div>
- <div id="loading"><i></i></div>
+ <progress id="loading" max="100" value="4" aria-label="Caricamento"></progress>
  <button id="shop" data-act="garage" aria-label="Officina"><i data-i="spanner"></i><b id="wallet"></b></button>
  <div class="corner"><button class="disc" data-act="sound" aria-label="Audio"></button><button class="disc" data-act="screen" aria-label="Schermo intero" data-i="fullscreen"></button></div>
  <div id="launch">
@@ -33,7 +33,7 @@
  </div>
 </div>
 <div id="hud">
- <div id="batch"><img src="pizza.svg" alt="Consegne"><b id="done">0</b><span>/3</span></div>
+ <div id="batch"><img src="pizza.svg" alt="Consegne"><b id="done">0</b><span>/3</span><em id="quality"></em><i id="heat"></i></div>
  <div id="time"><i data-i="clock"></i><b id="seconds">1:18</b></div>
  <div id="right">
   <button class="disc" aria-label="Pausa" data-act="pause" data-i="pause"></button>
@@ -42,18 +42,22 @@
  </div>
  <button id="radar" data-act="gps" aria-label="Apri mappa"><canvas id="mini" width="270" height="270"></canvas></button>
  <div id="nav"><div id="routeArrow"></div><div><b id="meters"></b><span id="road"></span></div></div>
+ <div id="request" hidden><span></span><b></b></div>
  <div id="rush"></div>
+ <div id="combo" hidden><b></b><i></i></div>
+ <div id="kick" aria-hidden="true"></div>
  <button id="power" class="disc" data-act="boost" aria-label="Turbo"><i data-i="bolt"></i></button>
- <button id="coach" hidden data-act="skip"><span id="lesson"></span><i data-i="close"></i></button>
+ <button id="coach" hidden data-act="dismiss"><span id="lesson"></span><i data-i="close"></i></button>
  <div id="flash" role="status"></div>
  <div id="gain"></div>
  <div id="parking" hidden>
   <div class="bargain">
    <small>Parcheggiatore abusivo</small>
    <div id="line">«Dottò, lo guardo io!»</div>
+   <div class="choiceLabel">Incasso netto · qualità</div>
    <div class="decide">
-    <button data-act="pay">Pago<b id="fee">1 €</b></button>
-    <button data-act="walk">Altro posto<b id="delay">−20 s</b></button>
+    <button data-act="pay"><span id="fee"></span><b id="paid"></b><em id="paidQuality"></em></button>
+    <button data-act="walk"><span id="delay"></span><b id="walked"></b><em id="walkedQuality"></em></button>
    </div>
   </div>
  </div>
@@ -69,7 +73,7 @@
   </div>
  </div>
 </div>
-<div id="panel" hidden>
+<div id="panel" hidden role="dialog" aria-modal="true" aria-labelledby="heading">
  <section id="card">
   <div class="title"><h1 id="heading"></h1><button class="disc" data-act="close" aria-label="Chiudi" data-i="close"></button></div>
   <div id="body"></div>

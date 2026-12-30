@@ -37,8 +37,10 @@ i,svg{display:block;flex-shrink:0}i{font-style:normal}svg{width:1.55em;height:1.
 .ribbon:before,.ribbon:after{content:'';display:block;width:1.8em;height:.3em;transform:skewX(-20deg);background:#33d295}
 .ribbon:after{background:#ff5143}
 #loading{position:absolute;left:50%;transform:translateX(-50%);bottom:17vh;height:8px;width:152px;background:#1024428c;border-radius:8px;overflow:hidden}
-#loading i{width:94%;height:100%;background:#ffce3c;border-radius:7px;animation:wait 3s ease-out both}
-@keyframes wait{from{width:0}}
+#loading{appearance:none;overflow:hidden;border:0}
+#loading::-webkit-progress-bar{background:#1024428c}
+#loading::-webkit-progress-value{background:var(--yellow);border-radius:8px;transition:width .18s}
+#loading::-moz-progress-bar{background:var(--yellow)}
 #problem{position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);background:var(--ink);border-radius:24px;padding:30px;text-align:center;white-space:nowrap}
 #problem button{margin-top:20px}
 [data-state=ride] #shade{background:linear-gradient(#0b203433,transparent 20%,transparent 67%,#06183383)}
@@ -165,7 +167,7 @@ h1{font:1.95rem/1.15 Race;letter-spacing:-.025em;margin:0}p{margin:8px 0 12px;li
 }
 #parking{position:absolute;inset:auto 0 var(--bottom);display:flex;justify-content:center;padding:0 12px;animation:decision .24s ease-out}
 @keyframes decision{from{transform:translateY(25px);opacity:0}}
-#hud.meet #radar,#hud.meet #nav,#hud.meet #keys,#hud.meet #speed,#hud.meet #flash,#hud.meet #right button:not([data-act=pause]),#hud.drop #keys,#hud.drop #speed,#hud.drop #flash{display:none}
+#hud.meet #radar,#hud.meet #nav,#hud.meet #keys,#hud.meet #speed,#hud.meet #flash,#hud.meet #right button:not([data-act=pause]),#hud.drop #speed,#hud.drop #flash,#hud.drop #steer,#hud.drop #brake,#hud.drop.last #keys{display:none}
 .bargain{background:linear-gradient(145deg,#193a5a,#0b213de8);border:1.5px solid #ffffff83;box-shadow:0 8px 26px #0e1e3e55;border-radius:22px;padding:12px;width:min(363px,100%);text-align:center}
 .bargain small{font-size:.77rem;letter-spacing:.09em;text-transform:uppercase;color:#ffda62}
 #line{font:1.45rem/1.15 Race;letter-spacing:-.02em;margin:4px 0 11px}
@@ -266,6 +268,77 @@ h1{font:1.95rem/1.15 Race;letter-spacing:-.025em;margin:0}p{margin:8px 0 12px;li
 @media(max-height:667px) and (max-aspect-ratio:116/100){
  #coach{top:calc(var(--top) + 119px);max-width:64vw;left:auto;right:10px;transform:none;font-size:.78rem;padding:7px 10px;line-height:1.17}
  #coach:active{transform:scale(.97)}
- #hud:has(#coach:not([hidden])) #uturn{visibility:hidden}
  #flash{bottom:calc(var(--bottom) + 101px);font-size:.82rem}
+}
+
+/* The order sits with navigation. Warnings and rewards have independent
+   space so an approaching bend can never erase a successful move. */
+#batch{overflow:hidden;padding-inline:8px 11px;gap:3px}
+#quality{font:1rem Bar;color:#ffdd7c}
+#quality:not(:empty){border-left:1px solid #fff4;padding-left:5px;margin-left:2px}
+#heat,#combo i{position:absolute;height:4px;left:8%;width:84%;bottom:1px;transform-origin:left center;border-radius:4px;background:var(--aqua)}
+#request,#combo{position:absolute;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:13px;border:1px solid #fff5;background:#0b213ef2;box-shadow:0 3px 4px #0e233640;pointer-events:none}
+#request{top:calc(var(--top) + 120px);left:54%;transform:translateX(-50%);padding:4px 10px;white-space:nowrap;font:.98rem/1.1 Bar}
+#request b{color:#ffdd62;font-weight:400}
+#request[data-result=won]{background:#07584f}
+#request[data-result=won] b{color:#5dffe3}
+#request[data-result=lost]{color:#e7edf3;background:#302f3de0}
+#request[data-result=lost] b{color:#ff9e7f}
+#combo{bottom:calc(var(--bottom) + clamp(82px,21vw,100px) + 8px);left:calc(var(--edge) + 58px);height:34px;min-width:49px;overflow:hidden;padding:0 6px 3px;color:#ffdb58;font:1.28rem Race}
+#combo b{font-weight:400}
+#kick{pointer-events:none;position:absolute;left:8%;bottom:37%;opacity:0;color:#ffed9f;font:clamp(1rem,4.7vw,1.58rem)/1 Race;filter:drop-shadow(0 3px 0 #122641);text-shadow:1px 1px 3px #122641,-1px -1px 3px #122641}
+#hud.drop #kick,#hud.meet #kick{display:none}
+#coach{max-width:90vw;top:calc(var(--top) + 157px);left:50%;right:auto;transform:translateX(-50%);padding:6px 8px 6px 13px;border-radius:16px;gap:8px;font-size:.84rem;color:#ffe8a3}
+#coach:active{transform:translateX(-50%) scale(.97)}
+#coach i{padding:7px}
+#coach #lesson{max-width:68vw}
+#hud.drop #gas{opacity:.83}
+#gain{top:auto;bottom:calc(var(--bottom) + 80px);font-size:1.55rem}
+#gain span{font-size:.87rem}
+#parking{padding-bottom:4px}
+.choiceLabel{margin:0 0 7px;font-size:.78rem;color:#d4e5f1}
+.decide em{font:1rem Bar}
+.decide button{gap:4px;padding-block:9px}
+.decide button:disabled{opacity:.6;filter:grayscale(.7)}
+@media(max-width:375px){
+ #request{font-size:.9rem;gap:4px;padding:4px 7px}
+ #batch{padding-inline:6px 8px;gap:2px;font-size:1.26rem}
+ #batch img{width:24px;height:24px}
+ #quality{font-size:.92rem}
+ #time{min-width:83px;padding-inline:6px;gap:3px}
+ #time svg{width:18px}
+ #coach{font-size:.78rem}
+}
+@media(min-width:601px){
+ #request{left:50%}
+}
+@media(max-height:700px) and (max-aspect-ratio:116/100){
+ #coach{top:auto;bottom:calc(var(--bottom) + 143px)}
+}
+@media(min-aspect-ratio:117/100){
+ #gain{top:29%;bottom:auto;left:20%}
+ #kick{left:24%}
+ #coach{top:auto;bottom:calc(var(--bottom) + 117px);left:auto;right:var(--edge);transform:none;max-width:38vw}
+ #coach:active{transform:scale(.97)}
+}
+@media(max-height:550px){
+ #request{top:calc(var(--top) + 51px);font-size:.9rem}
+ #combo{bottom:calc(var(--bottom) + 88px);left:calc(var(--edge) + 57px)}
+ #kick{bottom:45%;font-size:1.08rem;left:23%}
+ #flash{bottom:calc(var(--bottom) + 7px);max-width:calc(50vw - 222px)}
+ #coach{bottom:calc(var(--bottom) + 95px);max-width:34vw;font-size:.79rem}
+ #batch{font-size:1.25rem}
+ #batch img{width:24px;height:24px}
+}
+@media(max-height:550px) and (max-width:682px){
+ #nav{max-width:30vw;left:48%}
+ #request{left:48%}
+ #flash{bottom:calc(var(--bottom) + 85px);max-width:32vw}
+ #combo{bottom:calc(var(--bottom) + 134px);left:var(--edge)}
+ #coach{max-width:31vw}
+}
+@media(prefers-reduced-motion:reduce){
+ #rush.on,#gas.hint,#brake.hint,#hud .teach{animation:none}
+ #hud .teach,#gas.hint,#brake.hint{outline:3px solid #fff;outline-offset:3px}
+ #rush.on{opacity:.5}
 }

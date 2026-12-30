@@ -1,4 +1,5 @@
 const lines={
+ music:'M9 18V5l12-2v13M9 10l12-2M9 18a3 3 0 1 1-3-3h3M21 16a3 3 0 1 1-3-3h3',
  spanner:'M20 5l-4 4-2-2 4-4a6 6 0 0 0-7.9 7.5L3 17.6a2.4 2.4 0 0 0 3.4 3.4l7.2-7.2A6 6 0 0 0 20 5Z',
  box:'M3 7l9-5 9 5v11l-9 4-9-4ZM3 7l9 5 9-5M12 12v10M8 5l9 5v4',
  wheel:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM9 3l2 2m4 14 2 1m3-13-2 2M5 15l-2 2',
@@ -34,38 +35,6 @@ export function icon(name){
 }
 export function prepIcons(){document.querySelectorAll('[data-i]').forEach(n=>n.innerHTML=icon(n.dataset.i))}
 export const euro=n=>(n/100).toFixed(2).replace('.',',')+' €',metric=n=>n<1000?Math.ceil(n)+' m':(n/1000).toFixed(1).replace('.',',')+' km';
-export class Sound{
- constructor(on){this.on=on}
- enable(){
-  if(!this.on)return;
-  try{
-   if(this.ctx){this.ctx.resume();return}
-   const ac=this.ctx=new (window.AudioContext||window.webkitAudioContext)();
-   this.bus=ac.createGain();this.bus.connect(ac.destination);this.bus.gain.value=.5;
-   let amp=ac.createGain();amp.gain.value=0;this.vol=amp.gain;
-   const o=ac.createOscillator(),second=ac.createOscillator();o.type='sawtooth';second.type='triangle';
-   let filter=ac.createBiquadFilter();filter.type='lowpass';filter.frequency.value=265;
-   o.connect(filter);second.connect(filter);filter.connect(amp);amp.connect(this.bus);o.start();second.start();this.eng=o.frequency;this.hum=second.frequency;
-   let buf=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),data=buf.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
-   let src=ac.createBufferSource(),bp=ac.createBiquadFilter(),wind=ac.createGain();src.buffer=buf;src.loop=true;src.connect(bp);bp.type='bandpass';bp.frequency.value=560;bp.connect(wind);wind.gain.value=0;wind.connect(this.bus);this.wind=wind.gain;src.start();
-  }catch{this.ctx=null}
- }
- motor(v,gas,ride){
-  if(!this.ctx)return;
-  let t=this.ctx.currentTime,freq=46+v*5.7+(gas?19:0)+Math.sin(t*23)*2;
-  this.eng.setTargetAtTime(freq,t,.08);this.hum.setTargetAtTime(freq/2+.63,t,.075);
-  this.vol.setTargetAtTime(ride&&this.on?.052+.005*v+(gas?.05:0):0,t,.08);
-  this.wind.setTargetAtTime(ride&&this.on?.004*v:0,t,.09)
- }
- fx(k){
-  if(!this.ctx||!this.on)return;
-  const ac=this.ctx,o=ac.createOscillator(),v=ac.createGain(),t=ac.currentTime;
-  const [a,b,l,p]=({bonus:[1180,1860,.22,.21],turbo:[115,590,.63,.24],pass:[680,1220,.18,.16],drop:[1030,1720,.38,.28],tap:[510,720,.09,.13],bump:[125,26,.36,.38],curve:[440,120,.18,.16],brake:[640,470,.13,.22],late:[211,75,.25,.23]})[k]||[450,360,.11,.08];
-  o.type=k==='bump'?'sawtooth':'sine';o.connect(v);v.connect(this.bus);o.frequency.setValueAtTime(a,t);o.frequency.exponentialRampToValueAtTime(b,t+l*.6);
-  v.gain.setValueAtTime(.0001,t);v.gain.exponentialRampToValueAtTime(p,t+.009);v.gain.exponentialRampToValueAtTime(.0001,t+l);
-  o.start();o.stop(t+l+.02)
- }
-}
 export function drawMap(canvas,d,r,opt={}){
  let mini=!!opt.mini,atlas=!!opt.atlas,ctx=canvas.getContext('2d');
  let w=canvas.width,h=canvas.height,scale=mini?1.12:atlas?Math.min(w/8100,h/8900):Math.min(w,h)/Math.max(800,Math.min(4000,r.left*1.32));
@@ -83,13 +52,18 @@ export function drawMap(canvas,d,r,opt={}){
  }
  const m=1/scale,k=mini?2:2;
  ctx.resetTransform();ctx.fillStyle='#336076';ctx.fillRect(0,0,w,h);ctx.translate(w*.5,h*(mini?.63:.5));ctx.rotate(angle);ctx.scale(scale,scale);ctx.translate(-x,-z);ctx.lineJoin='round';ctx.lineCap='round';
- let draw=(p)=>{ctx.beginPath();ctx.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)ctx.lineTo(p[i],p[i+1])};
+ if(!d.outline){
+  const p=d.boundary,path=d.outline=new Path2D();
+  path.moveTo(p[0],p[1]);
+  for(let i=2;i<p.length;i+=2)path.lineTo(p[i],p[i+1]);
+  path.closePath()
+ }
  if(!d.sea){
   const sea=d.sea=new Path2D();sea.moveTo(d.coast[0],d.coast[1]);for(let i=2;i<d.coast.length;i+=2)sea.lineTo(d.coast[i],d.coast[i+1]);sea.lineTo(22000,28000);sea.lineTo(-17000,28000);sea.lineTo(-17000,4200);sea.closePath()
  }
- draw(d.boundary);ctx.fillStyle='#203f50';ctx.fill();ctx.strokeStyle='#65a786';ctx.lineWidth=1.5*m;ctx.stroke();
+ ctx.fillStyle='#203f50';ctx.fill(d.outline);ctx.strokeStyle='#65a786';ctx.lineWidth=1.5*m;ctx.stroke(d.outline);
  ctx.fillStyle='#187c9f';ctx.fill(d.sea);
- ctx.save();draw(d.boundary);ctx.clip();
+ ctx.save();if(!mini)ctx.clip(d.outline);
  let list=mini?opt.near:null;
  let layers=[new Path2D(),new Path2D()];
  if(!mini&&d._layers)layers=d._layers;
