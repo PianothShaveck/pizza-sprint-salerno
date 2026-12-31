@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {Controls} from '../dist/comandi.js'
+import {Controls,guardPedals} from '../dist/comandi.js'
 import {Ride,rng,field,streets,wrap} from '../dist/corsa.js'
 import {load} from './driver.mjs'
 const pad=new Controls();
@@ -214,3 +214,24 @@ for(const hz of [45,60,90]){
  assert(trim.angle>.05&&hold.angle>trim.angle*2)
 }
 console.log('Lungomare, 12 schivate con sterzo modulato, tocco, tastiera o pressione prolungata OK');
+
+{
+ const listeners={}
+ guardPedals({addEventListener(tag,fn){listeners[tag]=fn}})
+ const ev={pointerId:8,target:{closest:()=>true},timeStamp:123,clientX:229,clientY:510,detail:1}
+ let stopped=0
+ const click={...ev,preventDefault(){},stopImmediatePropagation(){stopped++}}
+ listeners.pointerup(ev)
+ listeners.click({...click,detail:0})
+ listeners.click({...click,pointerId:9})
+ assert.equal(stopped,0)
+ listeners.click(click)
+ assert.equal(stopped,1)
+ listeners.pointerup(ev)
+ listeners.pointerdown(ev)
+ listeners.click(click)
+ assert.equal(stopped,1)
+ listeners.pointerup(ev)
+ listeners.click({...click,pointerId:undefined})
+ assert.equal(stopped,2)
+}

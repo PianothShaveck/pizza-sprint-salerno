@@ -10,7 +10,7 @@ import {TourMap,tourToggles,updateToggles} from './esplora.js'
 import {pinOn,roadPin} from './giro.js'
 import {Album} from './album.js'
 import {createPlaces} from './luoghi.js'
-import {Controls,codes} from './comandi.js'
+import {Controls,codes,guardPedals} from './comandi.js'
 import {Ride,STOP_RADIUS,streets,field,zones,nearbyOrders,abs,min,max,dist,clamp} from './corsa.js'
 import {HOT_QUALITY,HOT_BONUS} from './ordini.js'
 import {inBay} from './sosta.js'
@@ -29,6 +29,7 @@ const {config,save,sync}=profile();
 let bikeTab=false,result=null,reserved=false;
 const extraReady=()=>reserved&&!free&&!sprint&&canHire(config);
 const pad=new Controls();
+guardPedals(document);
 let launchAt=0;
 const keyCaps=all('.key');
 let dismissed='',tutorialDone=false,missed=false;

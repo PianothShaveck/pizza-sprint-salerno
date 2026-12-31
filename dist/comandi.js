@@ -163,3 +163,23 @@ export class Controls{
   return tap||frame.drag
  }
 }
+
+// A touch can finish on the captured brake but produce a compatibility
+// click on a *new* button at the same coordinates (notably "Al piano").
+// Discard that click only. A second finger can choose immediately.
+export function guardPedals(root){
+ let released=null
+ root.addEventListener('pointerdown',e=>{
+  if(e.pointerId===released?.pointerId)released=null
+ },true)
+ root.addEventListener('pointerup',e=>{
+  released=e.target.closest?.('[data-key]')?
+   {pointerId:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp}:null
+ },true)
+ root.addEventListener('click',e=>{
+  if(!released||!e.detail||e.timeStamp-released.time>800)return
+  if(e.pointerId!=null?e.pointerId!==released.pointerId:
+   Math.hypot(e.clientX-released.x,e.clientY-released.y)>8)return
+  released=null;e.preventDefault();e.stopImmediatePropagation()
+ },true)
+}
