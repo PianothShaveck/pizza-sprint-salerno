@@ -15,7 +15,7 @@
  #launch{bottom:calc(var(--bottom) + 13px);row-gap:12px}
  #launch .disc.large{width:45px;height:45px}
  #start,#explore{min-width:158px;font-size:1.19rem;min-height:44px;padding:7px 12px}
- #place{left:100%;bottom:0;transform:none;margin-left:10px}
+ #place{bottom:calc(100% + 5px)}
  #place span{max-width:23vw}
  .brand{top:12%;font-size:min(9vw,15vh)}
 }
@@ -161,4 +161,12 @@ body.lookMode #hud{display:none}
 #risposte[hidden],#speech[hidden]{display:none}
 @media(min-aspect-ratio:117/100) and (max-width:570px){
  #risposte{width:min(270px,95vw);bottom:calc(var(--bottom) + 71px)}
+}
+
+@media(max-height:620px) and (max-aspect-ratio:116/100){
+ .brand{top:max(13%,calc(var(--top) + 60px));font-size:min(18vw,9.4vh)}
+}
+@media(min-aspect-ratio:117/100) and (max-height:380px){
+ .brand{top:calc(var(--top) + 47px);font-size:min(8vw,12vh)}
+ #place{padding:2px 8px;font-size:.78rem}
 }

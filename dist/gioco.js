@@ -169,7 +169,7 @@ function show(next){
  if(next!=='ride')audio.motor(0,false,false);
  if(next==='home'){
   $('#shop').classList.toggle('ready',canBuySkill(config)||parts.some((_,i)=>price(config,i)<=config.bank));
-  $('#wallet').textContent=euro(config.bank);$('#place span').textContent=roundName();
+  $('#shop').setAttribute('aria-label','Officina · '+euro(config.bank));$('#place span').textContent=roundName();
   $('#start').innerHTML=icon('play')+'Consegne'
  }
  if(next==='ride'){hud(performance.now());minimapAt=-200}
@@ -447,7 +447,7 @@ function ratingDetail(r){
  }
  if(r.done<3)return '';
  const hits=r.ratedHits()
- const saved=hits<r.crashes?'<div class="starTip">Richiesta riuscita · 1 urto lieve perdonato</div>':''
+ const saved=hits<r.crashes?'<div class="starTip">Per le stelle · '+hits+' su '+r.crashes+' urti (−1 per la richiesta)</div>':''
  if(r.stars===3)return saved;
  const goal=r.stars===1?[r.pts<216&&'72% qualità',hits>2&&'max 2 urti'].filter(Boolean).join(' · '):[
   r.pts<273&&'91% qualità',hits>1&&'max 1 urto',!r.jobsWon&&'1 richiesta'
@@ -514,12 +514,34 @@ function refreshPrices(){
  $('#heading').textContent='Prezzi aggiornati';
  return true
 }
+function settingsPanel(){
+ const toggle=(act,label,art,checked)=>'<button class="row" data-act="'+act+'" aria-pressed="'+!!checked+'">'+icon(art)+'<span>'+label+'</span><i class="toggle"></i></button>'
+ const change=(act,label,art,value)=>row(act,label,art,'<b>'+value+icon('swap')+'</b>')
+ return '<div class="settingGroup">'+
+  toggle('leftHand','Gas a sinistra','swap',config.leftHand)+
+  toggle('bigKeys','Tasti grandi','wheel',config.bigKeys)+
+  toggle('oneHand',config.oneHand?'Gas ↔ sterza · ↓ frena':'Sterza anche sul gas','left',config.oneHand)+
+  toggle('assist','Stabilizza lo sterzo','wheel',config.assist)+
+  row('help','Comandi','help',icon('right'))+'</div>'+
+  '<div class="settingGroup">'+
+  change('cam','Visuale','cam',config.far?'Alta':'Vicina')+
+  (cup||ride.night?'':change('light','Luce',stage.dusk?'moon':'sun',stage.dusk?'Tramonto':'Giorno'))+
+  (canSetRain()?toggle('rain',free?'Pioggia':'Pioggia · +1 € a pizza calda','rain',ride.wet):'')+'</div>'+
+  '<div class="settingGroup">'+toggle('audioSetting','Audio',config.sound?'sound':'mute',config.sound)+
+  toggle('music','Musica','music',config.music)+'</div>'+
+  (offlineLabel()?row('offline',offlineLabel(),'box',icon('right')):'')+
+  '<div class="settingFoot">'+(config.school<9?'<button data-act="skip">Termina tutorial</button>':'')+
+  '<button data-act="about">Mappa e crediti</button></div>'
+}
 function openPanel(mode){
  if(mode==='gps'&&ride.free&&state==='ride')mode='explore';
  if(mode==='garage'||mode==='zones'){sync();album.count()}
  if(mode==='album'&&modal!=='sight'&&modal!=='album')albumReturn=modal;
  if(mode==='garage'&&modal!=='garage')returnTo=modal;
  if(mode==='gps'&&modal!=='gps')view=null;
+ const inSettings=modal==='options'&&mode==='options'
+ const scroll=inSettings?$('#card').scrollTop:0
+ const focus=inSettings?document.activeElement?.dataset.act:null
  resetKeys();audio.motor(0,false,false);modal=mode;
  const title=$('#heading'),body=$('#body'),card=$('#card');
  $('#panel').hidden=false;card.scrollTop=0;card.className='';
@@ -566,16 +588,8 @@ function openPanel(mode){
   content=garage(config,bikeTab,stock()&&!ride.finished)+(bikeTab?'':rackOption())
  }else if(mode==='options'){
   title.textContent='Opzioni';
-  content=row('audioSetting','Audio',config.sound?'sound':'mute',icon(config.sound?'on':'off'))+
-   row('music','Musica','music',icon(config.music?'on':'off'))+
-   row('leftHand','Gas a sinistra','swap',icon(config.leftHand?'on':'off'))+
-   row('bigKeys','Tasti grandi','wheel',icon(config.bigKeys?'on':'off'))+
-   row('oneHand',config.oneHand?'Gas ↔ sterza · ↓ frena':'Sterza anche sul gas','left',icon(config.oneHand?'on':'off'))+
-   row('assist','Stabilizza lo sterzo','wheel',icon(config.assist?'on':'off'))+
-   row('cam',config.far?'Visuale alta':'Visuale vicina','cam')+
-   (cup||ride.night?'':row('light',stage.dusk?'Tramonto':'Giorno',stage.dusk?'moon':'sun'))+
-   (canSetRain()?row('rain',free?'Pioggia':'Pioggia · +1 € a pizza calda','rain',icon(ride.wet?'on':'off')):'')+
-   (config.school<9?row('skip','Termina tutorial','close'):'')+row('help','Comandi','help')+(offlineLabel()?row('offline',offlineLabel(),'box'):'')+'<button class="small" data-act="about">Mappa e crediti</button>'
+  card.className='settingsCard'
+  content=settingsPanel()
  }else if(mode==='help'){
   title.textContent='Comandi';
   content=(state==='home'?row('learn','Ripeti il tutorial','play'):'')+controlsHelp(phone)
@@ -598,6 +612,10 @@ function openPanel(mode){
    '<div class="end">'+btn('home','Menu','home')+(cup?btn('restart','Riprova','restart')+btn('cup','Coppa','trophy','primary'):ride.bundle?btn('restart','Riprova','restart')+btn('planAgain',won?'Altra zona':'Riorganizza','map','primary'):won?btn('restart','Riprova','restart')+(sprint?btn('opposite',sprint.open?'Di serie':'Open','swap','primary'):btn('next',shop>=0?'Nuovi ordini':'Avanti',nextSky()==='rain'?'rain':nextSky()==='dusk'?'moon':'play','primary')):btn('restart','Riprova','restart','primary'))+'</div>'
  }
  body.innerHTML=content;
+ if(inSettings){
+  card.scrollTop=scroll
+  if(focus)body.querySelector('[data-act="'+focus+'"]')?.focus({preventScroll:true})
+ }
  if(mode==='pause'&&free)updateToggles(body,{...config,tourTraffic:ride.tourTraffic});
  if(mode==='finish'&&shop<0&&!ride.bundle&&!cup){
   const weather=nextSky()==='rain'?', pioggia':nextSky()==='dusk'?', tramonto':'';
@@ -613,7 +631,8 @@ function zoneList(){
   $('#list').innerHTML='<p>Tre consegne diverse a ogni turno.</p>'+places.map(([label],i)=>'<button data-act="shop" data-id="'+i+'" class="row">'+icon('pin')+'<span></span><b>'+((config.stars['p'+i]||0)?stars(config.stars['p'+i]):'')+'</b></button>').join('');
   all('#list .row span').forEach((el,i)=>el.textContent=places[i][0]);return
  }
- $('#list').innerHTML=batchEntry(config)+entry(config)+(config.deliveries>=3?row('night','Turno di notte<small>Ruggi · Pattuglia · Fuorni</small>','moon','<b>'+stars(config.stars.notte||0)+'</b>'):'')+dayEntry()+(config.deliveries>=3?rackOption():'')+zones.map(([label],i)=>'<button data-act="zone" data-id="'+i+'" class="row '+(zone===i?'selected':'')+'"><span>'+(i+1)+' · '+label+'</span><b>'+stars(config.stars[i]||0)+'</b></button>').join('');
+ const next=config.deliveries<3?'<p class="nextShift">'+icon('moon')+'<span>Notte e Tre al volo</span><b>'+config.deliveries+'/3 consegne</b></p>':'';
+ $('#list').innerHTML=batchEntry(config)+entry(config)+(config.deliveries>=3?row('night','Turno di notte<small>Ruggi · Pattuglia · Fuorni</small>','moon','<b>'+stars(config.stars.notte||0)+'</b>'):'')+dayEntry()+next+(config.deliveries>=3?rackOption():'')+zones.map(([label],i)=>'<button data-act="zone" data-id="'+i+'" class="row '+(zone===i?'selected':'')+'"><span>'+(i+1)+' · '+label+'</span><b>'+stars(config.stars[i]||0)+'</b></button>').join('');
 }
 function paintAtlas(){
  if(!modal)return;
