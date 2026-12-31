@@ -1,20 +1,25 @@
 # Pizza Sprint · Salerno
 
-[**Gioca nel browser**](https://PianothShaveck.github.io/pizza-sprint-salerno/) · [Prove, prestazioni e revisioni](REVISIONI.md) · [Novità della 3.1](GUIDA-3.1.md)
+[**Gioca nel browser**](https://PianothShaveck.github.io/pizza-sprint-salerno/) · [Giro libero, turni e Coppa](GUIDA-3.2.md) · [Verifiche e limiti della 3.2](SESSIONE-3.2.md) · [Confronto in cieco](CONFRONTO.md) · [Revisioni precedenti](REVISIONI.md)
 
 Tre consegne per turno su 419,6 km di strade di Salerno. Puoi cambiare strada, mettere una tappa sulla mappa, spegnere il GPS o partire senza ordini. La partita e i progressi restano sul dispositivo.
 
 [![Pizza Sprint Salerno sul Lungomare](docs/copertina.png)](https://pianothshaveck.github.io/pizza-sprint-salerno/)
 
+## Un giro senza consegne
+
+Tocca **Giro libero**. Cerca una strada o scegli un punto della mappa, regola Traffico e Persone e premi **Parti**. Nessuna scadenza, nessuna buca. Puoi parlare con i gruppi, scattare foto e trovare cartoline. In corsa riapri la mappa e scegli fra **Tappa GPS** e **Teletrasporto**. Per sfidare il tuo fantasma tocca il cronometro accanto a una destinazione distante almeno 80 m.
+
 ## Il primo turno
 
-Tieni il pedale giallo per accelerare. Tocca brevemente una freccia per schivare, tienila per curvare. Alla casa rossa lascia il gas al preavviso e frena sul pedale rosso quando si illumina. Puoi anche scorrere dal gas al freno. La barra sull'asfalto stima dove finirà una frenata a fondo. Gli angoli verdi sulla P blu indicano una sosta gratuita. Fuori dalla P puoi pagare oppure impiegare qualche secondo per servire il cliente al piano. Durante lo scambio del cartone tocca il gas per saltare l’animazione o tienilo premuto per ripartire.
+Tieni il pedale giallo per accelerare. Tocca brevemente una freccia per schivare, tienila per curvare. Alla casa rossa lascia il gas al preavviso e frena sul pedale rosso quando si illumina. Puoi anche scorrere dal gas al freno. La barra sull'asfalto stima dove finirà una frenata a fondo. Gli angoli verdi sulla P blu indicano una sosta gratuita. Fuori dalla P confronta compenso e qualità. Puoi pagare, salire al piano o segnalare il parcheggiatore quando una pattuglia è vicina. Incassi la base subito e le mance con la terza pizza. Durante lo scambio del cartone tocca il gas per saltare l’animazione o tienilo premuto per ripartire.
 
 - **Sterzo** · Fai scorrere il pollice tra le due frecce per dosare la curva. Nella modalità facoltativa a una mano, trascina il gas lateralmente per sterzare e verso il basso per frenare. Un gesto verso l’alto attiva il turbo.
 - **Staccata** · Inizia la piega frenando, poi raddrizza e dai gas. Un bordo turchese sul freno indica che stai caricando la staccata. Quando compare la freccia sul gas, accelera per sfruttare lo slancio. Anche la scia dorata dà una spinta se superi il veicolo senza toccarlo.
 - **Slalom** · Tre spicchi in fila ricaricano il turbo e valgono 1 € in consegna. Per usare il turbo scorri in alto sul gas o tocca il fulmine. Il freno interrompe lo scatto.
-- **Mappa** · Trascina e ingrandisci con due dita. Un tocco imposta una tappa. Negli ordini doppi puoi scegliere il primo dei due clienti. Per un giro senza ordini apri la mappa iniziale e scegli Libero, oppure scegli una cartolina.
+- **Mappa** · Trascina e ingrandisci con due dita. Un tocco imposta una tappa. Negli ordini doppi puoi scegliere il primo dei due clienti. In Giro libero puoi anche scegliere una strada per nome e cambiare il verso di partenza sulle strade a doppio senso.
 - **Carriera** · Sette quartieri e 39 pizzerie. Una pizza almeno all'85% vale una mancia extra. Per tre stelle servono il 91% medio, al massimo un urto e una richiesta riuscita. Stelle e cartoline sbloccano sei scooter. Puoi cambiare mezzo tra due consegne, prima di dare gas.
+- **Turni speciali** · Dopo tre consegne puoi scegliere l’ordine delle fermate in **Tre al volo** o servire il turno di notte dal Ruggi a Fuorni. Vincendo un turno di quartiere sblocchi la relativa prova di **Coppa**. Con due stelle entri gratis. Con una stella puoi riprovare il turno o pagare 24 € per partecipare subito.
 - **Turno Maxi** · Dopo tre consegne puoi prenotare il portapizze in Turni o in Officina. Al primo gas del turno paghi 3 €. Un carico intatto all'arrivo vale 2,50 €. La barra in alto sul contatore delle pizze indica quanta stabilità rimane. Dopo un piccolo urto puoi salvare il carico raddrizzando lo scooter. Una collisione forte o una piega prolungata possono farlo cadere.
 - **Sprint di oggi** · Dalla schermata iniziale o dalla mappa scegli Di serie per correre senza potenziamenti, oppure Open per usare la tua configurazione. Tre pizze calde registrano il tempo e il fantasma personale della categoria. Percorso e record cambiano alla mezzanotte locale.
 - **Meteo** · Quando passi al quartiere successivo il gioco può proporti il tramonto o la pioggia. Nelle Opzioni puoi scegliere le condizioni che preferisci.
@@ -41,6 +46,8 @@ I file in `dist/` sono i sorgenti eseguiti direttamente dal browser. Il gioco us
 | Avvio, interfaccia e controlli | `index.html`, `gioco.js`, `style.css`, `comandi.js`, `ui.js`, `mappa.js` |
 | Guida e rete percorribile | `corsa.js`, `viabilita.js`, `incroci.js`, `sosta.js`, `slalom.js` |
 | Consegne e progressione | `ordini.js`, `tempi.js`, `itinerari.js`, `doppia.js`, `maxi.js`, `carriera.js`, `profilo.js`, `officina.js`, `specialita.js`, `sfida.js` |
+| Giro libero | `esplora.js`, `giro.js`, `incontri.js`, `sguardo.js`, `traccia.js` |
+| Prove e incontri | `carico.js`, `percorsi.js`, `coppa.js`, `tessera.js`, `soccorso.js`, `notte.js`, `ospite.js` |
 | Cartoline | `luoghi.js`, `album.js`, `cartoline.js` |
 | Città, terreno e monumenti | `citta.js`, `forme.js`, `monumenti.js`, `quartieri.js`, `pendenza.js`, `suolo.js` |
 | Scene, animazioni ed effetti | `scena.js`, `cpu.js`, `veicoli.js`, `mezzi.js`, `consegna.js`, `pioggia.js`, `effetti.js`, `audio.js` |
@@ -53,6 +60,11 @@ Il salvataggio conserva la chiave della versione 2 per mantenere i progressi a p
 Usa Node.js 22 o successivo. Il comando di base è `npm test`. Per approfondire il bilanciamento e ripetere le simulazioni più lunghe esegui i singoli comandi dalla radice.
 
 ```bash
+node test/ritmo.mjs
+node test/ripartenza.mjs --rete
+node test/coppa.mjs --esteso
+node test/pattuglia.mjs --esteso
+node test/notte.mjs --esteso
 node test/bilanciamento.mjs
 node test/bilanciamento.mjs --rivincite
 node test/bilanciamento.mjs --andature
