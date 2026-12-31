@@ -287,8 +287,8 @@ export class Ride{
  // the same answer when a street is split into many short OSM links.
  exitFor(c,e){
   const options=forward(e),straight=ahead(e,options);
-  if(c.straight||options.length<2)return straight;
   const width=c.type==='van'?5.4:c.type==='scooter'?3.4:4.2;
+  if((c.straight&&straight.w>=width)||options.length<2)return straight;
   const choices=options.filter(q=>q!==straight&&q.w>=width&&cos(q.dir-e.dir)>-.57);
   if(!choices.length)return straight;
   const n=(Math.imul(c.seed,1664525)^Math.imul(e.b.i,1013904223))>>>0;
@@ -314,7 +314,7 @@ export class Ride{
  // Seed the vicinity, including side streets, then replenish beyond sight
  // as the rider moves. Pickups belong to the shift, not the GPS itinerary.
  populate(first=false){
-  if(first){this.lastSteer=-Infinity;this.corner=null}
+  if(first){this.lastSteer=-Infinity;this.corner=null;this.passSide=0}
   this.prevWorld={x:this.x,z:this.z};this.events=this.events.filter(q=>{
    const d=dist(q,this);return d<212&&(!q.hit||!cash(q.kind)||d<20)
   });
@@ -348,7 +348,9 @@ export class Ride{
   const place=(e,s,sign,kind,v=5.8,fixedLane)=>{
    let car=kind==='auto';
    if(car?this.cars.length>=profile.cars:this.events.length>=30)return;
-   if((car||!cash(kind)&&kind!=='buca')&&e.w<5.4)return;
+   // The historic centre has slow local scooters in the narrower lanes.
+   // Do not seed cars, vans or hard barriers there.
+   if(e.w<5.4&&(car?(start||this.trafficZone!==1):kind==='lavori'||kind==='incidente'))return;
    if(e.w<4.2&&!cash(kind))return;
    if(start&&fixedLane===undefined&&crossesLesson(e,s,car))return;
    if(kind==='incidente'&&e.w<6.2)kind='lavori';
@@ -364,16 +366,19 @@ export class Ride{
    if(fixedLane!==undefined)lane=fixedLane;
    let p=along(e,s,lane);
    if(this.goal&&dist(p,this.goal)<(car?14:20))return;
-   if(this.events.some(q=>dist(p,q)<(car?10:21))||this.cars.some(c=>dist(p,c)<(car?24:12)))return;
+   // Allow time to change lanes between successive hazards, especially
+   // around the bends of Casa Manzo. Pickups can sit closer to the action.
+   if(this.events.some(q=>dist(p,q)<(car?10:cash(kind)||cash(q.kind)?21:profile.step))||
+      this.cars.some(c=>dist(p,c)<(car?24:12)))return;
    if(car){
     const sample=Math.random()*7,color=sample|0,dice=sample-color;
     const vans=this.trafficZone===5||this.trafficZone===4?.28:.15;
     const bikes=this.trafficZone===1||this.trafficZone===2?.41:.26;
-    const type=fixedLane!==undefined?'auto':dice<bikes?'scooter':e.w>=6.2&&dice>1-vans?'van':'auto';
+    const type=fixedLane!==undefined?'auto':e.w<5.4||dice<bikes?'scooter':e.w>=6.2&&dice>1-vans?'van':'auto';
     const width=type==='scooter'?.36:type==='van'?.96:color%2?.87:.82;
     const length=type==='scooter'?.91:type==='van'?2.35:color%2?1.99:1.77;
     const straight=start||first&&!this.free&&this.route.includes(e);
-    const speed=v*profile.speed*(type==='van'?.83:type==='scooter'&&!straight?1.13:1);
+    const speed=e.w<5.4?min(6.6,v*profile.speed):v*profile.speed*(type==='van'?.83:type==='scooter'&&!straight?1.13:1);
     const c={...p,e,s,dir:e.dir,v:speed,speed,lane,homeLane:sign,color,type,width,length,
      id:++this.vehicleId,seed:sample*1e7|0,straight,indicator:0,blink:0,braking:false,lean:0};
     this.planTraffic(c);this.cars.push(c)
@@ -508,6 +513,24 @@ export class Ride{
   }
   return false
  }
+ // Only suggest a way out of a queue if a scooter actually fits and no
+ // opposing vehicle, barrier or junction is about to occupy the gap.
+ passingSpace(c,w){
+  if(this.range<30||c.indicator||c.junction&&c.crossAt-c.s<18||c.bendAt-c.s<18)return 0;
+  const {e}=c,sign=c.lane>0?-1:1,offset=sign*(w+.2);
+  if(abs(c.lane+offset)>e.w*.5-.48)return 0;
+  for(const f of this.cars){
+   if(f===c)continue;
+   const x=f.x-c.x,z=f.z-c.z,front=x*e.dx+z*e.dz;
+   if(front> -10&&front<(cos(e.dir-f.dir)>.8?18:38)&&abs(z*e.dx-x*e.dz-offset)<f.width+.62)return 0
+  }
+  for(const q of this.events){
+   if(cash(q.kind))continue;
+   const x=q.x-c.x,z=q.z-c.z,front=x*e.dx+z*e.dz;
+   if(front> -4&&front<21&&abs(z*e.dx-x*e.dz-offset)<size[q.kind][0]+.3)return 0
+  }
+  return sign
+ }
  moveVehicle(c,speed,target,signal,dt){
   const scooter=c.type==='scooter';
   speed=min(speed,c.speed+dt*(scooter?4:c.type==='van'?2.1:3.1));
@@ -535,7 +558,7 @@ export class Ride{
  }
  traffic(dt){
   if(dist(this.prevWorld,this)>33)this.populate();
-  let danger=58;this.hint=null;
+  let danger=58;this.hint=null;this.passSide=0;
   const sx=sin(this.heading),sz=-cos(this.heading);
   // Look along the physical continuation of the lane, never the GPS path.
   // The tangent of a barrier 45 m around a bend can miss the rider by metres.
@@ -562,7 +585,8 @@ export class Ride{
    if(!q.contact&&fwd>0&&fwd<danger){
     const projected=this.lookRoad.has(q.e)&&abs(align)>.75;
     const offset=projected?(cos(q.e.dir-this.e.dir)>0?lane:-lane)-q.lane:side;
-    if((projected||abs(dz*sx-dx*sz)<6)&&abs(offset)<w+(projected?.04:.28)){
+    const margin=projected?(this.lessonRoad.length?.04:.18):.28;
+    if((projected||abs(dz*sx-dx*sz)<6)&&abs(offset)<w+margin){
      danger=fwd;this.hint={kind:q.kind,m:fwd,side:align>0?-offset:offset}
     }
    }
@@ -616,18 +640,29 @@ export class Ride{
     if(same||this.v<1.3)speed=min(speed,max(0,(gap-l-.54)*1.8));
     if(!same&&this.v<1.3)target=(side+c.lane>0?-1:1)*min(1.8,room)
    }
+   if(!same||abs(side)>w+.74||gap< -12||gap>0)c.follow=false;
+   const queued=c.follow&&gap> -6&&abs(side)<w&&this.v>1&&speed<10;
+   c.queue=queued?(c.queue||0)+dt:0;
+   if(c.queue>.7)c.pullAside=2.2;
+   else if(c.pullAside)c.pullAside=max(0,c.pullAside-dt);
+   if(c.pullAside&&blocked===Infinity&&!signal){
+    target=Math.sign(target)*min(room,abs(target)+.36);
+    if(c.queue>1.1&&!this.hint)this.passSide=this.passingSpace(c,w)
+   }
    // Announce a lane change before moving into the rider's passing lane.
    const switchSide=target-c.lane;
    if(abs(switchSide)>.74){
     const direction=Math.sign(switchSide);
     if(c.shift!==direction){c.shift=direction;c.wait=.4}
     if(!signal)signal=direction;
-    if((c.wait-=dt)>0||abs(gap)<l+1.6&&side*direction>0&&abs(side)<abs(switchSide)+w){
+    // A rider already behind the rear bumper leaves the lane clear.
+    // Waiting for that rider to pass would pin both vehicles in the middle.
+    const closing=same&&!c.follow?clamp((this.v-speed)*.65,0,9):0;
+    if((c.wait-=dt)>0||gap> -l-closing&&gap<l+1.6&&side*direction>0&&abs(side)<abs(switchSide)+w){
      target=c.lane;
      if(blocked>0)speed=min(speed,max(0,(blocked-length-3.1)*1.35))
     }
    }else c.shift=0;
-   if(!same||abs(side)>w+.74||gap< -12||gap>0)c.follow=false;
    if(c.follow&&abs(side)<w)this.v=min(this.v,max(0,speed-(gap+l+.32)*1.5));
    if(abs(gap)<l&&abs(side)<w){
     if(!c.contact&&this.v>1.3&&(!same||this.v>speed+.2)){

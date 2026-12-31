@@ -176,5 +176,5 @@ export function aggiornaMezzo(mesh,c,dusk,t){
  turn.visible=!!c.indicator&&t%.64<.35
  turn.scale.x=c.indicator<0?-1:1
  night.visible=!!dusk
- if(c.type==='scooter')body.rotation.z=-(c.lean||0)
+ if(c.type==='scooter')body.rotation.z=c.lean?-c.lean:0
 }

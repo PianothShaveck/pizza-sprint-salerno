@@ -99,6 +99,24 @@ for(let i=0;i<300;i++){
 }
 assert(follower.speed<3.1)
 
+// Regression on Lungomare Clemente Tafuri. A car that had passed a
+// barricade kept its left blinker on for 50 s while waiting for the rider
+// behind it to let it merge. Recreate that geometry without relying on RNG.
+fixture()
+car=vehicle(14,.48,4.68,r.e,{homeLane:-1,follow:true})
+for(let i=0;i<120;i++)sample(car,-3.1,.1,{v:4.7})
+assert(car.lane< -1.3&&car.indicator===0)
+assert.equal(r.crashes,0)
+for(const side of [-1,1]){
+  fixture()
+  car=vehicle(14,side*1.56,5,r.e,{follow:true})
+  for(let i=0;i<84;i++)sample(car,-3.1,side*1.56,{v:5})
+  assert.equal(r.passSide,-side,'Il tasto suggerito deve corrispondere al lato libero')
+  r.events=[{...position(car.s+10,side*.25),kind:'lavori'}]
+  sample(car,-3.1,side*1.56,{v:5})
+  assert.equal(r.passSide,0,'Nessun invito al sorpasso se la corsia è occupata')
+}
+
 // Two vehicles with equal arrival times must never wait for each other.
 // The junction has a 5 m approach link to exercise signalling across nodes.
 const crossing=streets({
@@ -173,7 +191,7 @@ for(const type of ['auto','scooter','van'])for(const variant of [0,1]){
   assert(b.children[1].children.every(m=>!m.visible))
   aggiornaMezzo(a,{type,braking:false,indicator:1},false,.49)
   assert(lights.every(m=>!m.visible))
-  assert.equal(body.rotation.z,0)
+  assert.equal(Math.abs(body.rotation.z),0)
 }
 
 fixture()
