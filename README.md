@@ -1,6 +1,6 @@
 # Pizza Sprint · Salerno
 
-[**Gioca nel browser**](https://PianothShaveck.github.io/pizza-sprint-salerno/) · [Prove, prestazioni e revisioni](REVISIONI.md)
+[**Gioca nel browser**](https://PianothShaveck.github.io/pizza-sprint-salerno/) · [Prove, prestazioni e revisioni](REVISIONI.md) · [Novità della 3.1](GUIDA-3.1.md)
 
 Tre consegne per turno su 419,6 km di strade di Salerno. Puoi cambiare strada, mettere una tappa sulla mappa, spegnere il GPS o partire senza ordini. La partita e i progressi restano sul dispositivo.
 
@@ -8,17 +8,19 @@ Tre consegne per turno su 419,6 km di strade di Salerno. Puoi cambiare strada, m
 
 ## Il primo turno
 
-Tieni il pedale giallo per accelerare. Tocca brevemente una freccia per schivare, tienila per curvare. Alla casa rossa lascia il gas al preavviso e frena sul pedale rosso quando si illumina. Puoi anche scorrere dal gas al freno. La P blu consente di evitare il parcheggiatore. Fuori dalla P puoi pagare oppure impiegare qualche secondo per servire il cliente al piano.
+Tieni il pedale giallo per accelerare. Tocca brevemente una freccia per schivare, tienila per curvare. Alla casa rossa lascia il gas al preavviso e frena sul pedale rosso quando si illumina. Puoi anche scorrere dal gas al freno. La barra sull'asfalto stima dove finirà una frenata a fondo. Gli angoli verdi sulla P blu indicano una sosta gratuita. Fuori dalla P puoi pagare oppure impiegare qualche secondo per servire il cliente al piano. Durante lo scambio del cartone tocca il gas per saltare l’animazione o tienilo premuto per ripartire.
 
-- **Guida** · In scia aspetta il segnale dorato e supera il veicolo sul lato libero. Le manovre pulite in serie caricano il turbo. Per usarlo scorri in alto sul gas o tocca il fulmine.
+- **Sterzo** · Fai scorrere il pollice tra le due frecce per dosare la curva. Nella modalità facoltativa a una mano, trascina il gas lateralmente per sterzare e verso il basso per frenare. Un gesto verso l’alto attiva il turbo.
+- **Staccata** · Inizia la piega frenando, poi raddrizza e dai gas. Un bordo turchese sul freno indica che stai caricando la staccata. Quando compare la freccia sul gas, accelera per sfruttare lo slancio. Anche la scia dorata dà una spinta se superi il veicolo senza toccarlo.
+- **Slalom** · Tre spicchi in fila ricaricano il turbo e valgono 1 € in consegna. Per usare il turbo scorri in alto sul gas o tocca il fulmine. Il freno interrompe lo scatto.
 - **Mappa** · Trascina e ingrandisci con due dita. Un tocco imposta una tappa. Negli ordini doppi puoi scegliere il primo dei due clienti. Per un giro senza ordini apri la mappa iniziale e scegli Libero, oppure scegli una cartolina.
 - **Carriera** · Sette quartieri e 39 pizzerie. Una pizza almeno all'85% vale una mancia extra. Per tre stelle servono il 91% medio, al massimo un urto e una richiesta riuscita. Stelle e cartoline sbloccano sei scooter. Puoi cambiare mezzo tra due consegne, prima di dare gas.
-- **Turno Maxi** · Dopo tre consegne puoi prenotare il portapizze in Turni o in Officina. Al primo gas del turno paghi 3 €. Ogni tratta senza urti o pieghe estreme aggiunge 2,50 €. Se il carico si inclina, raddrizza o rallenta.
+- **Turno Maxi** · Dopo tre consegne puoi prenotare il portapizze in Turni o in Officina. Al primo gas del turno paghi 3 €. Un carico intatto all'arrivo vale 2,50 €. La barra in alto sul contatore delle pizze indica quanta stabilità rimane. Dopo un piccolo urto puoi salvare il carico raddrizzando lo scooter. Una collisione forte o una piega prolungata possono farlo cadere.
 - **Sprint di oggi** · Dalla schermata iniziale o dalla mappa scegli Di serie per correre senza potenziamenti, oppure Open per usare la tua configurazione. Tre pizze calde registrano il tempo e il fantasma personale della categoria. Percorso e record cambiano alla mezzanotte locale.
 - **Meteo** · Quando passi al quartiere successivo il gioco può proporti il tramonto o la pioggia. Nelle Opzioni puoi scegliere le condizioni che preferisci.
 - **Tastiera** · Frecce o WASD, spazio per frenare, Maiusc per il turbo, U per invertire da fermo, M per la mappa, C per la visuale ed Esc per la pausa.
 
-Per usare il gioco senza rete apri **Opzioni → Gioca offline** e attendi la conferma. La funzione richiede un browser con service worker e un'origine sicura, come GitHub Pages o localhost. Il browser può liberare lo spazio occupato dalla copia. La rimozione nelle Opzioni conserva i progressi. Cancellare i dati del sito elimina anche i salvataggi. Sul PC di prova la copia offline ha funzionato su localhost. Su Pages è comparso “Riprova”. Prima di partire senza connessione verifica il riavvio sul tuo dispositivo.
+Per usare il gioco senza rete apri **Opzioni → Gioca offline** e attendi la conferma. La funzione richiede un browser con service worker e un'origine sicura, come GitHub Pages o localhost. Il browser può liberare lo spazio occupato dalla copia. La rimozione nelle Opzioni conserva i progressi. Cancellare i dati del sito elimina anche i salvataggi. In caso di perdita della copia riapri le Opzioni con la rete attiva e scegli di nuovo Gioca offline.
 
 ## Avvio in locale
 
@@ -37,8 +39,8 @@ I file in `dist/` sono i sorgenti eseguiti direttamente dal browser. Il gioco us
 | Componente | File principali in `dist/` |
 |---|---|
 | Avvio, interfaccia e controlli | `index.html`, `gioco.js`, `style.css`, `comandi.js`, `ui.js`, `mappa.js` |
-| Guida e rete percorribile | `corsa.js`, `viabilita.js`, `incroci.js`, `sosta.js` |
-| Consegne e progressione | `ordini.js`, `tempi.js`, `itinerari.js`, `doppia.js`, `maxi.js`, `carriera.js`, `officina.js`, `specialita.js`, `sfida.js` |
+| Guida e rete percorribile | `corsa.js`, `viabilita.js`, `incroci.js`, `sosta.js`, `slalom.js` |
+| Consegne e progressione | `ordini.js`, `tempi.js`, `itinerari.js`, `doppia.js`, `maxi.js`, `carriera.js`, `profilo.js`, `officina.js`, `specialita.js`, `sfida.js` |
 | Cartoline | `luoghi.js`, `album.js`, `cartoline.js` |
 | Città, terreno e monumenti | `citta.js`, `forme.js`, `monumenti.js`, `quartieri.js`, `pendenza.js`, `suolo.js` |
 | Scene, animazioni ed effetti | `scena.js`, `cpu.js`, `veicoli.js`, `mezzi.js`, `consegna.js`, `pioggia.js`, `effetti.js`, `audio.js` |
@@ -51,10 +53,12 @@ Il salvataggio conserva la chiave della versione 2 per mantenere i progressi a p
 Usa Node.js 22 o successivo. Il comando di base è `npm test`. Per approfondire il bilanciamento e ripetere le simulazioni più lunghe esegui i singoli comandi dalla radice.
 
 ```bash
+node test/bilanciamento.mjs
 node test/bilanciamento.mjs --rivincite
 node test/bilanciamento.mjs --andature
 node test/sosta.mjs --esteso
 node test/tempi.mjs --esteso
+node test/tempi.mjs --deviazioni 827
 node test/itinerari.mjs --esteso
 node test/specialita.mjs --confronto
 node test/specialita.mjs --scoperte

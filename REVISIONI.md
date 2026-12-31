@@ -1,4 +1,7 @@
 # Pizza Sprint Salerno · verifica della sessione
+
+La valutazione supplementare e le correzioni successive sono nel [resoconto della versione 3.1](GUIDA-3.1.md).
+
 31 dicembre 2026, 00:34:53–02:34:53 CET. Base locale `1d75822` (esportazione della v2).
 
 ## Protocollo
