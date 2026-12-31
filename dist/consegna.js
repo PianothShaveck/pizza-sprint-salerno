@@ -155,8 +155,14 @@ export function customer(variant){
   face.box(0,.143,.148,.046,.01,.009,ink)
  }
  face.oval(0,.105,.139,.026,.026,.021,skin,6);
- face.oval(0,.064,.136,.045,.016,.006,0x812d33);
- face.oval(0,.068,.142,.033,.007,.004,ivory,6);
+ const eyes=new Part(),lips=new Part();
+ // A curved smile with raised corners. Its height changes on the handoff.
+ for(let i=-5;i<5;i++){
+  const edge=(x,low=0)=>[x*.009,.019*(x/5)**2-low*(.022*(1-(x/5)**2)+.003),-.007*(x/5)**2];
+  lips.quad(edge(i,1),edge(i+1,1),edge(i+1),edge(i),0x782031);
+  const tooth=(x,low=0)=>[x*.009,.019*(x/5)**2-.003-low*(.009*(1-(x/5)**2)),.0015-.007*(x/5)**2];
+  if(i>=-4&&i<4)lips.quad(tooth(i,1),tooth(i+1,1),tooth(i+1),tooth(i),0xfff6e1)
+ }
  for(const s of [-1,1]){
   face.oval(.126*s,.119,0,.024,.044,.026,skin,6);
   if(woman){
@@ -164,9 +170,10 @@ export function customer(variant){
    face.oval(.134*s,.084,.024,.015,.022,.015,accent,6)
   }
   if(old)face.oval(.054*s,.141,.129,.043,.039,.013,ink);
-  face.oval(.054*s,.141,.132,old?.035:.028,old?.032:.025,old?.016:.012,ivory);
-  face.oval(.052*s,.14,.145,.014,.018,.009,ink);
-  face.oval(.048*s,.148,.153,.005,.006,.003,0xffffff,5);
+  eyes.oval(.054*s,0,.132,old?.035:.028,old?.032:.025,old?.016:.012,ivory,10);
+  eyes.oval(.052*s,-.001,.145,.015,.019,.009,0x633827);
+  eyes.oval(.052*s,0,.151,.011,.014,.006,ink);
+  eyes.oval(.048*s,.007,.155,.005,.006,.004,0xffffff,6);
   face.oval(.053*s,.18,.124,.034,.009,.009,hair,6);
   const upper=new Part(),lower=new Part();
   upper.oval(0,0,0,.084,.082,.084,top);
@@ -185,13 +192,20 @@ export function customer(variant){
   shoulder.add(elbow);group.add(shoulder);arms.push(shoulder);hands.push(elbow)
  }
  const head=face.mesh();head.position.set(0,1.44,.012);
+ const mouth=lips.mesh(),gaze=eyes.mesh();
+ gaze.position.y=.141;mouth.position.set(0,.065,old?.149:.139);head.add(mouth,gaze);
  const shadow=new T.Mesh(new T.CircleGeometry(.33,12),new T.MeshBasicMaterial({
   color:0x151323,transparent:true,depthWrite:false,opacity:.32
  }));
  shadow.rotation.x=-PI/2;shadow.position.y=.018;
  group.add(shadow,body.mesh(),head);
  group.userData.animate=(t,receive,quality)=>{
-  const take=clamp(receive*1.94,0,1),wave=sin(t*6+variant),happy=quality>=75;
+  const take=clamp(receive*2.35,0,1),wave=sin(t*6+variant),happy=quality>=75;
+  const blink=Math.abs(((t+variant*.53)%3.7)-1.2);
+  gaze.scale.y=old?1:clamp(blink*15,.12,1);
+  mouth.scale.y=happy?.45+take*(.58+.18*sin(receive*PI*7)):.45-take*.37;
+  mouth.scale.x=happy?.82+.29*take:.72;
+  gaze.position.y=.141-.005*take;
   head.rotation.x=(.055*sin(t*2.7))+(happy?.14*sin(receive*PI*4):.25)*take;
   head.rotation.y=.125*sin(t*2.8)*(1-take);
   head.rotation.z=take*(happy?.045:.17);
@@ -205,3 +219,43 @@ export function customer(variant){
  };
  return group
 }
+
+// From the rider's eyes, the carton stays on a pair of gloved palms
+// until it rests on the customer's hands. All offsets are customer-local.
+export function courierHands(){
+ const hands=[];
+ for(const side of [-1,1]){
+  const b=new Part(),cloth=0x106669,cuff=0x069591,glove=0x1d344b;
+  b.pole(side*.114,-.244,.442,.093,.198,cloth,.06,0,.058,10);
+  b.pole(side*.018,-.077,.122,.069,.035,cuff,.066,0,.058,10);
+  b.pole(side*.012,-.066,.093,.067,.012,0xffc550,.067,side*.008,.077,10);
+  b.oval(0,-.036,.026,.067,.036,.088,glove);
+  for(let i=0;i<4;i++)b.oval(side*(i-1.5)*.026,-.019,-.034,.016,.018,.052,0x243b52);
+  b.oval(side*.062,.008,.018,.02,.031,.06,glove);
+  const hand=b.mesh();hand.visible=false;hands.push(hand)
+ }
+ return hands
+}
+export function handoff(cam,client,pizza,hands,progress,landscape){
+ const ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
+ const reach=ease((progress-.025)/.42),release=ease((progress-.46)/.34);
+ const angle=client.rotation.y,dx=sin(angle),dz=cos(angle);
+ const {x,y,z}=client.position;
+ const depth=landscape?1.54:1.55+maxNarrow(cam.aspect);
+ const high=1.505-.036*reach+.027*release;
+ const back=depth+.11*(1-reach)+.04*release;
+ cam.position.set(x+dx*back,y+high,z+dz*back);
+ cam.rotation.set(-Math.atan2(high-(landscape?1.27:1.215),back),angle,0,'YXZ');
+ cam.fov=landscape?49:66;cam.updateProjectionMatrix();
+ const along=.345+(1-reach)*.475,up=1.133-.057*(1-reach)+.068*sin(PI*reach);
+ pizza.rotation.set(0,angle,0);
+ pizza.position.set(x+dx*along,y+up,z+dz*along);
+ for(let i=0;i<hands.length;i++){
+  const hand=hands[i],side=i?1:-1;
+  hand.visible=release<.985;
+  const offset=side*(.161+.154*release),forward=along+.127+.453*release;
+  hand.rotation.set(-release*.22,angle,-side*release*.31);
+  hand.position.set(x+dz*offset+dx*forward,y+up-.30*release,z-dx*offset+dz*forward)
+ }
+}
+function maxNarrow(aspect){return Math.max(0,.52-aspect)*1.8}

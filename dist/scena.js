@@ -6,7 +6,7 @@ import {creaParcheggiatore} from './parcheggio.js'
 import {City} from './citta.js'
 import {Batch,sky,tela,texture} from './forme.js'
 import {mix,sin,cos,min,max,dist,PI,wrap,clamp,HANDOFF,STOP_RADIUS} from './corsa.js'
-import {StopZone,customer,frameExchange,meetingSpot} from './consegna.js'
+import {StopZone,customer,frameExchange,meetingSpot,courierHands,handoff} from './consegna.js'
 import {Signals} from './incroci.js'
 import {Gulls} from './golfo.js'
 const palette=[0xf1dfbc,0xc34037,0x3569ab,0xcbd6da,0x20465f,0xe89e33,0x7bb8ab];
@@ -34,14 +34,23 @@ export class Stage{
   let sun=new T.DirectionalLight(0xffefd9,2.04);sun.position.set(-5.3,9,6.5);
   this.sun=sun;this.hem=new T.HemisphereLight(0xfafaff,0xf6e3de,2.1);scene.add(this.hem,sun);
   this.signals=new Signals(scene,Y,r.net.lights);
-  this.city=new City(scene,map,Y,this.cpu);this.city.update(r,true);
+  this.city=new City(scene,map,Y,this.cpu,r.net.lights);this.city.update(r,true);
   this.bike=creaScooter();scene.add(this.bike);
   this.carCache=new Map;this.cars=new Map;this.obstacles=new Imprevisti(scene,Y,this.cpu);
   this.sign=target();scene.add(this.sign);
   this.customers=[];
   this.man=creaParcheggiatore();scene.add(this.man);
   let pack=new Batch();
-  pack.box(0,0,0,.42,.069,.42,0xffe6a8);pack.box(0,.067,0,.43,.012,.43,0xf05135);pack.box(0,.08,0,.25,.005,.25,0xffdc83);
+  pack.box(0,0,0,.42,.069,.42,0xffe6a8);pack.box(0,.067,0,.43,.012,.43,0xf05135);pack.box(0,.079,0,.392,.002,.392,0xffd469);
+  pack.box(0,.082,0,.334,.002,.334,0xfff0cc);
+  for(let i=0;i<12;i++){
+   const a=i*PI/6,b=a+PI/6;
+   pack.tri([0,.086,0],[.124*cos(b),.086,.124*sin(b)],[.124*cos(a),.086,.124*sin(a)],0xf05135);
+  }
+  pack.tri([-.073,.087,.051],[.073,.087,.051],[0,.087,-.085],0xffdb6a);
+  pack.box(0,.088,.049,.153,.003,.022,0xd66c26);
+  for(const [x,z] of [[-.028,.017],[.026,.028],[.004,-.026]])pack.box(x,.092,z,.024,.002,.024,0xef4830);
+  this.hands=courierHands();scene.add(...this.hands);
   this.pizza=pack.mesh();scene.add(this.pizza);
 
   this.zoneMark=new StopZone(Y,STOP_RADIUS);scene.add(this.zoneMark.mesh);
@@ -144,6 +153,8 @@ export class Stage{
   this.zoneMark.update(r,this.sign.visible&&r.range<83,t);
   if(this.client)this.client.visible=false;
   this.pizza.visible=!!(g&&!home&&r.hold>0);
+  bike.visible=!this.pizza.visible;
+  if(!this.pizza.visible)for(const h of this.hands)h.visible=false;
   const exchange=this.pizza.visible||r.encounter;
   if(exchange&&!this.spot)this.spot=meetingSpot(r,this.city);
   if(!exchange)this.spot=null;
@@ -163,12 +174,7 @@ export class Stage{
    if(this.pizza.visible){
     const approach=(1-clamp(receive*2.25,0,1))**2;
     actor(client,approach,.041*sin(approach*PI*2));
-    const {x:cx,y:cy,z:cz}=client.position;
-    const f=clamp((receive-.045)/.54,0,1),v=f*f*(3-2*f);
-    this.pizza.position.set(mix(r.x-sin(hd)*.58,cx+sin(client.rotation.y)*.353,v),
-     mix(r.y+1.31,cy+1.123,v)+sin(PI*v)*.089,
-     mix(r.z+cos(hd)*.58,cz+cos(client.rotation.y)*.353,v));
-    this.pizza.rotation.y=-hd+wrap(client.rotation.y+hd)*v
+    handoff(cam,client,this.pizza,this.hands,receive,landscape)
    }else{
     const e=r.route[r.route.length-1],s=e.w*.5+.67;
     const cx=g.x-e.dz*s-e.dx*2.2,cz=g.z+e.dx*s-e.dz*2.2;

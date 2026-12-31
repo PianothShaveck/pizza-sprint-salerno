@@ -72,7 +72,7 @@ await stage.init($('#world'),ride,data,Y);stage.far=config.far;stage.light(confi
 stage.effects=new Effects(stage,config);
 function equip(){
  ride.setup=bikes[config.bike];
- stage.bike.userData.paint(ride.setup.colors)
+ stage.bike.userData.paint(ride.setup.colors,config.bike)
 }
 equip();
 progress.value=96;
@@ -148,7 +148,7 @@ function signal(k,value){
   const {kind,amount,chain}=value;
   stage.effects.burst(kind);
   audio.fx(kind==='turbo'||kind==='yield'?'bonus':kind,chain);
-  const title=({yield:'Precedenza',pass:'Sorpasso',dodge:value.close?'A pelo!':'Schivata',curve:'Piega',turbo:'Carico!',bonus:'Bonus'})[kind]||'Bonus';
+  const title=({yield:'Precedenza',pass:value.drafted?'Scia!':'Sorpasso',dodge:value.close?'A pelo!':'Schivata',curve:'Piega',turbo:'Carico!',bonus:'Bonus'})[kind]||'Bonus';
   reward((kind==='bonus'&&!free?'':title)+(!free&&amount?' +'+euro(amount):''));return
  }
  if(k==='finish'||k==='timeout'){
@@ -167,7 +167,7 @@ function signal(k,value){
   $('#line').textContent=value.fee===100?'«Dottò, lo guardo io!»':'«Capo, qui sta sicuro!»';
   $('#fee').textContent='Paga '+value.fee/100+' €';
   $('#paid').textContent='+'+euro(value.pay.net);$('#paidQuality').textContent=value.pay.quality+'%'+(value.pay.hot?' · Calda':'');
-  $('#delay').textContent='A piedi · '+value.wait+' s';
+  $('#delay').textContent='Al piano · '+value.wait+' s';
   $('[data-act=walk]').disabled=!value.walk;
   $('#walked').textContent=value.walk?'+'+euro(value.walk.net):'Fuori tempo';
   $('#walkedQuality').textContent=value.walk?value.walk.quality+'%'+(value.walk.hot?' · Calda':''):'—';return
@@ -175,7 +175,7 @@ function signal(k,value){
  if(k==='drop'){
   sprint?.deliver(ride,value);
   clearMeeting();resetKeys();audio.fx('drop');$('#hud').classList.add('drop');
-  $('#gain').innerHTML='+'+euro(value.net)+'<span>'+ride.customer.name+' · '+(value.extra?'★ +'+euro(value.extra):value.quality+'%')+'</span>'+(value.freeParking?'<span>Parcheggio gratis</span>':'')+
+  $('#gain').innerHTML='+'+euro(value.net)+'<span>'+ride.customer.name+' · '+(value.extra?'★ +'+euro(value.extra):value.quality+'%')+'</span>'+(value.freeParking?'<span>Parcheggio gratis</span>':value.upstairs?'<span>Al piano +'+euro(value.upstairs)+'</span>':'')+
    (sprint?'<span>'+sprint.hot+'/3 calde · '+clock(ride.seconds)+'</span>':'');
   $('#hud').classList.toggle('last',ride.done===3);
   config.played=true;config.bank+=value.net;
@@ -184,7 +184,7 @@ function signal(k,value){
   if(value.extra)config.requests++;
   save();return
  }
- const impacts={bump:'Tamponamento',curb:'Marciapiede',buca:'Buca',lavori:'Barriera',incidente:'Incidente'};
+ const impacts={portiera:'Portellone',bump:'Tamponamento',curb:'Marciapiede',buca:'Buca',lavori:'Barriera',incidente:'Incidente'};
  if(impacts[k]){
   stage.effects.burst(k);audio.fx('bump');stage.shake=stage.effects.reduced?0:.66;$('#crash').classList.add('hit');setTimeout(()=>$('#crash').classList.remove('hit'),140);
   if(config.sound&&phone&&navigator.userActivation?.hasBeenActive)navigator.vibrate?.(35);
@@ -238,7 +238,7 @@ function openPanel(mode){
    (config.school<9?row('skip','Termina tutorial','close'):'')+row('help','Comandi','help')+'<button class="small" data-act="about">Mappa e crediti</button>'
  }else if(mode==='help'){
   title.textContent='Comandi';
-  content=row('learn','Ripeti il tutorial','play')+'<p>Giallo per accelerare, rosso per frenare. Un tocco a sinistra o a destra sposta lo scooter, una pressione lunga lo fa girare. Scorri dal gas al freno per rallentare. In Opzioni puoi attivare lo sterzo sul gas. Scorri sul paesaggio per guardarti intorno.</p><p>Il radar suggerisce un percorso. Toccalo per cambiare itinerario o spegnere il GPS. Il tasto di inversione compare da fermo.</p><p>In curva il numero arancione è una velocità consigliata. Più vai forte, più spazio ti serve. Fermati entro 13 m dalla casa.</p><p>Schiva le buche e le auto. Schivate, pieghe e sorpassi puliti in serie aumentano il compenso e ricaricano il turbo. Tocca il fulmine o scorri in su sul gas per il turbo. Il freno lo interrompe.</p><p>Urti e ritardo riducono la qualità. Con il rosso puoi fermarti prima delle strisce per un bonus. La pizza calda (almeno 85%) dà una mancia extra. Gli obiettivi facoltativi le aumentano. Il posto blu è gratis. Fuori dal blu puoi pagare o fare un tratto a piedi.</p>'+(phone?'':'<p>Usa WASD o le frecce. Spazio frena, Maiusc attiva il turbo, U inverte, M apre la mappa, Esc mette in pausa, C cambia visuale.</p>')+'<div class="end">'+btn('close','OK','on','primary')+'</div>'
+  content=row('learn','Ripeti il tutorial','play')+'<p>Giallo per accelerare, rosso per frenare. Un tocco a sinistra o a destra sposta lo scooter, una pressione lunga lo fa girare. Scorri dal gas al freno per rallentare. In Opzioni puoi attivare lo sterzo sul gas. Scorri sul paesaggio per guardarti intorno.</p><p>Il radar suggerisce un percorso. Toccalo per cambiare itinerario o spegnere il GPS. Il tasto di inversione compare da fermo.</p><p>In curva il numero arancione è una velocità consigliata. Più vai forte, più spazio ti serve. Fermati entro 13 m dalla casa.</p><p>Segui un veicolo finché la scia diventa dorata. Superalo con spazio libero per un bonus. Due secondi contromano interrompono la serie. Schivate, pieghe e sorpassi puliti in serie aumentano il compenso e ricaricano il turbo. Tocca il fulmine o scorri in su sul gas per il turbo. Il freno lo interrompe.</p><p>Urti e ritardo riducono la qualità. Con il rosso puoi fermarti prima delle strisce per un bonus. La pizza calda (almeno 85%) dà una mancia extra. Gli obiettivi facoltativi le aumentano. Il posto blu è gratis. Fuori dal blu puoi pagare o portare la pizza al piano per una mancia più alta.</p>'+(phone?'':'<p>Usa WASD o le frecce. Spazio frena, Maiusc attiva il turbo, U inverte, M apre la mappa, Esc mette in pausa, C cambia visuale.</p>')+'<div class="end">'+btn('close','OK','on','primary')+'</div>'
  }else if(mode==='about'){
   title.textContent='Mappa e crediti';
   content='<div class="about">© <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Dati del 29 dicembre 2026 via Geofabrik. <a download href="salerno.json">Mappa adattata</a> distribuita con licenza <a target="_blank" rel="noopener" href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>.<p>Il gioco segue la rete percorribile del comune di Salerno. Edifici, traffico e percorsi sono adattati al gioco. Ordini, clienti e incontri coi parcheggiatori sono di fantasia. Le pizzerie sono punti sulla mappa e non sono affiliate al gioco. Non usare per la navigazione.</p>Rilievo ricampionato e filtrato da Tarquini S., I. Isola, M. Favalli, A. Battistini, G. Dotta (2023). <a target="_blank" rel="noopener" href="https://doi.org/10.13127/tinitaly/1.1">TINITALY 1.1</a>, INGV. <a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.<p><a target="_blank" href="./three-LICENSE.txt">Three.js</a> · '+['Lobster','Racing Sans One','Barlow Condensed','Nunito Sans'].map(n=>'<a target="_blank" href="./'+n.replaceAll(' ','-').toLowerCase()+'-LICENSE.txt">'+n+'</a>').join(' · ')+'</p></div>'
@@ -419,8 +419,8 @@ for(const button of keyCaps){
  button.onpointermove=e=>{
   if(!pad.fingers.has(e.pointerId))return;
   const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-key]');
-  pad.move(e.pointerId,target?.dataset.key,e.clientX,config.oneHand)
-  if(pad.swipe(e.pointerId,e.clientX,e.clientY))ride.turbo()
+  pad.move(e.pointerId,target?.dataset.key,e.clientX,config.oneHand,e.clientY)
+  if(pad.swipe(e.pointerId,e.clientX,e.clientY,ride.charge>=.99&&!ride.boost&&!ride.hold))ride.turbo()
  };
  button.onlostpointercapture=button.onpointerup=button.onpointercancel=e=>{
   pad.up(e.pointerId,e.type!=='pointerup');button.classList.remove('pressed')
@@ -580,8 +580,9 @@ function hud(t){
  let stop=r.range<(precise?2.3:r.bay?4.8:8.5)+r.v*r.v/(2*r.brakes)+r.v*.30||r.range<=target;
  stop=stop&&approaching&&!r.hold&&!r.encounter;
  if(stop&&!firstBrake){firstBrake=true;audio.fx('brake')}
- $('#left').classList.toggle('passing',r.passSide===-1&&!coach&&!braking&&!stop);
- $('#rightKey').classList.toggle('passing',r.passSide===1&&!coach&&!braking&&!stop);
+ const overtake=r.draftSide||r.passSide;
+ $('#left').classList.toggle('passing',overtake===-1&&!coach&&!braking&&!stop);
+ $('#rightKey').classList.toggle('passing',overtake===1&&!coach&&!braking&&!stop);
  $('#gas').classList.toggle('hint',!r.move&&!r.hold);
  $('#brake').classList.toggle('hint',stop||!!braking&&r.v>safe+.6);
  $('#speed').classList.toggle('warn',!!braking&&r.v>safe+.6);
@@ -596,16 +597,17 @@ function hud(t){
  else if(r.bay&&approaching&&r.range<74&&r.range>target&&!r.hint){hint='P blu · Sosta gratis';tone='parking'}
  else if(r.range<23&&approaching&&r.v<2)hint='Ancora '+metric(r.range-target);
  else if(missed)hint=r.v>=2?'Casa superata · Frena':coach?'':'Inverti';
- else if(r.wrong){hint='Contromano';tone='alert'}
+ else if(r.wrong){hint=r.blockedCredits?'Contromano · Serie sospesa':'Contromano';tone='alert'}
  else if(braking&&r.v>safe+1&&!coach){hint='Rallenta';tone='alert'}
  else if(r.hint&&r.hint.m<max(19,r.v*2.15)){
-  hint=({buca:'Buca',lavori:'Lavori',incidente:'Incidente'})[r.hint.kind]+' · '+metric(r.hint.m);tone='alert'
+  hint=({portiera:'Portellone',buca:'Buca',lavori:'Lavori',incidente:'Incidente'})[r.hint.kind]+' · '+metric(r.hint.m);tone='alert'
  }
  else if(red&&!coach){
   tone=light.won?'good':'rosso';
-  if(light.won)hint='Riparti tra '+Math.ceil(light.left)+' s';
-  else if(light.m>=3)hint=light.window?'Tieni il freno':'Rosso · Stop '+(free?'+ turbo':'+0,35 €')
- }else if(!r.move&&sprint){hint='Calde '+sprint.hot+'/3 · '+clock(r.seconds);tone='good'}
+  if(light.won)hint='Verde tra '+Math.ceil(light.left)+' s';
+  else if(light.m>=3&&light.m>r.v*r.v/(2*r.brakes)+2&&light.left>r.v/r.brakes+.25)hint=light.window?'Tieni il freno':'Rosso · Stop '+(free?'+ turbo':'+0,35 €')
+ }else if(r.draftSide&&!coach&&!braking&&!stop){hint=r.draftSide===1?'Scia · Passa a destra':'Scia · Passa a sinistra';tone='good'}
+ else if(!r.move&&sprint){hint='Calde '+sprint.hot+'/3 · '+clock(r.seconds);tone='good'}
  else if(!r.move&&r.job){hint=r.customer.order+' · '+r.customer.name;tone='good'}
  else if(!r.move&&shop>=0&&r.done===0)hint=roundName();
  else if(!r.move&&r.free)hint='Scorri per guardarti intorno';

@@ -45,7 +45,7 @@ assert.equal(r.passes,0,'Nessun premio lasciando lo scooter in mezzeria')
 pass(car)
 assert.equal(r.passes,1)
 assert.equal(r.chain,1)
-assert.equal(r.bag,15)
+assert.equal(r.bag,35)
 assert(r.charge>0)
 pass(car)
 assert.equal(r.passes,1,'Lo stesso veicolo può rendere solo una volta')
@@ -82,8 +82,8 @@ for(const kind of ['lavori','incidente','buca']){
 }
 assert.equal(r.dodges,4)
 assert.equal(r.bestChain,4)
-assert.deepEqual(events.filter(e=>e.name==='collect').map(e=>e.payload.amount),[15,20,25,30])
-assert.equal(r.bag,90)
+assert.deepEqual(events.filter(e=>e.name==='collect').map(e=>e.payload.amount),[45,50,60,70])
+assert.equal(r.bag,225)
 r.events=[]
 for(let i=0;i<r.chainLimit*60+2;i++)r.step(1/60,{brake:true})
 assert.equal(r.chain,0)
@@ -226,8 +226,8 @@ for(let i=0;i<zones.length;i++){
   assert.equal(events.at(-1).payload.amount,0)
 }
 
-// The actual introduction rewards a wide early dodge, a closer one a little
-// more, and a second deliberate tap sets up a safe pass on the right.
+// The actual introduction rewards a wide early dodge, pays more for a
+// close one, then lets the next deliberate tap set up a pass on the right.
 function opening(hz,at,back=Infinity,duration=.225,end=252){
   Math.random=rng(827);r.reset(0);events.length=0
   let tap=duration,returnTap=.225
@@ -246,7 +246,7 @@ function opening(hz,at,back=Infinity,duration=.225,end=252){
 }
 const [early]=opening(60,35,Infinity,.41,85)
 assert.equal(early.close,false)
-assert.equal(early.amount,10)
+assert.equal(early.amount,15)
 opening(60,Infinity)
 assert.equal(r.crashes,2)
 assert.equal(r.bestChain,0)
@@ -254,7 +254,7 @@ assert.equal(r.damage,23)
 for(const hz of [45,60,90])for(const at of [44,55,61,65]){
   const [first,second]=opening(hz,at,at+58)
   assert.equal(first.close,true)
-  assert.equal(first.amount,early.amount+5)
+  assert.equal(first.amount,early.amount+30)
   assert.equal(second.close,true)
   assert.equal(r.dodges,2)
   assert.equal(r.passes,1)

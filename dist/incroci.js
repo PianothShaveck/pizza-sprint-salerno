@@ -47,8 +47,8 @@ export class Crossings{
     // lane. Move the mast and its stop line upstream to the first kerb.
     let shift=0
     while(shift<min(6,e.l-2)&&pavement(net,e,e.w*.5+.55,1.25-shift)<.25)shift+=1.5
-    const p={e,x:e.b.x-e.dx*shift,z:e.b.z-e.dz*shift,group,offset:offset+(across?half:0),
-     pedestrian:pavement(net,e,e.w*.5+.95,-.3-shift)>.72}
+    const pedestrian=[3.7,-.3].find(d=>pavement(net,e,e.w*.5+.83,d-shift)>.7)
+    const p={e,x:e.b.x-e.dx*shift,z:e.b.z-e.dz*shift,group,pedestrian,offset:offset+(across?half:0)}
     this.points.push(p)
     // Index the straight approach across tiny OSM segments, never a
     // parallel lane, the departure arm or an unrelated GPS itinerary.
@@ -170,10 +170,10 @@ function walker(id){
   for(const s of [-1,1]){
    b.rod(navy,[.102*s,.09,.03*s],[.09*s,.88,0],.067,.095,6)
    b.box(white,.102*s,.055,.06+.03*s,.152,.11,.265)
-   b.rod(shirt,[.178*s,1.244,0],[.241*s,1.08,0],.093,.079,6)
-   if(s<0)b.rod(skin,[-.241,1.08,0],[-.275,.779,.08],.064,.05,6)
    b.box(navy,.053*s,1.515,.132,.025,.028,.022)
   }
+  b.rod(shirt,[.178,1.244,0],[.241,1.08,0],.093,.079,6)
+  b.rod(skin,[.241,1.08,0],[.275,.779,.08],.064,.05,6)
   b.skin(shirt,[[.767,.185,.134,0],[1.129,.187,.134,0],[1.281,.218,.14,0],[1.35,.082,.08,0]],1)
   b.rod(white,[-.157,1.277,.129],[.161,.823,.151],.018)
   b.panel(0x9a5031,.172,.84,.13,.224,.205,.149)
@@ -182,10 +182,11 @@ function walker(id){
   b.oval(hair,0,1.605,-.027,.149,.111,.148,null,8,5)
   if(key===1)b.oval(hair,0,1.434,-.109,.141,.201,.115,null,8,5)
   if(key===2)b.box(white,0,1.601,.142,.252,.035,.157)
-  arm.rod(skin,[0,.037,0],[.03,-.266,.072],.064,.049,6)
-  arm.oval(skin,.03,-.29,.072,.064,.089,.059,null,6,4)
+  arm.rod(shirt,[0,0,0],[-.064,-.175,0],.093,.079,6)
+  arm.rod(skin,[-.064,-.175,0],[-.089,-.438,.072],.064,.049,6)
+  arm.oval(skin,-.089,-.47,.072,.064,.089,.059,null,6,4)
   const body=b.finish(),hand=arm.finish()
-  hand.position.set(.241,1.08,0)
+  hand.position.set(-.178,1.244,0)
   body.add(hand)
   locals.set(key,body)
  }
@@ -199,7 +200,7 @@ export class Signals{
   this.near=lights.points.map(p=>({p}))
  }
  build(item){
-  const {p}=item,{e,x,z}=p,Y=this.Y,side=e.w*.5+.95
+  const {p}=item,{e,x,z}=p,Y=this.Y,side=e.w*.5+.83
   const root=item.root=new T.Group()
   root.position.set(x,Y(x,z),z)
   root.rotation.y=-e.dir
@@ -208,7 +209,8 @@ export class Signals{
   root.add(lamp)
   if(p.pedestrian){
    const person=item.person=walker(e.b.i)
-   person.position.set(side,Y(x-e.dz*side-e.dx*.3,z+e.dx*side-e.dz*.3)-root.position.y,.3)
+   const d=p.pedestrian
+   person.position.set(side,Y(x-e.dz*side+e.dx*d,z+e.dx*side+e.dz*d)-root.position.y,-d)
    person.rotation.y=-.63
    root.add(person)
   }
@@ -234,8 +236,8 @@ export class Signals{
    if(!actor.visible)continue
    const age=r.light?.p===p?r.seconds-r.light.at:Infinity
    const wave=age>=0&&age<2.1?min(1,age*4,(2.1-age)*3):0
-   actor.children[0].rotation.z=.04+wave*(2.49+.32*sin(r.seconds*15))
-   actor.rotation.y=-.63-.48*wave+.07*sin(r.seconds*2+p.e.b.i)
+   actor.children[0].rotation.z=-.04-wave*(2.36+.32*sin(r.seconds*15))
+   actor.rotation.y=-.63+.32*wave+.07*sin(r.seconds*2+p.e.b.i)
   }
  }
 }

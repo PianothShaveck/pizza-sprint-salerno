@@ -328,7 +328,60 @@ function distant(kind) {
   return b.mesh(flat)
 }
 
-const build={buca:hole,lavori:barricade,incidente:wreck,bonus:()=>token(true),turbo:()=>token(false)}
+// Small greengrocer van with a hinged, reflective side gate. Local +X
+// points into the road. Mirrors as a unit when it parks on the right.
+function mercato(){
+ const b=new Batch(),body=0x138587,trim=0xffdb83;
+ shadow(b,0,0,.91,1.77);
+ b.box(0,.27,0,1.47,.36,3.14,body);
+ b.box(0,.57,-.835,1.445,.59,1.44,body);
+ b.box(0,1.09,-.825,1.36,.53,1.26,0x235274);
+ b.box(0,1.61,-.819,1.45,.107,1.4,trim);
+ b.box(0,.615,.716,1.47,.18,1.724,0x744330);
+ b.box(0,.317,1.591,1.5,.106,.13,ink);
+ b.box(0,.448,1.584,.387,.128,.03,white);
+ for(const side of [-1,1]){
+  const x=side*.657;
+  b.box(x,1.08,-.28,.074,.54,.106,body);
+  b.box(x,.467,1.594,.15,.092,.057,red);
+  b.box(x,.562,1.594,.15,.064,.057,orange);
+  for(const z of [-1,.995]){
+   b.ball(x,.318,z,.154,.318,.316,ink,10);
+   b.ball(side*.766,.318,z,.051,.172,.177,steel,8)
+  }
+  for(const z of [.24,1.41])b.pole(x,.77,z,.036,1.104,body);
+ }
+ for(let i=0;i<7;i++){
+  const color=i%2?white:0xff9a22;
+  b.box((i-3)*.225,1.84,.77,.226,.08,1.765,color);
+  b.box((i-3)*.225,1.722,1.643,.226,.16,.031,color);
+  b.box(-.775,1.686,.03+i*.249,.033,.184,.25,color)
+ }
+ for(let i=0;i<3;i++){
+  for(let j=0;j<2;j++){
+   const x=(j-.5)*.615,z=.127+i*.524;
+   b.box(x,.79,z,.586,.174,.47,0xd78c37);
+   for(let k=0;k<6;k++){
+    const u=x+((k%3)-1)*.172,v=z+((k>>1)%2-.5)*.20;
+    b.ball(u,.989+(k%2)*.044,v,.103,.106,.092,(i+j)%2?0xffbe13:0xe9432e);
+    b.ball(u+.03,1.087+(k%2)*.044,v,.054,.03,.07,0x4e9525,4)
+   }
+  }
+ }
+ b.box(-.72,.811,.715,.05,.377,1.725,body);
+ b.box(0,.816,1.564,1.46,.318,.057,body);
+ warning(b,0,1.219,1.63,.526);
+ return b.mesh()
+}
+function gate(){
+ const b=new Batch();
+ b.box(0,0,.536,.078,.558,1.07,0x0d767d);
+ b.box(0,.538,.536,.086,.055,1.07,0xffde74);
+ for(const s of [-1,1])for(let i=0;i<6;i++)b.box(s*.042,.197,.09+i*.176,.012,.141,.174,i%2?white:red);
+ b.box(0,.05,1.061,.093,.466,.053,red);
+ return b.mesh()
+}
+const build={portiera:mercato,buca:hole,lavori:barricade,incidente:wreck,bonus:()=>token(true),turbo:()=>token(false)}
 export class Imprevisti {
   constructor(scene,Y,cpu=false) {
     this.Y=Y;this.limit=cpu?90:137;this.detail=cpu?37:56
@@ -350,8 +403,11 @@ export class Imprevisti {
       const m=this.mesh(name,make);parent.add(m);return m
     }
     const model=add(kind,build[kind])
-    const far=add('far-'+kind,()=>distant(kind))
+    const far=kind==='portiera'?model:add('far-'+kind,()=>distant(kind))
     const o={kind,group,pickup,model,far}
+    if(kind==='portiera'){
+      o.gate=add('portellone',gate);o.gate.position.set(.709,.806,.279)
+    }
     if(pickup){
       o.shadow=add('ombra',bonusShadow)
       o.glow=add('aura',halo,model)
@@ -414,6 +470,11 @@ export class Imprevisti {
       }
       const close=d2<this.detail*this.detail
       o.model.visible=close;o.far.visible=!close
+      if(o.gate){
+        o.model.visible=true;
+        o.group.scale.x=item.lane>0?-1:1;
+        o.gate.rotation.y=(item.open||0)*1.31
+      }
       const phase=t*3+o.phase
       if(o.pickup){
         o.shadow.visible=close&&!hit

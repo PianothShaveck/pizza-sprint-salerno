@@ -99,6 +99,21 @@ export class Effects{
    const x=r.x+dx*d-dz*side,z=r.z+dz*d+dx*side;
    b.point(x,stage.Y(x,z)+.041,z,c,opacity)
   };
+  // Broken streams tighten behind a moving vehicle. Only indicate a
+  // passing side after checking the actual free gap in both directions.
+  if(r.draftCar&&r.draft>0&&!this.reduced){
+   const f=r.draftCar,limit=Math.min(19,r.draftGap);
+   const shift=(f.z-r.z)*dx-(f.x-r.x)*dz;
+   const shade=r.draft===1?gold:cyan,opacity=.39+.53*r.draft;
+   for(const s of [-1,1])for(let i=0;i<5;i++){
+    const u=((i*.2+1-(stage.t*.79)%1)%1),d=limit*(1-u),p=d/limit;
+    const edge=s*(.38+.5*u+f.width*.7)+shift*p;
+    ground(d,edge,shade,.03);
+    ground(d,edge+.07*s,shade,.03);
+    ground(d+limit*.116,edge-.025*s,shade,opacity);
+    ground(d+limit*.116,edge-.112*s,shade,opacity)
+   }
+  }
   if(stage.dusk||braking){
    for(const dir of [-1,1]){
     if(dir===1&&!stage.dusk)continue;

@@ -90,7 +90,7 @@ export function streets(d){
 const forward=e=>e.b.out.filter(q=>q.b!==e.a),ahead=(e,opts=forward(e))=>opts.reduce((v,k)=>!v||abs(wrap(k.dir-e.dir))<abs(wrap(v.dir-e.dir))?k:v,null)||e.rev||e.b.out[0];
 const along=(e,s,side=0)=>({x:e.a.x+e.dx*s-e.dz*side,z:e.a.z+e.dz*s+e.dx*side});
 const oriented=(e,h)=>e.rev&&cos(h-e.dir)<0?e.rev:e;
-const size={buca:[1.15,1.43],lavori:[1.21,1.69],incidente:[1.48,2.93]};
+const size={portiera:[1.97,2.1],buca:[1.15,1.43],lavori:[1.21,1.69],incidente:[1.48,2.93]};
 const cash=k=>k==='bonus'||k==='turbo';
 // When a rider deliberately takes a side street, prefer a short loop
 // forward to an immediate U-turn. The directed road graph and its cached
@@ -135,6 +135,8 @@ export class Ride{
  reset(id,free=false,origin=null,order=null){
   Object.assign(this,{finished:false,zone:id,free,done:0,money:0,pts:0,odometer:0,seconds:0,move:false,cool:0,stun:0,park:0,hold:0,roll:0,v:0,steer:0,lean:0,cars:[],crashes:0,fares:0,tips:0,fees:0,encounter:null,bill:null,bonus:0,bag:0,chain:0,passes:0,charge:1,boost:0,events:[],cell:null,prevWorld:null,waypoint:null,trail:[],hint:null,expired:0,bruises:0,drift:0});
   this.chainLimit=7;this.chainTime=this.bestChain=this.dodges=this.curves=0;
+  this.draft=this.draftGap=this.draftSide=this.drafts=this.against=0;
+  this.draftCar=null;this.blockedCredits=false;
   this.takenCorners=new Set;this.paidLights=new Set;this.light=null;this.vehicleId=0;
   this.wrong=false;this.stops=order||zones[id].slice(1).map(p=>this.net.near(p));
   this.jobsWon=0;this.assigned=[];
@@ -307,21 +309,24 @@ export class Ride{
   if(this.charge<.99||this.boost||this.hold||this.encounter||this.finished)return false;
   this.move=true;this.charge=0;this.boost=1.95;this.emit('turbo');return true
  }
- credit(kind,close=false){
+ credit(kind,close=false,drafted=false){
   let amount=kind==='bonus'?50:0,charge=kind==='turbo'?1:.27;
   if(kind==='yield'){amount=35;charge=.35}
   else if(!cash(kind)){
+   if(this.blockedCredits)return;
    if(kind==='pass')this.passes++;
+   if(drafted)this.drafts++;
    if(kind==='dodge')this.dodges++;
    if(kind==='curve')this.curves++;
    this.chainTime=this.chainLimit;this.chain++;this.bestChain=max(this.chain,this.bestChain);
-   const streak=min(4,this.chain-1);
-   amount=(kind==='pass'||close?15:10)+streak*5;
-   charge=.18+.035*streak
+   const streak=min(6,this.chain-1);
+   const reward=drafted?90:kind==='pass'?35:close?45:15;
+   amount=reward+[0,5,15,25,40,55,70][streak];
+   charge=.18+.035*min(4,streak)+(drafted?.36:close?.1:kind==='pass'?.06:0)
   }
   this.charge=min(1,this.charge+charge);
   if(!this.free)this.bag+=amount;
-  this.emit('collect',{kind,amount:this.free?0:amount,chain:this.chain,close})
+  this.emit('collect',{kind,amount:this.free?0:amount,chain:this.chain,close,drafted})
  }
  // Each neighbourhood has a different pace, spacing and mix. Choose it from
  // the current position, also for custom starts and cross-district rides.
@@ -368,7 +373,7 @@ export class Ride{
   const random=this.random||Math.random;
   if(first){this.lastSteer=-Infinity;this.corner=null;this.passSide=0}
   this.prevWorld={x:this.x,z:this.z};this.events=this.events.filter(q=>{
-   const d=dist(q,this);return d<212&&(!q.hit||!cash(q.kind)||d<20)
+   const d=dist(q,this);return (d<212||this.lessonRoad?.length&&this.odometer<98&&d<295)&&(!q.hit||!cash(q.kind)||d<20)
   });
   this.cars=this.cars.filter(c=>dist(c,this)<210);
   let nearest=Infinity;
@@ -406,6 +411,10 @@ export class Ride{
    if(e.w<4.2&&!cash(kind))return;
    if(start&&fixedLane===undefined&&crossesLesson(e,s,car))return;
    if(kind==='incidente'&&e.w<6.2)kind='lavori';
+   // Set up market vans only on straight, broad approaches with space
+   // beside the loading gate. Its swing stops short of the road centre.
+   if(!start&&(kind==='lavori'||kind==='incidente')&&e.w>=6.35&&
+      s>8&&s<e.l-8&&(e.a.i+Math.floor(s/7))%3===0)kind='portiera';
    if(fixedLane===undefined&&(kind==='incidente'||kind==='lavori')){
     const crossing=q=>abs(q.dx*e.dx+q.dz*e.dz)<.77;
     if(s<7&&(e.a.out.some(crossing)||e.a.inc.some(crossing))||
@@ -416,6 +425,7 @@ export class Ride{
    // streets and the first teaching sequence predictable.
    if(!start&&e.w>=5.4&&(kind==='buca'||kind==='lavori')&&random()<.38)lane*=.47;
    if(fixedLane!==undefined)lane=fixedLane;
+   if(kind==='portiera')lane=sign*(e.w*.5-.86);
    let p=along(e,s,lane);
    if(this.goal&&dist(p,this.goal)<(car?14:20))return;
    if(!start&&!car&&!cash(kind)&&this.net.lights?.reserved(p))return;
@@ -444,11 +454,11 @@ export class Ride{
    }
    let i=0,d=-(this.route[0]===this.e?this.s:this.e.l-this.s);
    let next=32;
-   const lesson=[[32,'bonus',0],[75,'buca',.55],[139,'lavori',-1.17],[166,'auto',-1.56],[200,'turbo',.75]];
+   const lesson=[[32,'bonus',0],[75,'buca',.55],[139,'lavori',-1.17],[166,'auto',-1.56],[200,'turbo',.75],[277,'portiera',-2.54]];
    let menu=profile.mix.slice();
    if(!start)for(let k=menu.length-1;k>0;k--){let j=random()*(k+1)|0;[menu[j],menu[k]]=[menu[k],menu[j]]}
    for(let e of this.route){
-    while(next<d+e.l&&next<min(234,this.left-23)){
+    while(next<d+e.l&&next<min(start?286:234,this.left-23)){
      if(start){
       const [,kind,lane]=lesson[i++];
       place(e,next-d,Math.sign(lane),kind,4.6,lane);
@@ -460,7 +470,7 @@ export class Ride{
      place(e,next-d,sign,kind,4+random()*2);
      next+=profile.step+random()*16;i++
     }
-    d+=e.l;if(d>=234)break
+    d+=e.l;if(d>=(start?286:234))break
    }
   }
   // Give a manually chosen road first pick of the available slots. Include
@@ -487,11 +497,12 @@ export class Ride{
  precision(o,kind,ahead,side,w,l,dt){
   if(o.spent)return;
   const pass=kind==='pass';
-  if(!kind||this.cool||this.v<(pass?6:8)||abs(side)>5.5||ahead>(pass?34:58)||ahead< -l-2){
+  if(!kind||this.cool||this.blockedCredits||this.v<(pass?6:8)||abs(side)>5.5||ahead>(pass?34:58)||ahead< -l-2){
    o.run=null;return
   }
   let a=o.run;
-  if(a&&(a.kind!==kind||a.ahead-ahead>1.8||ahead-a.ahead>.45||a.age>(pass?3:6.5)))a=o.run=null;
+  // Do not time out a clean pass while the vehicles are abreast.
+  if(a&&(a.kind!==kind||a.ahead-ahead>1.8||ahead-a.ahead>.45||a.age>6.5&&ahead>l+.8))a=o.run=null;
   // Measure the rider's lane relative to the asphalt, not to the tangent
   // of a hazard around a bend or a car changing lanes.
   const e=this.e,lane=((this.z-e.a.z)*e.dx-(this.x-e.a.x)*e.dz)*(cos(this.heading-e.dir)<0?-1:1);
@@ -501,17 +512,57 @@ export class Ride{
    return
   }
   a.age+=dt;a.ahead=ahead;
+  // Follow a moving vehicle on our actual street, then pull out. Charge
+  // earlier at high closing speeds to leave time for a thumb response.
+  // No reward until the rider clears the vehicle without touching it.
+  if(pass&&ahead>l&&(!this.lessonRoad.length||this.odometer>300)){
+   const gap=ahead-l,closing=this.v-o.speed;
+   const straight=o.e===e||this.lookRoad?.has(o.e);
+   const clear=straight&&!o.indicator&&!o.atRed&&!o.braking&&!o.follow&&o.speed>=3&&this.v>=8&&!this.wrong;
+   const behind=abs(side)<w&&cos(this.heading-o.dir)>.94&&
+    gap>max(4,closing*.7)&&gap<clamp(6+closing*1.85,20,31);
+   if(clear&&behind&&!this.boost){
+    if(!a.wake)a.wakeAt=this.seconds;
+    if(!a.wake||abs(side)<a.alignment){a.wakeLane=lane;a.alignment=abs(side)}
+    a.wake=min(1,(a.wake||0)+dt/clamp(.49-closing*.008,.3,.46));
+    if(a.wake===1)a.readyUntil=this.seconds+2.6
+   }else if(!clear||!(a.readyUntil>=this.seconds)){
+    a.wake=0;a.readyUntil=0
+   }
+   if(a.wake&&gap>2&&(!this.draftCar||gap<this.draftGap)){
+    this.draft=a.wake;this.draftCar=o;this.draftGap=gap;
+    const red=this.light?.color==='red'&&this.light.m<ahead+12;
+    let hint=a.wake===1&&!red&&!this.hint&&gap>closing*(a.guided?.48:.8)&&abs(side)<w+.25?this.passingSpace(o,w):0;
+    // passingSpace checks the free lane beside the car. When drafting we
+    // must also clear the whole gap *between* it and the player.
+    if(hint){
+     const blocked=q=>{
+      if(q===o||cash(q.kind))return false;
+      const x=q.x-this.x,z=q.z-this.z,m=x*e.dx+z*e.dz;
+      if(m< -3||m>ahead+13)return false;
+      const margin=q.kind?size[q.kind][0]+.25:q.width+.55;
+      const offset=(z*e.dx-x*e.dz)*hint;
+      return offset> -margin&&offset<2.8+margin
+     };
+     if(this.events.some(blocked)||this.cars.some(blocked))hint=0
+    }
+    this.draftSide=a.guided=hint
+   }
+  }
   if(abs(ahead)<l){
    if(abs(side)<w){o.run=null;return}
    if(pass){
-    if(abs(side)-w<2.9&&this.seconds-this.lastSteer<this.chainLimit)a.clean=true
+    if(abs(side)-w<2.9&&this.seconds-this.lastSteer<this.chainLimit){
+     a.clean=true;
+     if(a.wake===1&&this.seconds<=a.readyUntil&&this.lastSteer>=a.wakeAt&&abs(lane-a.wakeLane)>.5)a.drafted=true
+    }
    }else if(this.lastSteer>=a.at-.35&&abs(lane-a.entry)>.42){
     if(abs(side)-w<1)a.close=true;
     if(a.blocked||a.close)a.clean=true
    }
   }else if(ahead<=-l){
    o.run=null;
-   if(a.clean){o.spent=true;this.credit(kind,!!a.close)}
+   if(a.clean){o.spent=true;this.credit(kind,!!a.close,!!a.drafted)}
   }
  }
  // Glance off a vehicle or barrier towards the nearest usable shoulder.
@@ -635,13 +686,23 @@ export class Ride{
     continue
    }
    let side=dx*q.e.dz-dz*q.e.dx,gap=dx*q.e.dx+dz*q.e.dz;
-   const [w,l]=size[q.kind];
+   let [w,l]=size[q.kind];
    let fwd=dx*sx+dz*sz,align=sx*q.e.dx+sz*q.e.dz;
+   if(q.kind==='portiera'){
+    // Start the swing far enough in advance even at full boost. It
+    // stays where it is near the rider and closes after they have left.
+    const facing=abs(align)>.77&&fwd>Math.max(14,this.v*1.1)&&fwd<54;
+    const target=facing?1:fwd>54||fwd< -5?0:q.open||0;
+    q.open=clamp((q.open||0)+dt*(target?1.42:-.94),0,1);
+    const reach=1.05*sin(q.open*1.31);
+    const door=side*q.lane<=0&&gap> -1.65&&gap<.05;
+    w=door?1.02+reach:1.07
+   }
    if(!q.contact&&fwd>0&&fwd<danger){
     const projected=this.lookRoad.has(q.e)&&abs(align)>.75;
     const offset=projected?(cos(q.e.dir-this.e.dir)>0?lane:-lane)-q.lane:side;
     const margin=projected?(this.lessonRoad.length?.04:.18):.28;
-    if((projected||abs(dz*sx-dx*sz)<6)&&abs(offset)<w+margin){
+    if((projected||abs(dz*sx-dx*sz)<6)&&abs(offset)<(q.kind==='portiera'?2.15:w)+margin){
      danger=fwd;this.hint={kind:q.kind,m:fwd,side:align>0?-offset:offset}
     }
    }
@@ -735,6 +796,7 @@ export class Ride{
   }
  }
  step(dt,{gas=false,brake=false,steer=0}={}){
+  this.draft=this.draftGap=this.draftSide=0;this.draftCar=null;
   if(this.finished)return;
   if(this.encounter){this.encounter.age+=dt;return}
   if(this.hold>0){
@@ -758,6 +820,11 @@ export class Ride{
   if(this.v>top)accel=min(accel,-6.8);
   if(!this.stun)this.v=clamp(this.v+dt*(accel-.003*this.v*this.v-this.slope*5),0,max(this.v,top));
   this.drive(dt,steer);
+  // Briefly crossing the mouth of a one-way street is harmless. Only
+  // sustained riding against its direction suspends precision bonuses.
+  this.against=this.wrong?this.against+(this.v>1?dt:0):0;
+  this.blockedCredits=this.against>=2-1e-8;
+  if(this.blockedCredits){this.chain=this.chainTime=0;this.corner=null}
   if(this.move)this.traffic(dt,brake);
   const j=this.job;
   if(j?.kind==='turbo'&&j.progress<j.target){
