@@ -47,6 +47,14 @@ assert.equal(spills,1)
 assert.equal(rider.bag,bag-PREMIUM)
 rider.impact(18,'bump')
 assert.equal(spills,1)
+begin()
+assert(hireRack(rider,wallet))
+rider.v=4;rider.impact(16,'bump')
+assert(!rider.maxi.lost&&rider.maxi.strain>.28)
+for(let i=0;i<60;i++)strain(rider,1/60)
+assert.equal(rider.maxi.strain,0)
+rider.v=18;rider.cool=0;rider.impact(16,'bump')
+assert(rider.maxi.lost&&spills===1)
 let secured=0,missed=0
 for(let i=0;i<7;i++){
  const run=maxi=>{

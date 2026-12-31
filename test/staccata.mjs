@@ -18,8 +18,8 @@ function approach(before,speed,wet=false){
 // Via Pietro Sessa. Take a ninety-degree turn even though the destination
 // is straight ahead. Nothing except the pedals and handlebar changes.
 for(const hz of [30,45,60,90,120,144])for(const wet of [false,true]){
- for(const [speed,before,brake,hold] of [[11,4,.16,.50],[14,5,.24,.58],[17,8,.34,.72]]){
-  approach(before,speed,wet)
+ for(const assist of wet?[true]:[false,true])for(const [speed,before,brake,hold] of [[11,4,.16,.50],[14,5,.24,.58],[17,8,.34,.72]]){
+  approach(before,speed,wet);r.assist=assist
   for(let i=0;i<1.6*hz&&!r.kick;i++){
    const braking=i<brake*hz
    r.step(1/hz,{gas:!braking,brake:braking,steer:i<hold*hz?-1:0})

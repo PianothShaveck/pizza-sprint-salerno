@@ -14,7 +14,7 @@ export function hireRack(r,cfg){
  loadStack(r)
  return true
 }
-export function strain(r,dt,hit=false){
+export function strain(r,dt,shock=0){
  const load=r.maxi
  if(!load||load.lost)return
  // A short swerve is safe. Sustained lean at road speed pulls the
@@ -22,7 +22,9 @@ export function strain(r,dt,hit=false){
  const lateral=r.roll*r.v
  const excess=Math.max(0,Math.abs(lateral)-5.8)
  load.offset+=(Math.max(-1,Math.min(1,lateral/9))-load.offset)*Math.min(1,dt*7)
- if(hit)load.strain=1
+ // A low-speed contact makes the cartons wobble. Straightening
+ // promptly can save them. Hard impacts still knock them off.
+ if(shock)load.strain=Math.min(1,load.strain+shock)
  else load.strain=Math.max(0,load.strain+dt*(excess?Math.min(1.42,excess*.32):-.86))
  if(load.strain<1)return
  load.lost=true

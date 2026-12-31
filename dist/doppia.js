@@ -53,6 +53,6 @@ export function doubleJob(r){
 }
 
 export function bonusTime(r,time=r.time){
- const remaining=r.duo.deadline-(r.seconds-r.duo.start)-(r.time-time);
+ const remaining=r.duo.deadline-(r.duo.penalty||0)-(r.seconds-r.duo.start)-(r.time-time);
  return Math.abs(remaining)<1e-8?0:remaining
 }

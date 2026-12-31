@@ -374,7 +374,10 @@ export class Ride{
    if(!c.node&&brake&&abs(input)>.33&&speed>7)
     c.loaded+=Math.sign(input)*dt*min(1,abs(this.slide)*2.5);
    if(changed&&!c.node&&turn>.45)c.node=cos(this.heading-edge.dir)>0?edge.a:edge.b;
-   c.settled=abs(wrap(out-this.heading))<.2&&abs(this.steer)<.27?c.settled+dt:0;
+   // Unassisted riders straighten the final few degrees by hand.
+   // Allow a small corrective input without requiring perfect alignment.
+   const steady=this.assist?.2:.47;
+   c.settled=abs(wrap(out-this.heading))<steady&&abs(this.steer)<(this.assist?.27:.4)?c.settled+dt:0;
    if(c.settled>.14){
     if(c.node&&turn>.66&&turn<2.6&&abs(wrap(this.heading-c.heading))>.58&&!this.takenCorners.has(c.node)){
      const trail=c.loaded*Math.sign(wrap(out-c.dir))>=.082;
@@ -399,8 +402,9 @@ export class Ride{
   this.cool=1.05;this.damage+=value*(1-.2*this.tune[3])*(this.setup?.damage??1);this.crashes++;this.chain=0;this.boost=0;
   const loss=kind==='incidente'||kind==='bump'?.62:kind==='curb'?.24:.4;
   const delay=impactDelay(this,value);this.time=max(0,this.time-delay);
+  if(this.duo)this.duo.penalty=(this.duo.penalty||0)+delay;
+  if(this.maxi)strain(this,0,this.v<6?.52:value<=9?.72:1);
   this.v*=1-loss*impactScale(this);
-  if(this.maxi)strain(this,0,true);
   this.stun=.16*impactScale(this);this.emit(kind,{delay})
  }
  get turboReady(){
@@ -631,17 +635,19 @@ export class Ride{
    const gap=ahead-l,closing=this.v-o.speed;
    const straight=o.e===e||this.lookRoad?.has(o.e);
    const clear=straight&&!o.indicator&&!o.atRed&&!o.braking&&!o.follow&&o.speed>=3&&this.v>=8&&!this.wrong;
-   const behind=abs(side)<w&&cos(this.heading-o.dir)>.94&&
-    gap>max(4,closing*.7)&&gap<min(6+closing*1.85,closing*2.65,31);
+   const behind=abs(side)<w+.32&&cos(this.heading-o.dir)>.925&&
+    gap>max(4,closing*.7)&&gap<min(9+closing*1.95,closing*3.1,31);
    if(clear&&behind&&!this.boost){
     if(!a.wake)a.wakeAt=this.seconds;
     if(!a.wake||abs(side)<a.alignment){a.wakeLane=lane;a.alignment=abs(side)}
     a.wake=min(1,(a.wake||0)+dt/clamp(.45-closing*.008,.29,.43));
     if(a.wake===1)a.readyUntil=this.seconds+2.6
    }else if(!clear||!(a.readyUntil>=this.seconds)){
-    a.wake=0;a.readyUntil=0
+    // Losing the slipstream for one sample shouldn't destroy a
+    // build-up. Withdraw the passing suggestion immediately, however.
+    a.wake=max(0,(a.wake||0)-dt*2.35);a.readyUntil=0;a.guided=0
    }
-   if(a.wake&&gap>2&&(!this.draftCar||gap<this.draftGap)){
+   if(a.wake&&clear&&gap>2&&(!this.draftCar||gap<this.draftGap)){
     this.draft=a.wake;this.draftCar=o;this.draftGap=gap;
     const red=this.light?.color==='red'&&this.light.m<ahead+12;
     let hint=a.wake===1&&!red&&!this.hint&&gap>closing*(a.guided?.48:.8)&&abs(side)<w+.25?this.passingSpace(o,w):0;
@@ -936,19 +942,19 @@ export class Ride{
     this.bill=null;this.begin(this.goal);this.emit('next')}
    return
   }
-  this.cool=max(0,this.cool-dt);this.stun=max(0,this.stun-dt);
   if(gas)this.move=true;
+  const wait=this.move?waitAtRed(this,dt,gas):0,elapsed=dt-wait;
+  this.cool=max(0,this.cool-elapsed);this.stun=max(0,this.stun-elapsed);
   if(this.move){
-   const wait=waitAtRed(this,dt,gas),elapsed=dt-wait;
    this.signalWait+=wait;
    this.chainTime=max(0,this.chainTime-elapsed);
    if(!this.chainTime)this.chain=0;
    this.time-=elapsed;this.seconds+=elapsed;
    if(this.time<=0){this.finished=true;this.emit('timeout');return}
   }
-  if(brake)this.kick=this.boost=0;
-  this.kick=max(0,this.kick-dt);
-  this.pulling=!!(gas&&this.kick&&!this.boost);
+  if(brake){this.boost=0;if(!wait)this.kick=0}
+  this.kick=max(0,this.kick-elapsed);
+  this.pulling=!!(gas&&!brake&&this.kick&&!this.boost);
   this.boost=max(0,this.boost-dt);this.charge=min(1,this.charge+dt*this.v/460);
   let accel=brake?-this.brakes:this.boost?17:gas?(9.8+this.tune[0]*.85)*(this.setup?.launch??1)-this.v*.24:-3.9;
   if(this.pulling)accel+=7.8;

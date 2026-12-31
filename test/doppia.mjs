@@ -131,9 +131,15 @@ for(const mode of ['brake','slow','stop']){
  assert.equal(r.done,3)
  assert(slow?brief:braked)
  assert.equal(bills[1].extra,0)
- assert.equal(bills[2].extra,slow?0:stop?250:400)
- assert.equal(bonusTime(r)<0,slow)
- const exact={...r,done:2,bill:null,limit:60,time:40,seconds:r.duo.start+r.duo.deadline}
+ // A collision during the shared order costs the same seconds as a
+ // single timed request. The race clock itself keeps physical time.
+ const raw=r.duo.deadline-(r.seconds-r.duo.start)
+ assert.equal(r.duo.penalty,3)
+ assert(Math.abs(bonusTime(r)-(raw-3))<1e-8)
+ assert.equal(bills[2].extra,stop?250:0)
+ assert.equal(bonusTime(r)<0,!stop)
+ if(mode==='brake')assert(raw>0&&raw<3)
+ const exact={...r,done:2,bill:null,limit:60,time:40,seconds:r.duo.start+r.duo.deadline-r.duo.penalty}
  assert.equal(receipt(exact).extra,r.job.prize)
  assert.equal(objective(exact).state,'active')
  const {walk,pay}=parking(exact)

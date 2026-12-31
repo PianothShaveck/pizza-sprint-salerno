@@ -73,7 +73,8 @@ export class Effects{
   p.age=0;p.life=boost?.16+rand()*.13:.24+rand()*.19;
   p.x=r.x-dx*.89-side*dz;p.z=r.z-dz*.89+side*dx;p.y=r.y+(boost?.27:.08);
   p.vx=dx*r.v*.23-dz*side*6;p.vz=dz*r.v*.23+dx*side*6;
-  p.vy=rand()*.72+.16;p.gravity=0;p.color=boost?(rand()>.42?cyan:light):smoke;
+  p.vy=rand()*.72+.16;p.gravity=0;p.color=boost?(rand()>.42?cyan:light):
+   Math.abs(r.corner?.loaded||0)>=.082&&!r.corner.node?gold:smoke;
   p.size=boost?.076:.117
  }
  update(dt,home,braking){
