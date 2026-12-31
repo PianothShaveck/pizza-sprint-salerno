@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs'
 import {field,streets} from '../dist/corsa.js'
 import {Vector3} from '../dist/three.module.js'
 import {roadField} from '../dist/pendenza.js'
+import {Batch,TileBatch} from '../dist/forme.js'
 import {roadSections} from '../dist/viabilita.js'
 import {monumenti} from '../dist/monumenti.js'
 
@@ -32,7 +33,8 @@ for(const list of [open,closed])for(const [,width,,,p] of list){
 assert.equal(drawn.size,network.size,'Mancano strade percorribili nella scena');
 assert.equal(drawn.size+scenery,map.roads.reduce((n,r)=>n+r[4].length/2-1,0));
 const names=new Set(),cells=new Map(),vertex=new Vector3();
-const Y=roadField(field(JSON.parse(readFileSync(new URL('../dist/relief.json',import.meta.url)))),net);
+const relief=JSON.parse(readFileSync(new URL('../dist/relief.json',import.meta.url)));
+const Y=roadField(field(relief),net);
 // Keep low vertices of custom buildings off the rideable strips. This
 // also catches rotated geometry and changes to a landmark's map anchor.
 function checkClearance({x,y,z},name){
@@ -64,5 +66,26 @@ for(const {name,object,lon,lat} of monumenti()){
   for(let i=0;i<position.count;i++)
    checkClearance(vertex.fromBufferAttribute(position,i).applyMatrix4(o.matrixWorld),name)
  })
+}
+// Exercise buffer growth, reuse and interleaving with a partially built
+// tile. Packed colours and normals are read as normalised values.
+const reference=new Batch(),stream=new TileBatch(true),other=new TileBatch(true);
+function panel(batch,x){
+ batch.quad([x,0,0],[x,1,0],[x+1,1,.4],[x+1,0,.4],0xdd7079,.125,.25,-.2,.17)
+}
+for(let i=0;i<200;i++){
+ panel(reference,i);panel(stream,i);panel(other,-i)
+}
+const live=other.mesh().geometry;
+for(let i=200;i<500;i++){panel(reference,i);panel(stream,i);panel(other,i)}
+other.mesh().geometry.dispose();
+assert.equal(live.attributes.position.getX(6),-1);
+const original=reference.mesh().geometry.attributes,packed=stream.mesh().geometry.attributes;
+for(const name of ['position','uv'])assert.deepEqual(packed[name].array,original[name].array);
+for(const [name,scale] of [['color',255],['normal',32767]]){
+ assert(packed[name].normalized);
+ assert.equal(original[name].count,packed[name].count);
+ for(let i=0;i<original[name].array.length;i++)
+  assert(Math.abs(original[name].array[i]-packed[name].array[i]/scale)<=1/scale)
 }
 console.log('Geografia',drawn.size,'tratti,',Math.round(metres),'m,',scenery,'tratti di contesto,',names.size,'monumenti');

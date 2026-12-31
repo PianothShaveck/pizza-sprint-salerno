@@ -146,6 +146,35 @@ export function forecourt(c){
  c.restore()
 }
 
+// On steep slopes the street may cross several floor levels along one
+// facade. A stepped stone base follows the surveyed grade, while all
+// windows stay on horizontal courses above it.
+export function footing(b,Y,x,z,X,Z,nx,nz){
+ const dx=X-x,dz=Z-z,n=Math.ceil(hypot(dx,dz)/2.8);
+ const p=(j,h,o=.049)=>[x+dx*j/n+nx*o,h,z+dz*j/n+nz*o];
+ let low=Y(x,z);
+ for(let j=0;j<n;j++){
+  const high=Y(x+dx*(j+1)/n,z+dz*(j+1)/n);
+  const top=Math.ceil((Math.max(low,high)+.39)*2)*.5;
+  b.quad(p(j,low-1.6),p(j+1,high-1.6),p(j+1,top),p(j,top),j%3===0?0xa78a73:0xb89c84);
+  b.quad(p(j,top-.12,.071),p(j+1,top-.12,.071),p(j+1,top,.071),p(j,top,.071),0xeed4b4);
+  low=high
+ }
+}
+
+export function tiledRoof(b,p,top,roof){
+ const x=p[2]-p[0],z=p[3]-p[1],u=p[6]-p[0],v=p[7]-p[1];
+ const a=hypot(x,z),d=hypot(u,v),r=min(a,d);
+ if(r<4||a>42||d>42||Math.abs(x*u+z*v)>.32*a*d)return false;
+ const corner=i=>[p[i%4*2],top,p[i%4*2+1]],start=a<d?0:1;
+ const A=corner(start),B=corner(start+1),C=corner(start+2),D=corner(start+3);
+ const mid=(a,b)=>[(a[0]+b[0])/2,top+min(2.4,r*.17),(a[2]+b[2])/2];
+ const L=mid(A,B),R=mid(C,D);
+ b.tri(A,B,L,0xf2dab3);b.tri(C,D,R,0xf2dab3);
+ b.quad(A,L,R,D,roof);b.quad(B,C,R,L,0xb15639);
+ return true
+}
+
 export function detailDistrict(b,t,city,nearWay,size){
  const owns=(x,z)=>Math.floor(x/size)===t.i&&Math.floor(z/size)===t.j;
  if(owns(-401,-1565))castleSteps(b,city.Y);
@@ -170,7 +199,7 @@ export function detailDistrict(b,t,city,nearWay,size){
    for(let j=0;j<n;j++){
     const d=(j+.5)*length,x=p[i-2]+ux*d,z=p[i-1]+uz*d;
     if(!owns(x,z))continue;
-    const grade=city.Y(x+nx*8,z+nz*8)-city.Y(x-nx*8,z-nz*8);
+    const raw=city.Y.raw||city.Y,grade=raw(x+nx*8,z+nz*8)-raw(x-nx*8,z-nz*8);
     if(!river&&(Math.abs(grade)<1.23||city.Y(x,z)<59))continue;
     for(const side of [-1,1]){
      const kind=river?'river':grade*side>0?'wall':'rail';

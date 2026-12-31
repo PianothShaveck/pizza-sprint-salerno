@@ -1,12 +1,12 @@
 import * as T from './three.module.js'
 import {rng,cos,sin,PI,min,max,abs,hypot,atan2,clamp,dist} from './corsa.js'
-import {Batch,facade,boat,palm,tela,texture} from './forme.js'
+import {Batch,TileBatch,facade,boat,palm,tela,texture} from './forme.js'
 import {monumenti} from './monumenti.js'
 import {roadSections,pointKey} from './viabilita.js'
 import {Illuminations} from './luci.js'
 import {Pedestrians} from './passeggio.js'
 import {water,mainland,panoramaPlan,planUV} from './golfo.js'
-import {detailDistrict,beachHut,forecourt} from './quartieri.js'
+import {detailDistrict,beachHut,forecourt,footing,tiledRoof} from './quartieri.js'
 import {terrain} from './suolo.js'
 const tile=128,F=Math.floor,K=(i,j)=>i+j*400;
 const skip=new Set([93219444,104213919,398179921,670934102,274364814,274913998,1483059609,672183803,124048428,51014450,619260920,619260921,619260922]);
@@ -386,7 +386,7 @@ export class City{
   const R=rng(K(t.i,t.j)*741);
   // Raster lines alone are narrower than a texel at street level. A single
   // batch sharpens the nearest paint without enlarging the terrain maps.
-  const paint=quality===2&&!this.cpu?new Batch():null;
+  const paint=quality===2&&!this.cpu?new TileBatch():null;
   const stones=quality===2?c.createPattern(this.paving,'repeat'):null;
   c.scale(scale,scale);c.translate(-x,-z);c.fillStyle=this.Y(x+64,z+64)>47?'#91b377':'#dac8a6';c.fillRect(x,z,tile,tile);
   for(let [i,p] of t.areas){linea(p,c);c.fillStyle=['','#82b964','#ffda9d','#55b2cd','#c4b8ac'][i];c.fill()}
@@ -537,7 +537,10 @@ export class City{
    }
    for(let [id,h,p] of t.shadows){
     c.fillStyle='#23335940';c.save();c.translate(h*1.52,-h*1.2);linea(p,c);c.fill();c.restore();
-    c.fillStyle='#423b303d';linea(p,c);c.fill()
+    c.fillStyle='#423b303d';linea(p,c);c.fill();
+    if((this.Y.raw||this.Y)(p[0],p[1])>32){
+     c.lineWidth=1.36;c.strokeStyle='#51493540';c.stroke()
+    }
    }
    for(let [x,z,a,k] of t.plants){
     c.fillStyle='#1d374d55';c.strokeStyle='#2936494f';c.lineWidth=.25;c.beginPath();c.moveTo(x,z);c.lineTo(x+2.7,z-2.2);c.stroke();
@@ -549,7 +552,7 @@ export class City{
   }
   const g=terrain(x,z,quality,this.Y);
   let mat=new T.MeshBasicMaterial({map:texture(c),side:T.DoubleSide,color:this.dusk?0xd89ba4:0xffffff}),mesh=new T.Mesh(g,mat);
-  if(paint?.p.length){
+  if(paint?.length){
    const lines=paint.mesh(this.markings);lines.renderOrder=-3;mesh.add(lines)
   }
   mesh.userData.unique=true;return mesh
@@ -558,7 +561,7 @@ export class City{
  // tile stays live until all of the new meshes can be installed together.
  *buildTile(t,q,ready=null){
   let until=ready?performance.now()+1.8:Infinity;
-  let group=new T.Group(),b=new Batch(),walls=new Batch(),doors=new Batch(),Y=this.Y;
+  let group=new T.Group(),b=new TileBatch(),walls=new TileBatch(true),doors=new TileBatch(true),Y=this.Y;
   group.add(ready||this.ground(t,q));
   for(let [id,h,p] of t.build){
    if(ready&&performance.now()>=until){yield;until=performance.now()+1.8}
@@ -573,6 +576,8 @@ export class City{
     let x=p[i],z=p[i+1],y=Y(x,z);area+=x*p[(i+3)%p.length]-z*p[(i+2)%p.length];base+=y;low=min(low,y);high=max(high,y);poly.push(new T.Vector2(x,z))
    }
    base=base*2/p.length;let top=max(base+h*3.35,high+2.6);
+   const terraced=base>32&&high-low>2.3;
+   const foundation=low-4;
    const awn=(beach?[0x177ca4,0x1d8f8b,0xf5a333,0x28598b,0xe75742]:[0xe05340,0x178477,0xe68c37,0x367f9c,0xa64032])[F(random()*5)];
    let dir=area>0?1:-1,urban=h>=3&&base<65;
    let kind=civic?civic[1]:industry?7:classic?(id%5===1?2:id%4===0?1:id%11===2?3:0):h>=5?4+id%2:h===1?6:id%4===1?1:id%3===0?0:4;
@@ -582,9 +587,23 @@ export class City{
     let x=p[i],z=p[i+1],X=p[(i+2)%p.length],Z=p[(i+3)%p.length],dx=X-x,dz=Z-z,l=hypot(dx,dz),a=atan2(dz,dx),nx=sin(a)*dir,nz=-cos(a)*dir;
     if(l<.05)continue;
     let face=(dest,y,Y,col,rep=0,V=1,S=0,T=0)=>dest.quad([x,y,z],[X,y,Z],[X,Y,Z],[x,Y,z],col,-rep*dir,V,S,T);
-    if(!q||l<1.6){face(b,low-1,top,col);continue}
+    if(!q||l<1.6){face(b,foundation,top,col);continue}
     const count=max(1,Math.round(l/(industry?6:civic?4.22:3.85)));
     const lo=Y(x,z),hi=Y(X,Z),start=min(top,max(base+3.45,(hi+lo)/2+3.12));
+    if(terraced){
+     const bottom=low+1.24,levels=max(1,Math.round((top-bottom)/3.35)),step=(top-bottom)/levels;
+     const row=h>3&&id%3===1?1:kind;
+     face(b,foundation,bottom,0xaa8e76);
+     for(let f=0;f<levels;f++){
+      const y=bottom+step*f;
+      face(walls,y,y+step,col,count/4,.123,(i+id+f)%4/4,.876-row*.125)
+     }
+     if(q===2&&l>2.65){
+      b.box((x+X)/2,top-.25,(z+Z)/2,l+.25,.32,.6,0xfff0d7,a);
+      footing(b,Y,x,z,X,Z,nx,nz)
+     }
+     continue
+    }
     const shop=F(random()*8),main=id%count;
     let exposed=false;
     if(q===2&&l>3&&l<114){
@@ -595,7 +614,7 @@ export class City{
     // above an averaged building base on the hillsides.
     const delta=hi-lo,w=l/count;
     const floor=u=>min(start-1.6,lo+u*delta-.2);
-    b.quad([x,low-1,z],[X,low-1,Z],[X,floor(1),Z],[x,floor(0),z],0x958779);
+    b.quad([x,foundation,z],[X,foundation,Z],[X,floor(1),Z],[x,floor(0),z],0x958779);
     if(urban||industry){
      for(let j=0;j<count;j++){
       let u=j/count,v=(j+1)/count,x1=x+u*dx,z1=z+u*dz,x2=x+v*dx,z2=z+v*dz;
@@ -663,6 +682,7 @@ export class City{
      }
     }
    }
+   if(terraced&&p.length===8&&h<4&&tiledRoof(b,p,top,roof))continue;
    for(let [i,j,k] of T.ShapeUtils.triangulateShape(poly,[])){
     let pt=i=>[p[2*i],top,p[2*i+1]];b.tri(pt(i),pt(j),pt(k),roof)
    }
@@ -816,9 +836,9 @@ export class City{
   }
   if(q===2)detailDistrict(b,t,this,nearWay,tile);
   if(ready&&performance.now()>=until-.6)yield;
-  if(b.p.length)group.add(b.mesh());
-  if(walls.p.length)group.add(walls.mesh(this.wall));
-  if(doors.p.length)group.add(doors.mesh(this.shops));
+  if(b.length)group.add(b.mesh());
+  if(walls.length)group.add(walls.mesh(this.wall));
+  if(doors.length)group.add(doors.mesh(this.shops));
   if(q===2&&t.deco.some(item=>item[3]===5)){
    const crowd=new Pedestrians(t,this,nearWay);
    group.userData.crowd=crowd;this.crowds.add(crowd);group.add(crowd.mesh)

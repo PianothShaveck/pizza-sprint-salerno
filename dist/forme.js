@@ -9,6 +9,10 @@ export function texture(ctx,repeat=false){
  t.anisotropy=4;return t
 }
 const tint=new Map(),solid=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+const rings=[];
+function ring(n){
+ return rings[n]??=Array.from({length:n},(_,i)=>[cos(i*PI*2/n),sin(i*PI*2/n),sin(i*4.2)*.14])
+}
 export class Batch{
  constructor(){this.p=[];this.c=[];this.u=[]}
  tri(a,b,c,col,uv=null){
@@ -22,36 +26,89 @@ export class Batch{
   this.tri(a,b,c,col,w?[s,v,s+w,v,s+w,v+h]:null);this.tri(a,c,d,col,w?[s,v,s+w,v+h,s,v+h]:null)
  }
  box(x,y,z,w,h,d,col,ang=0){
-  let a=cos(ang)*w/2,b=sin(ang)*w/2,c=-sin(ang)*d/2,f=cos(ang)*d/2,
-  q=[[x-a-c,y,z-b-f],[x+a-c,y,z+b-f],[x+a+c,y,z+b+f],[x-a+c,y,z-b+f]],r=q.map(([x,y,z])=>[x,y+h,z]);
-  for(let i=0;i<4;i++){let j=(i+1)%4;this.quad(q[i],r[i],r[j],q[j],col)}
-  this.quad(...r.slice().reverse(),col);this.quad(...q,col)
+  const u=cos(ang),v=sin(ang),a=u*w/2,b=v*w/2,c=-v*d/2,f=u*d/2,H=y+h;
+  const A=[x-a-c,y,z-b-f],B=[x+a-c,y,z+b-f],C=[x+a+c,y,z+b+f],D=[x-a+c,y,z-b+f];
+  const E=[A[0],H,A[2]],F=[B[0],H,B[2]],G=[C[0],H,C[2]],I=[D[0],H,D[2]];
+  this.quad(A,E,F,B,col);this.quad(B,F,G,C,col);this.quad(C,G,I,D,col);this.quad(D,I,E,A,col);
+  this.quad(I,G,F,E,col);this.quad(A,B,C,D,col)
  }
  pole(x,y,z,r,h,col,topR=r,x2=x,z2=z,n=6){
-  const pt=(i,X,Y,Z,R)=>[X+R*cos(i*PI*2/n),Y,Z+R*sin(i*PI*2/n)];
-  for(let i=0;i<n;i++)this.quad(pt(i,x,y,z,r),pt(i,x2,y+h,z2,topR),pt(i+1,x2,y+h,z2,topR),pt(i+1,x,y,z,r),col)
+  const shape=ring(n);
+  let a=[x+r,y,z],b=[x2+topR,y+h,z2];
+  for(let i=1;i<=n;i++){
+   const [u,v]=shape[i%n],c=[x+r*u,y,z+r*v],d=[x2+topR*u,y+h,z2+topR*v];
+   this.quad(a,b,d,c,col);a=c;b=d
+  }
  }
  ball(x,y,z,a,b,c,col,n=6){
-  let u=[x,y+b,z],d=[x,y-b,z];
-  const pt=i=>[x+a*cos(i*2*PI/n),y+sin(i*4.2)*.14*b,z+c*sin(i*2*PI/n)];
-  for(let i=0;i<n;i++){let v=pt(i),w=pt(i+1);this.tri(w,v,u,col);this.tri(v,w,d,col)}
+  const u=[x,y+b,z],d=[x,y-b,z],shape=ring(n);
+  let v=[x+a,y,z];
+  for(let i=1;i<=n;i++){
+   const [s,t,k]=shape[i%n],w=[x+a*s,y+k*b,z+c*t];
+   this.tri(w,v,u,col);this.tri(v,w,d,col);v=w
+  }
  }
  mesh(mat=solid){
-  const g=new T.BufferGeometry(),p=new Float32Array(this.p);
-  g.setAttribute('position',new T.BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(this.c,3));
-  if(this.u.length)g.setAttribute('uv',new T.Float32BufferAttribute(this.u,2));
+  return makeMesh(mat,new Float32Array(this.p),new Float32Array(this.c),this.u.length?new Float32Array(this.u):null)
+ }
+}
+function makeMesh(mat,p,c,uv,packed=false){
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.BufferAttribute(p,3));g.setAttribute('color',new T.BufferAttribute(c,3,packed));
+  if(uv)g.setAttribute('uv',new T.BufferAttribute(uv,2));
   if(!mat.isMeshBasicMaterial){
    // Faces are independent. One cross product serves all three vertices.
-   const n=new Float32Array(p.length);
+   const n=packed?new Int16Array(p.length):new Float32Array(p.length),scale=packed?32767:1;
    for(let i=0;i<p.length;i+=9){
     const ax=p[i+3]-p[i],ay=p[i+4]-p[i+1],az=p[i+5]-p[i+2];
     const bx=p[i+6]-p[i],by=p[i+7]-p[i+1],bz=p[i+8]-p[i+2];
-    const x=ay*bz-az*by,y=az*bx-ax*bz,z=ax*by-ay*bx,k=1/(Math.sqrt(x*x+y*y+z*z)||1);
+    const x=ay*bz-az*by,y=az*bx-ax*bz,z=ax*by-ay*bx,k=scale/(Math.sqrt(x*x+y*y+z*z)||1);
     n[i]=n[i+3]=n[i+6]=x*k;n[i+1]=n[i+4]=n[i+7]=y*k;n[i+2]=n[i+5]=n[i+8]=z*k
    }
-   g.setAttribute('normal',new T.BufferAttribute(n,3))
+   g.setAttribute('normal',new T.BufferAttribute(n,3,packed))
   }
   g.computeBoundingSphere();return new T.Mesh(g,mat)
+}
+
+// Streaming repeatedly builds the same kinds of geometry. Keep a small
+// scratch pool for these batches only. An unfinished generator owns its
+// buffers until mesh() copies the live range into the immutable geometry.
+const scratch=[[],[]];
+export class TileBatch extends Batch{
+ constructor(textured=false){
+  super();this.length=0;this.pool=scratch[+textured];this.textured=textured
+ }
+ grow(){
+  const prev=this.length,cap=prev?prev*2:9*256;
+  const buf=!prev&&this.pool.pop();
+  if(buf){this.p=buf.p;this.c=buf.c;this.u=buf.u;return}
+  const p=new Float32Array(cap),c=new Uint8Array(cap);
+  p.set(this.p);c.set(this.c);this.p=p;this.c=c;
+  if(this.textured){
+   const u=new Float32Array(cap/3*2);u.set(this.u);this.u=u
+  }
+ }
+ tri(a,b,c,col,uv=null){
+  const i=this.length;
+  if(i===this.p.length)this.grow();
+  const pos=this.p,t=this.c;
+  pos[i]=a[0];pos[i+1]=a[1];pos[i+2]=a[2];
+  pos[i+3]=b[0];pos[i+4]=b[1];pos[i+5]=b[2];
+  pos[i+6]=c[0];pos[i+7]=c[1];pos[i+8]=c[2];
+  let rgb=col;
+  if(!col?.isColor){rgb=tint.get(col);if(!rgb){rgb=new T.Color(col);tint.set(col,rgb)}}
+  t[i]=t[i+3]=t[i+6]=rgb.r*255+.5;
+  t[i+1]=t[i+4]=t[i+7]=rgb.g*255+.5;
+  t[i+2]=t[i+5]=t[i+8]=rgb.b*255+.5;
+  if(uv)this.u.set(uv,i/3*2);
+  else if(this.textured)this.u.fill(0,i/3*2,i/3*2+6);
+  this.length=i+9
+ }
+ mesh(mat=solid){
+  const n=this.length,p=this.p.slice(0,n),c=this.c.slice(0,n),uv=this.textured?this.u.slice(0,n/3*2):null;
+  if(this.pool.length<2&&this.p.length<=9*32768)this.pool.push({p:this.p,c:this.c,u:this.u});
+  this.p=[];this.c=[];this.u=[];this.length=0;
+  return makeMesh(mat,p,c,uv,true)
  }
 }
 // Four different bays wrap horizontally. Eight rows share one draw call
