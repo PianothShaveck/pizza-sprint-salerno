@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {field,streets} from '../dist/corsa.js'
 import {Group,Scene,Vector3} from '../dist/three.module.js'
+import {bespoke,Frontages} from '../dist/facciate.js'
 import {City} from '../dist/citta.js'
 import {tree} from '../dist/quartieri.js'
 import {roadField} from '../dist/pendenza.js'
@@ -133,3 +134,33 @@ assert.equal(city.pending,null);
 assert(!city.live.has(k));
 assert.equal(city.scene.children.length,city.live.size);
 console.log('Geografia',drawn.size,'tratti,',Math.round(metres),'m,',scenery,'tratti di contesto,',names.size,'monumenti');
+
+// Decorative sites stay off the collectible list. Check the real footprints,
+// including the long, irregular mall, without a WebGL context or image files.
+const fronts=new Frontages(),set=new Scene()
+for(const [id,,p] of map.buildings)if(bespoke(id))fronts.add(id,p,()=>0)
+assert.equal(fronts.places.length,4)
+fronts.update({x:-600,z:-910},set)
+assert.equal(set.children.length,0)
+const context=new Proxy({canvas:{}},{get:(target,key)=>target[key]??(()=>{})})
+globalThis.document={createElement:()=>({getContext:()=>context})}
+try{
+ for(const site of fronts.places){
+  fronts.update(site,set)
+  const {object}=site
+  assert(object.visible)
+  assert.equal(object.children.length,2)
+  for(const {geometry} of object.children){
+   const {position,uv}=geometry.attributes
+   assert(position.count<=3*4800)
+   assert(position.array.every(Number.isFinite))
+   if(uv)assert(uv.count===position.count&&uv.array.every(v=>v>=0&&v<=1))
+  }
+  fronts.update({x:-600,z:-910},set)
+  assert(!object.visible)
+  fronts.update(site,set)
+  assert.equal(site.object,object)
+ }
+ assert.equal(set.children.length,4)
+}finally{delete globalThis.document}
+console.log('Quattro facciate su pianta OSM, caricamento locale e riuso OK')

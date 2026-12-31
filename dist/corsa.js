@@ -443,7 +443,10 @@ export class Ride{
   }
   // A parallel street can pass within the arrival circle while still a
   // long ride away. Honour the directed approach to a free-ride marker.
-  if(this.waypoint&&(!this.tourPlan||this.left<14)&&dist(this,this.waypoint)<14){
+  // A timed line is crossed at the flag. On short spurs allow for
+  // steering around the road end before reaching its centre.
+  const arrival=this.waypoint?.finish?(this.waypoint.endpoint?4:1.55):14;
+  if(this.waypoint&&(!this.tourPlan||this.left<arrival)&&dist(this,this.waypoint)<14){
    this.via(null);this.emit('via')
   }
   if(abs(input)>.18&&speed>3)this.lastSteer=this.seconds;

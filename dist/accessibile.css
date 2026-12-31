@@ -33,9 +33,13 @@
 #hud.bigKeys #brake svg{max-width:45px}
 #hud.bigKeys #speed{width:calc(2 * var(--dial-half))}
 #hud.bigKeys #power{bottom:var(--power-bottom);width:var(--power-size);height:var(--power-size)}
+#hud.bigKeys:not(.leftHand) #power{left:var(--edge)}
 #hud.bigKeys #power svg{width:28px;height:28px}
 @media(orientation:portrait){
  #hud.bigKeys #combo{bottom:calc(var(--power-bottom) + var(--power-size) + 6px)}
+ #hud.bigKeys:not(.leftHand) #combo:not([hidden]) + #kick{
+  bottom:max(37%,calc(var(--power-bottom) + var(--power-size) + 52px))
+ }
  #hud.bigKeys #notice{
   max-width:calc(100vw - 2 * var(--edge) - 2 * max(var(--power-size),var(--key-w)) - 16px);
   bottom:calc(var(--key-bottom) + var(--key-h) + 11px)
@@ -58,12 +62,15 @@
 }
 @media(orientation:landscape){
  #hud.bigKeys #combo{bottom:calc(var(--power-bottom) + (var(--power-size) - 34px)/2)}
+ #hud.bigKeys:not(.leftHand) #combo{left:calc(var(--edge) + var(--power-size) + 9px)}
+ #hud.bigKeys.leftHand #combo{right:calc(var(--edge) + var(--power-size) + 9px)}
 }
 @media(orientation:landscape) and (max-width:809px){
  #hud.bigKeys #notice{bottom:calc(var(--key-bottom) + var(--gas-h) + 10px)}
 }
 @media(orientation:landscape) and (min-width:810px){
  #hud.bigKeys #notice{max-width:calc(50vw - var(--edge) - 2 * var(--key-w) - 72px)}
+ #hud.bigKeys #lesson{min-width:0;overflow-wrap:anywhere}
 }
 @media(orientation:landscape) and (max-height:350px){
  #hud.bigKeys:not(.leftHand) #notice{right:calc(var(--edge) + var(--d) + 8px)}
@@ -72,9 +79,9 @@
 /* Gesture cues live inside the gas pedal. Keep the special launch and
    handoff icons intact, with no extra touch targets or animations. */
 body:not(.keyboard) #hud:not(.drop) #power.charged ~ #keys #gas:not(.kickReady)::before{
- content:"";position:absolute;pointer-events:none;top:6%;width:18px;height:12px;
+ content:"";position:absolute;pointer-events:none;top:6%;width:clamp(18px,36%,25px);height:clamp(11px,13.5%,16px);
  background:#5a3109;
- clip-path:polygon(0 42%,50% 0,100% 42%,100% 69%,50% 29%,0 69%,0 100%,50% 59%,100% 100%,100% 73%,50% 32%,0 73%)
+ clip-path:polygon(0 26%,50% 0,100% 26%,100% 46%,50% 21%,0 46%,0 100%,50% 75%,100% 100%,100% 80%,50% 54%,0 80%)
 }
 body:not(.keyboard) #hud.oneHand:not(.drop) #gas:not(.kickReady)::after{
  content:"";position:absolute;pointer-events:none;inset:0;

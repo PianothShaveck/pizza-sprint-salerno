@@ -1,6 +1,7 @@
 import * as T from './three.module.js'
 import {rng,cos,sin,PI,min,max,abs,hypot,atan2,clamp,dist} from './corsa.js'
 import {Batch,TileBatch,facade,boat,palm,tela,texture} from './forme.js'
+import {docks,sheds} from './banchina.js'
 import {Frontages,bespoke} from './facciate.js'
 import {monumenti} from './monumenti.js'
 import {roadSections,pointKey} from './viabilita.js'
@@ -201,7 +202,7 @@ export class City{
    if(d<.42||(x>-623&&x<-602&&z>-897&&z<-885&&type!==5)||t.shadows.some(o=>atLine(x,z,o[2])[0]<.8))return;
    let item=[x,z,a,type,side,seed()*4e5|0];
    // Leave the station canopy and the drive-through pylon clear of trees.
-   if((type<3||type===8)&&(hypot(x-3371,z-1161)<6.6||hypot(x-1026,z+577)<9))return;
+   if((type<=3||type===8)&&(hypot(x-3371,z-1161)<6.6||hypot(x-1026,z+577)<11))return;
    // Keep the turn into a side street in view. Test against the nearest
    // road, not just the boulevard used to space this row of palms.
    if((type===0||type===1||type===8)&&d<1.38)return;
@@ -473,12 +474,12 @@ export class City{
     if(!this.noWater(X,Z))boat(ferries,X,max(1.04,Y(X,Z)),Z,.95+seed()*.67)
    }
   }
-  this.scene.add(ferries.mesh());
+  this.quay=docks(this.Y,this.cpu);this.scene.add(ferries.mesh(),this.quay);
   // An inset shell inside selected OSM footprints stays behind the detailed
   // facades when a tile streams in. No camera-coordinate cut across town.
   const chunks=new Map();
   for(const [id,h,p] of this.map.buildings){
-   if(skip.has(id)||cathedral.has(id)||bespoke(id)||p.length>24)continue;
+   if(skip.has(id)||cathedral.has(id)||bespoke(id)||sheds.has(id)||p.length>24)continue;
    const y=Y(p[0],p[1]);
    const shore=y<28&&p[1]>max(-1050,p[0]*.63-1410);
    if(id%(this.cpu?11:shore?4:6)!==0)continue;
@@ -723,10 +724,12 @@ export class City{
   group.add(yield* this.ground(t,q,job));
   for(let [id,h,p] of t.build){
    if(job&&performance.now()>=job.until)yield;
+   const dock=sheds.has(id);
+   if(dock)h=min(h,2);
    const random=rng(id),x0=p[0],z0=p[1],classic=x0<960&&z0<-420&&z0>-1650;
    const seafront=classic&&z0>-970&&z0<x0*.41-730;
    const beach=x0>1760&&z0>x0*.66-1475;
-   const civic=palazzi[id],industry=!classic&&(h<=2&&p.length<16&&x0>3850||x0<-840&&z0>-850);
+   const civic=palazzi[id],industry=dock||!classic&&(h<=2&&p.length<16&&x0>3850||x0<-840&&z0>-850);
    const palette=classic?muro:beach?marconi:caseModerne;
    let col=civic?civic[0]:industry?0xd4dedf:palette[F(random()*palette.length)],roof=random()>.42?0xc37651:0xdbad88;
    let area=0,base=0,low=1e6,high=0,poly=[];
@@ -740,7 +743,7 @@ export class City{
    let dir=area>0?1:-1,urban=h>=3&&base<65;
    let kind=civic?civic[1]:industry?7:classic?(id%5===1?2:id%4===0?1:id%11===2?3:0):h>=5?4+id%2:h===1?6:id%4===1?1:id%3===0?0:4;
    if(!q)roof=0xbea798;
-   const commercial=urban&&!civic&&(id%4!==0||seafront||beach);
+   const commercial=urban&&!industry&&!civic&&(id%4!==0||seafront||beach);
    for(let i=0;i<p.length;i+=2){
     if(job&&!(i%8)&&performance.now()>=job.until)yield;
     let x=p[i],z=p[i+1],X=p[(i+2)%p.length],Z=p[(i+3)%p.length],dx=X-x,dz=Z-z,l=hypot(dx,dz),a=atan2(dz,dx),nx=sin(a)*dir,nz=-cos(a)*dir;
@@ -1100,6 +1103,7 @@ export class City{
    this.live.set(k,result.value);
    if(!sync)break
   }
+  if(this.quay)this.quay.visible=hypot(p.x+1100,p.z+530)<(this.cpu?575:960);
   this.frontages.update(p,this.scene);
   for(let m of this.landmarks)m.object.visible=dist(p,m.object.position)<(m.radius+420)
  }

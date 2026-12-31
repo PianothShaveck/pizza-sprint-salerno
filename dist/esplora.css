@@ -113,3 +113,19 @@ body.lookMode #hud{display:none}
 .tourResults svg{flex-shrink:0;color:var(--aqua)}
 .tourResults small{margin-left:auto;white-space:nowrap;color:#c5ddea}
 #explore{white-space:nowrap}
+
+#hud.free #nav.streetOnly{min-height:38px;min-width:0;padding:7px 11px;gap:6px;border-radius:22px}
+#nav.streetOnly #meters{display:none}
+#nav.streetOnly #road{margin:0;font-size:.88rem;line-height:1.15}
+#nav.streetOnly #routeArrow svg{width:20px;height:20px}
+@media(max-width:360px),(max-height:450px){
+ #nav.streetOnly #road{font-size:.77rem}
+ #hud.free #nav.streetOnly{padding-inline:7px;gap:3px}
+}
+
+.tourStreet [data-tour=timed] svg{color:#b0d1f6}
+.tourStreet [data-tour=timed][aria-pressed=true]{background:var(--aqua)}
+.tourStreet [data-tour=timed][aria-pressed=true] svg{color:var(--ink)}
+.tourScroll [data-tour=personal]{color:var(--aqua);border-color:#65efd5;gap:7px}
+#hud.free #time{left:var(--edge);right:auto;transform:none;font-size:1.28rem}
+#hud.free #time svg{color:var(--aqua)}

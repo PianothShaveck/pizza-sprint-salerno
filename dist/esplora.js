@@ -1,3 +1,5 @@
+import {lastTrack} from './traccia.js'
+import {clock} from './sfida.js'
 import {INCONTRI} from './incontri.js'
 import {drawMap,icon,metric} from './ui.js'
 import {mapGestures,mapScale} from './mappa.js'
@@ -19,18 +21,18 @@ export function updateToggles(root,config){
   root.querySelector('[data-tour="'+act+'"]')?.setAttribute('aria-pressed',String(config[key]))
  }
 }
-function drawSpot(canvas,pin){
+function drawSpot(canvas,pin,color='#ffce48'){
  const {x,z,scale}=canvas.view
  const ctx=canvas.getContext('2d')
  ctx.save()
  ctx.resetTransform()
  ctx.translate((pin.x-x)*scale+canvas.width/2,(pin.z-z)*scale+canvas.height/2)
  ctx.rotate(pin.e.dir)
- ctx.fillStyle='#ffce48';ctx.strokeStyle='#112843';ctx.lineWidth=5
+ ctx.fillStyle=color;ctx.strokeStyle='#112843';ctx.lineWidth=5
  ctx.beginPath();ctx.arc(0,0,20,0,Math.PI*2);ctx.fill();ctx.stroke()
  ctx.beginPath();ctx.moveTo(-11,9);ctx.lineTo(0,-12);ctx.lineTo(11,9);ctx.lineTo(0,5);ctx.closePath()
  ctx.fillStyle='#112843';ctx.fill()
- ctx.strokeStyle='#ffce48';ctx.lineWidth=3
+ ctx.strokeStyle=color;ctx.lineWidth=3
  ctx.beginPath();ctx.arc(0,0,27,0,Math.PI*2);ctx.stroke()
  ctx.restore()
 }
@@ -45,6 +47,7 @@ export class TourMap{
  }
  open(root,live,pin){
   this.root=root;this.live=live;this.post=null;this.pin=live?null:pin
+  this.timed=false;this.replay=null;this.best=lastTrack(this.net)
   const p=live?this.ride:pin
   this.view={x:p.x,z:p.z,scale:live?1.08:.83}
   root.innerHTML='<div class="tourMap"><canvas id="atlas" aria-label="Mappa di Salerno"></canvas>'+
@@ -53,9 +56,10 @@ export class TourMap{
     '<div class="tourScroll"></div></div>'+
     '<div class="tourLookup" hidden><label>'+icon('search')+'<input autocomplete="off" type="search" placeholder="Via, luogo o persona" aria-label="Via o luogo" maxlength="64"></label>'+
     button('cancel','close','','Chiudi ricerca')+'<div class="tourResults"></div></div>'+
-    '<div class="tourStreet">'+icon('pin')+'<span aria-live="polite"></span>'+button('flip','swap','','Inverti direzione')+'</div>'+
+    '<div class="tourStreet">'+icon('pin')+'<span aria-live="polite"></span>'+button('timed','clock','','Cronometra il tragitto')+button('flip','swap','','Inverti direzione')+'</div>'+
     tourToggles()+'<div class="tourActions"></div></div>'
   this.canvas=root.querySelector('#atlas')
+  if(this.best)root.querySelector('.tourScroll').innerHTML=button('personal','clock',clock(this.best.time),'Riprova il tuo percorso')
   for(const [i,[name]] of labels.entries()){
    const b=document.createElement('button')
    b.textContent=name;b.dataset.tour='area';b.dataset.id=i
@@ -116,9 +120,20 @@ export class TourMap{
   updateToggles(root,this.config)
   const name=pin?pin.name:r.waypoint?'Tappa · '+(r.waypoint.name||r.waypoint.out[0]?.r[0]||'Salerno'):'Tocca la mappa per spostarti'
   root.querySelector('.tourStreet span').textContent=this.post?.nome||name
-  root.querySelector('[data-tour=flip]').hidden=!pin?.e.rev
+  root.querySelector('[data-tour=flip]').hidden=!pin?.e.rev||!!this.replay||this.timed
+  const timer=root.querySelector('[data-tour=timed]')
+  timer.hidden=!live||!pin||dist(r,pin)<80||!!this.replay
+  timer.setAttribute('aria-pressed',String(this.timed))
   const actions=root.querySelector('.tourActions')
-  if(!live){
+  if(this.replay){
+   const start=this.replay.from
+   root.querySelector('.tourStreet span').textContent=start.name===pin.name?
+    pin.name+' · '+metric(dist(start,pin)):start.name+' → '+pin.name
+   actions.innerHTML=button('cancelRun',null,'Indietro')+button('race','clock',clock(this.replay.time))
+  }else if(this.timed){
+   root.querySelector('.tourStreet span').textContent='Da qui · '+(this.post?.nome||pin.name)
+   actions.innerHTML=button('timed',null,'Annulla')+button('race','clock','Avvia crono')
+  }else if(!live){
    actions.innerHTML=button('start','play','Parti')
   }else if(pin){
    actions.innerHTML=button('waypoint','gps','Tappa GPS')+button('jump','teleport','Teletrasporto')
@@ -181,10 +196,11 @@ export class TourMap{
    for(let j=-1;j<2;j++){ctx.beginPath();ctx.arc(10*j,0,3.2,0,7);ctx.fill()}
    ctx.restore()
   }
+  if(this.replay)drawSpot(c,this.replay.from,'#59f7e1')
   if(this.pin)drawSpot(c,this.pin)
  }
  select(pin,scale,post=null){
-  this.post=post
+  this.post=post;this.timed=false;this.replay=null
   this.pin=pin
   if(scale)this.view={x:pin.x,z:pin.z,scale}
   this.render();this.resize()
@@ -196,7 +212,20 @@ export class TourMap{
  }
  action(a,i){
   const r=this.ride
-  if(a==='area'){
+  if(a==='personal'&&this.best){
+   const {from,to}=this.best
+   this.before={pin:this.pin,post:this.post,view:this.view}
+   this.pin=to;this.post=null;this.timed=false;this.replay=this.best
+   const c=this.canvas
+   this.view={x:(from.x+to.x)/2,z:(from.z+to.z)/2,
+    scale:mapScale(Math.min(c.width/(Math.abs(from.x-to.x)*1.5+220),c.height/(Math.abs(from.z-to.z)*1.5+220)))}
+   this.render();this.resize()
+  }else if(a==='cancelRun'){
+   const {pin,view,post}=this.before
+   this.view=view;this.select(pin,0,post)
+  }else if(a==='race')this.choose('race',this.pin,this.replay?.from)
+  else if(a==='timed'){this.timed=!this.timed;this.render()}
+  else if(a==='area'){
    const [x,z]=labels[i][1]
    this.select(roadPin(this.net,x,z),.89)
   }else if(a==='match'){
