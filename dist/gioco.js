@@ -708,9 +708,15 @@ const request=$('#request'),objectiveName=request.querySelector('span'),rewardVa
 const combo=$('#combo'),chainText=combo.querySelector('b'),chainBar=combo.querySelector('i');
 const condition=$('#quality'),heat=$('#heat');
 function setText(el,copy){if(el.textContent!==String(copy))el.textContent=copy}
+let orderShown,orderResult,resultSince;
 function orderHud(r,focus){
  const objective=r.objective;
- request.hidden=!objective||(focus&&!r.duo?.alt)||!!r.hold||!!r.encounter;
+ if(orderShown!==r.job||orderResult!==objective?.state){
+  orderShown=r.job;orderResult=objective?.state;resultSince=r.seconds
+ }
+ const resolved=orderResult==='won'||orderResult==='lost';
+ request.hidden=!objective||(focus&&!r.duo?.alt)||!!r.hold||!!r.encounter||
+  (resolved&&!r.duo?.alt&&r.seconds-resultSince>2.2);
  if(!request.hidden){
   const {state,text}=objective;
   const choose=r.canSwap();
@@ -781,7 +787,7 @@ function hud(t,brakeHeld){
  $('#speed').classList.toggle('warn',tooFast||slowing||stop);
  missed=!free&&!approaching&&r.range<41;
  teach(r,stop,curve&&(tooFast||turn.m<=8),turn);
- orderHud(r,stop||slowing||tooFast||!!coach);
+ orderHud(r,stop||slowing||tooFast||!!coach||!!r.hint||!!r.draftSide);
  let hint='',tone='';
  const light=r.move&&r.light;
  const red=light&&light.color==='red'&&light.m<min(43,max(16,r.v*r.v/(2*r.brakes)+r.v+12));

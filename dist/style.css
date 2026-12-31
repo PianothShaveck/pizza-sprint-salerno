@@ -574,3 +574,23 @@ h1{font:1.95rem/1.15 Race;letter-spacing:-.025em;margin:0}p{margin:8px 0 12px;li
  .homeTools #shop{font-size:.94rem;padding-inline:6px}
  .corner{gap:6px}
 }
+
+/* Keep the vanishing point clear above the rider. The two-line
+   navigator shares its left edge with the active order. */
+@media(min-aspect-ratio:117/100) and (min-width:520px){
+ #time{left:auto;right:calc(var(--edge) + var(--d) + 12px);transform:none}
+ #hud{--guide-x:calc(var(--edge) + clamp(99px,24vh + 9px,145px))}
+ #nav,#request{left:var(--guide-x);transform:none;max-width:min(26vw,235px)}
+ #nav{top:var(--top)}
+ #request{top:calc(var(--top) + 61px);text-overflow:ellipsis}
+ #request span{overflow:hidden;text-overflow:ellipsis}
+ #request b{flex:none}
+}
+@media(min-aspect-ratio:117/100) and (min-width:520px) and (max-height:550px){
+ #request{top:calc(var(--top) + 57px);padding-inline:7px}
+}
+@media(min-aspect-ratio:117/100) and (max-width:680px){
+ #nav{padding-inline:6px;gap:4px}
+ #nav #road{font-size:.74rem}
+ #request{gap:4px;font-size:.84rem}
+}
