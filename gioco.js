@@ -594,20 +594,20 @@ $('#world').addEventListener('webglcontextlost',event=>{event.preventDefault();p
 $('#world').addEventListener('webglcontextrestored',()=>{stage.resize();stage.render(0,state==='home')});
 window.addEventListener('resize',()=>{stage.resize();paintAtlas();stage.render(0,state==='home')});
 const lessons={
- right:['#rightKey','Un tocco a destra per rientrare','Tocca → per rientrare'],
- go:['#gas','Tieni il giallo · Vai alla casa rossa','Tieni ↑ · Vai alla casa rossa'],
+ right:['#rightKey','Tocca → per rientrare','Tocca → per rientrare'],
+ go:['#gas','Tieni il gas · Casa rossa','Tieni ↑ · Vai alla casa rossa'],
  free:['#gas','Tieni il giallo · Esplora Salerno','Tieni ↑ · Esplora Salerno'],
- steer:['#left','Un tocco a sinistra per schivare','Tocca ← per schivare'],
+ steer:['#left','Tocca ← per schivare','Tocca ← per schivare'],
  freeSteer:['#left, #rightKey','Tocca per spostarti · Tieni per curvare','← → brevi o tieni per curvare'],
  bay:['#nav','P blu · Sosta gratis','P blu · Sosta gratis'],
- bayL:['#left','Un tocco a sinistra · P gratis','Tocca ← · P gratis'],
- bayR:['#rightKey','Un tocco a destra · P gratis','Tocca → · P gratis'],
- gps:['#radar','Scegli tu la strada · Tocca la mappa','Strada libera · M apre la mappa'],
- turbo:['#power','Scorri in su sul gas per il turbo','Maiusc per lo scatto'],
- brake:['#brake','Frena sul rosso · Fermati nella zona','Spazio · Fermati nella zona'],
+ bayL:['#left','Tocca ← · P gratis','Tocca ← · P gratis'],
+ bayR:['#rightKey','Tocca → · P gratis','Tocca → · P gratis'],
+ gps:['#radar','Tocca la mappa per deviare','Strada libera · M apre la mappa'],
+ turbo:['#power','Turbo · Scorri ↑ sul gas','Maiusc per lo scatto'],
+ brake:['#brake','Frena sul rosso','Spazio · Fermati nella zona'],
  curve:['#brake','Frena prima della curva','Spazio prima della curva'],
- turnL:['#left','Tieni sinistra per svoltare','Tieni ← per svoltare'],
- turnR:['#rightKey','Tieni destra per svoltare','Tieni → per svoltare'],
+ turnL:['#left','Tieni ← per svoltare','Tieni ← per svoltare'],
+ turnR:['#rightKey','Tieni → per svoltare','Tieni → per svoltare'],
  back:['#uturn','Da fermo puoi invertire','Premi U per invertire'],
  next:['#gas','Gas per il prossimo cliente','↑ per il prossimo cliente']
 };
@@ -676,9 +676,9 @@ const request=$('#request'),objectiveName=request.querySelector('span'),rewardVa
 const combo=$('#combo'),chainText=combo.querySelector('b'),chainBar=combo.querySelector('i');
 const condition=$('#quality'),heat=$('#heat');
 function setText(el,copy){if(el.textContent!==String(copy))el.textContent=copy}
-function orderHud(r){
+function orderHud(r,focus){
  const objective=r.objective;
- request.hidden=!objective||!!r.hold||!!r.encounter;
+ request.hidden=!objective||(focus&&!r.duo?.alt)||!!r.hold||!!r.encounter;
  if(!request.hidden){
   const {state,text}=objective;
   const choose=!!r.duo?.alt;
@@ -698,13 +698,12 @@ function orderHud(r){
    heat.style.background=q>=HOT_QUALITY?'var(--aqua)':q>=72?'var(--yellow)':'#ff6956'
   }
  }
- combo.hidden=!r.chain||!r.chainTime||!!r.hold||!!r.encounter;
+ combo.hidden=focus||!r.chain||!r.chainTime||!!r.hold||!!r.encounter;
  if(!combo.hidden){
   setText(chainText,'×'+r.chain);chainBar.style.transform='scaleX('+r.chainTime/(r.chainWindow||r.chainLimit)+')'
  }
 }
-function hud(t){
- orderHud(ride);
+function hud(t,brakeHeld){
  album.step(ride);
  let r=ride,secs=Math.ceil(r.time);
  if(!r.free){
@@ -728,7 +727,6 @@ function hud(t){
  if(road.length>(innerWidth<=375?12:18))road=road.replace(/^Piazzale /,'P.le ').replace(/^Lungomare /,'L.mare ').replace(/^Piazza /,'P.za ').replace(/^Corso /,'C.so ').replace(/^(Via|Viale|C.so|L.mare|P.le) ([A-Z])[a-z]+ /,'$1 $2. ');
  setText($('#road'),braking?'≈ '+speedAdvice+' km/h':road);
  const tooFast=!!braking&&r.v>safe+1;
- $('#nav').classList.toggle('braking',tooFast);
  if(t-minimapAt>(stage.cpu?150:86)){
   if(!radarCenter||dist(r,radarCenter)>68){radarCenter={x:r.x,z:r.z};near=net.nearby(r,3).filter(e=>!e.rev||e.a.i<e.b.i)}
   drawMap($('#mini'),data,r,{...cartography,mini:true,near:near.includes(r.e)||near.includes(r.e.rev)?near:[...near,r.e],gps:config.guide});minimapAt=t
@@ -736,22 +734,28 @@ function hud(t){
  let dx=r.goal?r.goal.x-r.x:0,dz=r.goal?r.goal.z-r.z:0;
  let approaching=r.range<=STOP_RADIUS||dx*Math.sin(r.heading)-dz*Math.cos(r.heading)>0;
  const precise=preciseStop(r),target=precise||STOP_RADIUS;
- let stop=r.range<(precise?2.3:r.bay?4.8:8.5)+r.v*r.v/(2*r.brakes)+r.v*.30||r.range<=target;
- stop=stop&&approaching&&!r.hold&&!r.encounter;
- if(stop&&!firstBrake){firstBrake=true;audio.fx('brake')}
+ // Warn before the braking point, without telling the rider to stop outside the bay.
+ const approach=approaching&&!r.hold&&!r.encounter;
+ const brakeAt=max(target,(precise?2.3:r.bay?4.8:8.5)+r.v*r.v/(2*r.brakes)+r.v*.30);
+ const stop=approach&&r.range<=brakeAt;
+ const slowing=approach&&r.v>5&&r.range<=brakeAt+r.v*.92&&(!notify||turn.m>r.range-5);
+ $('#nav').classList.toggle('braking',tooFast||slowing||stop);
+ if((slowing||stop)&&!firstBrake){firstBrake=true;audio.fx('brake')}
  const overtake=r.draftSide||r.passSide;
  $('#left').classList.toggle('passing',overtake===-1&&!coach&&!braking&&!stop);
  $('#rightKey').classList.toggle('passing',overtake===1&&!coach&&!braking&&!stop);
  $('#gas').classList.toggle('hint',!r.move&&!r.hold);
  $('#brake').classList.toggle('hint',stop||tooFast);
- $('#speed').classList.toggle('warn',tooFast);
+ $('#speed').classList.toggle('warn',tooFast||slowing||stop);
  missed=!free&&!approaching&&r.range<41;
  teach(r,stop,curve&&(tooFast||turn.m<=8),turn);
+ orderHud(r,stop||slowing||tooFast||!!coach);
  let hint='',tone='';
  const light=r.move&&r.light;
  const red=light&&light.color==='red'&&light.m<min(43,max(16,r.v*r.v/(2*r.brakes)+r.v+12));
  if(stop&&inBay(r)&&r.v<3){hint='Sosta gratis ✓';tone='good'}
- else if(stop){hint=r.v<1.6?(r.park?'✓':'Lascia il gas'):coach==='brake'?'':'Frena!';tone='alert'}
+ else if(stop){hint=r.v<1.6?(r.park?'✓':'Lascia il gas'):brakeHeld||coach==='brake'?'':'Frena!';tone='alert'}
+ else if(slowing&&!r.hint&&!coach){hint='Lascia il gas';tone='alert'}
  else if(coach.startsWith('bay'))hint='';
  else if(r.bay&&approaching&&r.range<74&&r.range>target&&!r.hint){hint='P blu · Sosta gratis';tone='parking'}
  else if(r.range<23&&approaching&&r.v<2)hint='Ancora '+metric(r.range-target);
@@ -801,7 +805,7 @@ function frame(time){
   }
   if(!modal){
    if(sprint)sprint.track(ride);
-   audio.motor(ride.v,ctrl.gas,!ride.encounter&&!ride.hold,ctrl.brake,ride.boost>0);hud(time);
+   audio.motor(ride.v,ctrl.gas,!ride.encounter&&!ride.hold,ctrl.brake,ride.boost>0);hud(time,ctrl.brake);
    avg+=min(delta,.25);frames++;
    if((frames>=34||stage.cpu&&frames>=6&&avg/frames>.10)&&time-lastResize>1700){
     let fps=frames/avg;avg=0;frames=0;
