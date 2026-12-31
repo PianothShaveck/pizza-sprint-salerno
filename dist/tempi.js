@@ -45,15 +45,23 @@ export function deliveryLimit(r){
  for(const e of route)if(e.w<5.4)narrow+=e.l
  if(first?.w<5.4)narrow-=first===r.e?r.s:r.e.l-r.s
  const pace=replay?14.1:13.5,margin=replay?10:11
- const road=r.initial/pace+Math.min(18,r.turns)*(replay?1.55:1.75)+narrow/85
+ const turns=Math.min(18,r.turns)
+ const road=r.initial/pace+turns*(replay?1.55:1.75)+narrow/85
  // Both addresses must be reachable before the same deadline, even
  // if the rider visits the more distant one first.
  const driving=r.duo?.alt?r.duo.firstDrive:road
  const allowance=margin+(r.done===0?1:0)+(r.meet===r.done?4:0)
  // The first Centro route is entirely one-way. A missed turn by the
  // pier adds a 436 m loop before the rider can enter Via dei Mercanti.
- const orientation=r.zone===1&&!r.roundIndex&&!r.done?maxOrientation:missedTurn(r,pace,margin)
- return Math.ceil(driving+allowance+orientation)
+ const centro=r.zone===1&&!r.roundIndex
+ const orientation=centro&&!r.done?maxOrientation:missedTurn(r,pace,margin)
+ const quoted=Math.ceil(driving+allowance+orientation)
+ if(!r.done||centro||orientation||r.duo||r.daily||r.zone>=7||!r.goal)return quoted
+ // Trim only time left over on short district legs. Allow a 36 km/h
+ // cruise, four seconds to launch and stop, a second per turn, time
+ // to line up with a parking bay and the full alley allowance.
+ const cruise=Math.ceil(r.initial/10+4+turns+(r.meet===r.done?2:0)+narrow/85)
+ return Math.min(quoted,Math.max(cruise,quoted-Math.floor(quoted*.15)))
 }
 
 // Only a fast collision needs recovery time. A kerb graze, a pothole

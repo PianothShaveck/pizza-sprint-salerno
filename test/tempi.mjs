@@ -19,6 +19,17 @@ assert(deliveryLimit({...base,turns:6})>standard)
 assert(deliveryLimit({...base,roundIndex:1})<standard)
 assert.equal(deliveryLimit({...base,roundIndex:3,daily:true}),standard)
 assert.equal(deliveryLimit({...base,free:true}),Infinity)
+// A short standard leg still leaves time to line up with the bay.
+// The first pickup, debut in Centro, difficult links and double orders
+// keep the full quote. The standard scooter needs at least 24 seconds
+// for 240 m at a steady 36 km/h, before starting and braking.
+const short={...base,goal:{},done:2,turns:1,initial:240}
+assert.equal(deliveryLimit(short),29)
+assert.equal(deliveryLimit({...short,meet:2}),31)
+for(const variant of [{done:0},{zone:1},{initial:680},{duo:{alt:null}},{daily:true},{zone:zones.length}]){
+ const ride={...short,...variant}
+ assert.equal(deliveryLimit(ride),deliveryLimit({...ride,goal:null}))
+}
 const e={w:4.6,l:500}
 assert(deliveryLimit({...base,route:[e],e,s:100})>standard)
 assert.equal(deliveryLimit({...base,route:[e],e,s:100}),deliveryLimit({...base,route:[e],e:{l:500},s:400}))
@@ -77,10 +88,12 @@ function collect(zone,index,leg,seed=827){
 }
 function take(exit){
  const r=detour,driver=new Driver(),{done,goal,limit}=r
- // Same distance, bends, narrow links and parking, without a GPS suffix.
- const original=deliveryLimit({...r,goal:null})
- assert(limit>=original&&limit<=original+20)
- if(r.duo)assert.equal(limit,original)
+ // Compare only the missed-turn allowance. If a short leg already has
+ // a tighter deadline, retain it on both sides of the comparison.
+ const quote=deliveryLimit({...r,goal:null}),original=Math.min(limit,quote)
+ assert(limit>=quote-Math.floor(quote*.15))
+ assert(limit<=quote+20)
+ if(r.duo)assert.equal(limit,quote)
  if(exit){
   const i=r.route.findIndex(e=>e.b===exit.a)
   assert(i>=0)

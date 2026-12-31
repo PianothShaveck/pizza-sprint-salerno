@@ -3,15 +3,23 @@
 import {Ride,streets,field,rng,zones} from '../dist/corsa.js'
 import {itinerary} from '../dist/itinerari.js'
 import {quality,HOT_QUALITY} from '../dist/ordini.js'
+import {deliveryLimit} from '../dist/tempi.js'
 import {load,Driver} from './driver.mjs'
 import {preventivo} from './pilota.mjs'
 
 const net=streets(load('salerno')),ground=field(load('relief')),events=[]
-let score,oldLimit,penalty
+let score,oldLimit,penalty,trim
 const r=new Ride(net,ground,(name,payload)=>{
   if(name==='collect')events.push(payload)
   else if(name==='drop'){
     score.left.push(r.time);score.limit.push(r.limit)
+    // Same controls and traffic. Count completed legs that would have
+    // expired under a uniform cut rounded down to whole seconds.
+    const quoted=r.limit+trim
+    if(trim)score.trimmed++
+    score.secondsTrimmed+=trim
+    if(r.time+trim<=Math.floor(quoted*.15))score.lost15++
+    if(r.time+trim<=Math.floor(quoted*.20))score.lost20++
     // Counterfactual budget on the same streets and recorded driving
     // time. This is not a second run with the older traffic model.
     const elapsed=r.limit-r.time-penalty
@@ -38,7 +46,7 @@ const groups=process.argv.includes('--andature')?[10,12,14].map(speed=>({speed})
 for(const {replay,speed} of groups)for(const active of [false,true]){
   const totals=[],failed=[],kinds={},series={},delta=[],collisions=[],chains=[]
   score={left:[],oldLeft:[],limit:[],grade:[],kitGrade:[],hot:0,kitHot:0,
-    penalty:0,offers:0,walk:0,stars:0,oldCold:0,cold:0}
+    penalty:0,offers:0,walk:0,stars:0,oldCold:0,cold:0,trimmed:0,secondsTrimmed:0,lost15:0,lost20:0}
   for(let run=0;run<(speed?3:5);run++)for(let zone=0;zone<zones.length;zone++){
     const seed=speed?827:827+run,index=speed?run:replay?run+1:0
     r.random=rng(seed);r.intro=false;r.roundIndex=index;r.offerDouble=index%2===1
@@ -47,6 +55,9 @@ for(const {replay,speed} of groups)for(const active of [false,true]){
     for(let i=0;i<hz*300&&!r.finished;i++){
       if(r.encounter)r.resolveParking(true)
       if(!r.hold&&r.goal!==driver.goal){
+        // The original quote exceeds today's limit only on short legs.
+        // Longer one-way budgets stay intact in this comparison.
+        trim=Math.max(0,deliveryLimit({...r,goal:null})-r.limit)
         oldLimit=r.duo?.alt?Math.ceil(24+r.duo.firstDrive*1.48):
           Math.round(27+r.initial/9.3+Math.min(18,r.turns)*2.7)
         penalty=0
@@ -72,6 +83,8 @@ for(const {replay,speed} of groups)for(const active of [false,true]){
     mediaCent:mean(totals),incrementoCent:mean(delta),massimoCent:Math.max(0,...totals),
     urti:mean(collisions),serieMiglioreMedia:mean(chains),
     treStelle:score.stars,limiteMedio:mean(score.limit),residuoMedio:mean(score.left),
+    tratteRidotte:score.trimmed,secondiRidotti:score.secondsTrimmed,
+    arriviPersiConTaglio15:score.lost15,arriviPersiConTaglio20:score.lost20,
     residuoVecchiaFormula:mean(score.oldLeft),raffreddamento:score.cold,vecchiaFormula:score.oldCold,
     penalitaUrtiSec:score.penalty,alPiano:score.walk+'/'+score.offers,
     qualita:mean(score.grade),qualitaTermico:mean(score.kitGrade),

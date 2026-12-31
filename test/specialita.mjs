@@ -94,7 +94,11 @@ function tow(installed,draft=true){
  pad.down(1,'gas',0)
  let pressed,ready,pulled,boosted
  for(let i=0;i<60*15&&!r.passes&&!r.crashes;i++){
-  if(!boosted&&r.odometer>=(draft?40:20))boosted=r.turbo()
+  if(!boosted&&r.odometer>=(draft?40:14)){
+   // The wider slipstream already reaches full strength by metre 20.
+   if(!draft)assert(r.draft<1)
+   boosted=r.turbo()
+  }
   if(!pressed&&r.odometer>=11){pad.down(2,'left',0);pressed=r.seconds}
   if(pressed&&r.seconds-pressed>=.25)pad.up(2)
   if(!ready&&(draft?r.draftSide:r.odometer>25))ready=r.seconds
