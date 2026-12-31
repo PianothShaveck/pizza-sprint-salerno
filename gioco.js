@@ -373,7 +373,7 @@ function openPanel(mode){
   title.textContent='Mappa e crediti';
   content='<div class="about">© <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Dati del 29 dicembre 2026 via Geofabrik. <a download href="salerno.json">Mappa adattata</a> distribuita con licenza <a target="_blank" rel="noopener" href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>.<p>Il gioco segue la rete percorribile del comune di Salerno. Edifici, traffico e percorsi sono adattati al gioco. Ordini, clienti e incontri coi parcheggiatori sono di fantasia. Le pizzerie sono punti sulla mappa e non sono affiliate al gioco. Non usare per la navigazione.</p>Rilievo ricampionato e filtrato da Tarquini S., I. Isola, M. Favalli, A. Battistini, G. Dotta (2023). <a target="_blank" rel="noopener" href="https://doi.org/10.13127/tinitaly/1.1">TINITALY 1.1</a>, INGV. <a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.<p><a target="_blank" href="./three-LICENSE.txt">Three.js</a> · '+['Lobster','Racing Sans One','Barlow Condensed','Nunito Sans'].map(n=>'<a target="_blank" href="./'+n.replaceAll(' ','-').toLowerCase()+'-LICENSE.txt">'+n+'</a>').join(' · ')+'</p></div>'
  }else if(mode==='pause'){
-  title.textContent='Pausa';
+  title.textContent='Pausa';card.className='pauseCard';
   content='<div class="row">'+icon('map')+'<span>'+safeRound()+'</span><b>'+(free?metric(ride.odometer):euro(ride.money))+'</b></div>'+
    (ride.job?'<div class="orderInfo"><b>'+ride.customer.order+' · '+ride.customer.name+'</b><p>'+ride.job.help+' +'+euro(ride.job.prize)+'</p></div>':'')+
    (sprint?.best?row('ghost','Il tuo fantasma','clock',icon(config.ghost?'on':'off')):'')+(free?'':account()+'<p class="center">Calda da '+HOT_QUALITY+'% · +'+euro(HOT_BONUS)+(sprint?'<br>Record con tre pizze calde':'<br>★★ 72% · ★★★ 91%, massimo un urto e almeno una richiesta riuscita')+'</p>')+(!inWorkshop()?'':row('garage','Officina','spanner','<b>'+euro(config.bank)+'</b>'))+row('album','Cartoline','picture','<b>'+album.progress+'</b>')+row('options','Opzioni e comandi','settings')+row('restart','Ricomincia','restart')+
@@ -595,7 +595,7 @@ for(const button of keyCaps){
  button.onpointerdown=e=>{
   const key=button.dataset.key;
   if(modal||state!=='ride'||ride.encounter)return;
-  if(ride.hold&&ride.done===3){ride.step(ride.hold);return}
+  if(ride.hold&&ride.done===3){if(key==='gas')ride.step(ride.hold);return}
   if(ride.hold>0){
    if(key!=='gas'||!ride.depart())return;
    launchAt=performance.now()+240
@@ -667,7 +667,7 @@ const lessons={
  gps:['#radar','Tocca la mappa per deviare','Strada libera · M apre la mappa'],
  turbo:['#power','Turbo · Scorri ↑ sul gas','Maiusc per lo scatto'],
  brake:['#brake','Frena sul rosso','Spazio · Fermati nella zona'],
- curve:['#brake','Frena prima della curva','Spazio prima della curva'],
+ curve:['#brake','Frena in piega · Poi gas','Spazio in piega · Poi ↑'],
  turnL:['#left','Tieni ← per svoltare','Tieni ← per svoltare'],
  turnR:['#rightKey','Tieni → per svoltare','Tieni → per svoltare'],
  back:['#uturn','Da fermo puoi invertire','Premi U per invertire'],
@@ -759,7 +759,15 @@ function orderHud(r,focus){
  if(!r.free){
   let q=r.quality;
   setText(condition,q<100?q+'%':'');
-  $('#batch').classList.toggle('stacked',!!r.maxi&&!r.maxi.lost);
+  const stacked=!!r.maxi&&!r.maxi.lost;
+  const batch=$('#batch');
+  batch.classList.toggle('stacked',stacked);
+  if(stacked){
+   const balance=String(Math.round(100*(1-r.maxi.strain))/100);
+   if(batch.dataset.balance!==balance){
+    batch.dataset.balance=balance;batch.style.setProperty('--balance',balance)
+   }
+  }
   $('#batch').classList.toggle('unstable',!!r.maxi&&!r.maxi.lost&&r.maxi.strain>.28);
   if(heat.dataset.q!==String(q)){
    $('#batch').classList.toggle('hot',q>=HOT_QUALITY);
@@ -814,6 +822,8 @@ function hud(t,brakeHeld){
  $('#left').classList.toggle('passing',overtake===-1&&!coach&&!braking&&!stop);
  $('#rightKey').classList.toggle('passing',overtake===1&&!coach&&!braking&&!stop);
  $('#gas').classList.toggle('hint',!r.move&&!r.hold);
+ $('#gas').classList.toggle('kickReady',r.kick>0&&!r.pulling&&!r.boost&&!r.hold);
+ $('#brake').classList.toggle('loaded',Math.abs(r.corner?.loaded||0)>=.082&&!r.hold);
  $('#brake').classList.toggle('hint',stop||tooFast);
  $('#speed').classList.toggle('warn',tooFast||slowing||stop);
  missed=!free&&!approaching&&r.range<41;

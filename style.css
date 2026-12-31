@@ -118,7 +118,7 @@ h1{font:1.95rem/1.15 Race;letter-spacing:-.025em;margin:0}p{margin:8px 0 12px;li
 @media(max-width:374px){
  :root{--edge:9px;--d:42px}
  #launch{gap:10px}.disc.large{width:46px;height:46px}.primary{min-width:152px;font-size:1.6rem;padding:13px 20px}
- #steer,#pedals{gap:6px}.key{width:14vw}#pedals .key{width:max(44px,13vw)}
+ #steer,#pedals{gap:10px}.key{width:max(48px,14vw)}#pedals .key{width:max(48px,13vw)}
  #speed{width:18vw;padding-top:14px;bottom:calc(var(--bottom) + 9px)}#speed strong{font-size:1.56rem}
 }
 @media(max-height:550px){
@@ -598,3 +598,12 @@ h1{font:1.95rem/1.15 Race;letter-spacing:-.025em;margin:0}p{margin:8px 0 12px;li
  #kick{left:var(--edge);max-width:37vw;text-align:center;line-height:1.13;
   padding:4px 8px;font-size:clamp(.89rem,4vw,1.25rem);border-radius:14px}
 }
+
+/* Keep the exit within thumb reach even with a long receipt. */
+#card.pauseCard .end{position:sticky;bottom:-9px;z-index:1;background:linear-gradient(transparent,#112844 14%);padding-top:5px}
+#card.pauseCard .end .primary{margin-block:5px 8px}
+#batch.stacked::before{content:'';position:absolute;top:2px;left:12%;width:76%;height:4px;background:var(--yellow);border-radius:4px;transform-origin:left;transform:scaleX(var(--balance,1))}
+#batch.stacked.unstable::before{background:white}
+#pedals #brake.loaded,#pedals #gas.kickReady{outline:3px solid var(--aqua);outline-offset:2px;box-shadow:0 0 17px #42fadaaa}
+#pedals #gas.kickReady i{background:none;display:grid;place-items:center}
+#pedals #gas.kickReady i::before{content:'↑';font:bold 2rem/1 sans-serif;color:#522a07}
