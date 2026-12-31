@@ -26,10 +26,16 @@ const caches={
     files,
     async keys(){return [...files.keys()].map(url=>({url}))},
     async match(url){reads++;if(files.has(url))return new Response(files.get(url))},
+    async put(url,response){
+     assert.equal(url,root+'index.html')
+     assert.match(response.headers.get('Content-Type'),/^text\/html/)
+     files.set(url,await response.text())
+    },
     async addAll(requests){
      downloads++
      if(fail)throw Error('HTTP 503')
      for(const req of requests){
+      assert.notEqual(req.url,root+'index.html')
       assert.equal(req.mode,'same-origin');assert.equal(req.redirect,'error')
       assert(names.some(file=>req.url===root+file))
       files.set(req.url,mixed&&req.url===root+'gioco.js'?'altro':release)
@@ -46,6 +52,7 @@ function worker(version){
  const rev=hash.digest('hex').slice(0,16),handlers={}
  const self={registration:{scope:root},clients:{async claim(){}},addEventListener(type,fn){handlers[type]=fn}}
  const js=source('offline.js').replace(/^const revision=.*$/m,"const revision='"+rev+"'")
+  .replace(/^const entryPage=.*$/m,()=> 'const entryPage='+JSON.stringify(version))
   .replace(/^const assets=.*$/m,'const assets='+JSON.stringify(names))
  runInNewContext(js,{self,navigator:{locks},caches,crypto,URL,Request,Response,Blob,
   async fetch(){network++;return new Response('online')}})
