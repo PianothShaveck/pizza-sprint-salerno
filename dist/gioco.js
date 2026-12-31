@@ -6,6 +6,7 @@ import {Controls,codes} from './comandi.js'
 import {Ride,STOP_RADIUS,streets,field,zones,nearbyOrders,abs,min,max,dist,clamp} from './corsa.js'
 import {HOT_QUALITY,HOT_BONUS} from './ordini.js'
 import {inBay} from './sosta.js'
+import {Effects} from './effetti.js'
 import {Stage} from './scena.js'
 import {Sound} from './audio.js'
 import {icon,prepIcons,metric,euro,drawMap} from './ui.js'
@@ -54,6 +55,7 @@ const safeRound=()=>roundName().replaceAll('&','&amp;').replaceAll('<','&lt;').r
 ride.assist=config.assist;ride.tune=config.tune;
 progress.value=82;await paintProgress();
 await stage.init($('#world'),ride,data,Y);stage.far=config.far;stage.light(config.dusk);
+stage.effects=new Effects(stage,config);
 function equip(){
  ride.setup=bikes[config.bike];
  stage.bike.userData.paint(ride.setup.colors)
@@ -94,7 +96,7 @@ function clearMeeting(){
  $('#parking').hidden=true;$('#hud').classList.remove('meet','drop');$('#gain').textContent=''
 }
 function start(){
- clearMeeting();album.reset();
+ clearMeeting();album.reset();stage.effects.reset();
  $('#albumMeter').hidden=!free;
  result=null;ride.roundIndex=config.wins[recordId()]||0;
  ride.intro=config.school<9;ride.reset(shop>=0?7:zone,free,free?origin:null,shop>=0?orders:null);ride.assist=config.assist;
@@ -114,11 +116,12 @@ function flash(s,ms=1450,tone=''){
  prompt=s;until=performance.now()+ms;$('#flash').textContent=s
 }
 function signal(k,value){
- if(k==='turn'){stage.theta=ride.heading;return}
+ if(k==='turn'){stage.lastTurn=stage.t;return}
  if(k==='via'){flash('Tappa raggiunta');return}
  if(k==='turbo'){audio.fx('turbo');usedPower=true;return}
  if(k==='collect'){
   const {kind,amount,chain}=value;
+  stage.effects.burst(kind);
   audio.fx(kind==='turbo'?'bonus':kind,chain);
   const title=({pass:'Sorpasso',dodge:value.close?'A pelo!':'Schivata',curve:'Piega',turbo:'Carico!',bonus:'Bonus'})[kind]||'Bonus';
   reward((kind==='bonus'&&!free?'':title)+(!free&&amount?' +'+euro(amount):''));return
@@ -156,7 +159,7 @@ function signal(k,value){
  }
  const impacts={bump:'Tamponamento',curb:'Marciapiede',buca:'Buca',lavori:'Barriera',incidente:'Incidente'};
  if(impacts[k]){
-  audio.fx('bump');stage.shake=.66;$('#crash').classList.add('hit');setTimeout(()=>$('#crash').classList.remove('hit'),140);
+  stage.effects.burst(k);audio.fx('bump');stage.shake=stage.effects.reduced?0:.66;$('#crash').classList.add('hit');setTimeout(()=>$('#crash').classList.remove('hit'),140);
   if(config.sound&&phone&&navigator.userActivation?.hasBeenActive)navigator.vibrate?.(35);
   flash(impacts[k]+(free?'':' · Pizza '+ride.quality+'%'),940,'alert')
  }
@@ -535,6 +538,8 @@ function hud(t){
  let stop=r.range<(precise?2.3:r.bay?4.8:8.5)+r.v*r.v/(2*r.brakes)+r.v*.30||r.range<=target;
  stop=stop&&approaching&&!r.hold&&!r.encounter;
  if(stop&&!firstBrake){firstBrake=true;audio.fx('brake')}
+ $('#left').classList.toggle('passing',r.passSide===-1&&!coach&&!braking&&!stop);
+ $('#rightKey').classList.toggle('passing',r.passSide===1&&!coach&&!braking&&!stop);
  $('#gas').classList.toggle('hint',!r.move&&!r.hold);
  $('#brake').classList.toggle('hint',stop||!!braking&&r.v>safe+.6);
  $('#speed').classList.toggle('warn',!!braking&&r.v>safe+.6);
@@ -547,7 +552,7 @@ function hud(t){
  else if(r.range<23&&approaching&&r.v<2)hint='Ancora '+metric(r.range-target);
  else if(missed)hint=r.v>=2?'Casa superata · Frena':coach?'':'Inverti';
  else if(r.wrong){hint='Contromano';tone='alert'}
- else if(braking&&r.v>safe+1){hint='Rallenta · '+speedAdvice+' km/h';tone='alert'}
+ else if(braking&&r.v>safe+1&&!coach){hint='Rallenta';tone='alert'}
  else if(r.hint&&r.hint.m<max(19,r.v*2.15)){
   hint=({buca:'Buca',lavori:'Lavori',incidente:'Incidente'})[r.hint.kind]+' · '+metric(r.hint.m);tone='alert'
  }
