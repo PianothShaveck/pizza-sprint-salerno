@@ -154,6 +154,11 @@ export class Sound{
    v.gain.setValueAtTime(.0001,t);v.gain.exponentialRampToValueAtTime(gain,t+.007);
    v.gain.exponentialRampToValueAtTime(.0001,t+length);o.start(t);o.stop(t+length+.01)
   };
+  if(k==='sirena'||k==='pattuglia'){
+   const n=k==='sirena'?4:2;
+   for(let i=0;i<n;i++){const f=i%2?606:771;ping(f,f,.235,.085,.23*i,'triangle')}
+   return
+  }
   if(k==='bump'){this.burst(.31,720,.74);ping(145,30,.32,.55,0,'triangle');return}
   if(k==='turbo'){this.burst(.76,1630,.31);ping(98,480,.59,.22);return}
   if(k==='pass'||k==='dodge'||k==='curve'){

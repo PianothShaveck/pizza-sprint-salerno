@@ -1,3 +1,4 @@
+import {register,hasPass,entryCost} from './tessera.js'
 import {restore,saveKey,buy,parts,tierPrices,skills} from './carriera.js'
 
 // Each tab contributes only the progress since its last read. A record is
@@ -25,6 +26,7 @@ function merge(base,local,next){
  // Separate earnings and one-off rentals from permanent purchases, then
  // replay only upgrades still missing and affordable on the latest balance.
  let delta=local.bank-base.bank
+ for(let i=0;i<7;i++)if(hasPass(local,i)&&!hasPass(base,i))delta+=entryCost
  for(const [i,level] of local.tune.entries()){
   for(let n=base.tune[i];n<level;n++)delta+=parts[i][3]*tierPrices[n]
   next.tune[i]=Math.max(base.tune[i],next.tune[i])
@@ -34,6 +36,10 @@ function merge(base,local,next){
  for(const [i,level] of local.tune.entries()){
   for(let n=next.tune[i];n<level;n++)if(!buy(next,i))break
  }
+ for(let i=0;i<7;i++)if(hasPass(local,i))register(next,i)
+ next.crowns|=local.crowns&next.entries
+ if(next.crowns===127&&(local.livery!==base.livery||base.crowns!==127&&local.crowns!==base.crowns))next.livery=true
+ if(base.livery&&!local.livery)next.livery=false
  Object.assign(next.kits,base.kits)
  for(const {key,cost} of skills){
   if(local.kits[key]&&!next.kits[key]&&next.bank>=cost){next.bank-=cost;next.kits[key]=true}

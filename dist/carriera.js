@@ -90,7 +90,7 @@ export function earnStars(cfg,id,ride){
 const int=(n,cap=1e9)=>Number.isSafeInteger(n)&&n>=0?Math.min(n,cap):0;
 export function restore(raw){
  const cfg={sound:true,music:true,oneHand:false,leftHand:false,bigKeys:false,dusk:false,rain:false,assist:true,far:false,stars:{},best:{},wins:{},played:false,
-  mastery:{},kits:{},
+  mastery:{},kits:{},entries:0,crowns:0,livery:false,
   bank:0,tune:[0,0,0,0],guide:true,tourTraffic:true,tourPeople:true,tourGuide:true,ghost:true,school:0,found:{},visits:{},bike:0,deliveries:0,bestChain:0,perfect:0,requests:0};
  let old;
  try{old=JSON.parse(raw)}catch{return cfg}
@@ -102,7 +102,7 @@ export function restore(raw){
  cfg.tune=cfg.tune.map((_,i)=>int(old.tune?.[i],3));
  for(const key of ['best','wins','stars']){
   for(const [id,n] of Object.entries(old[key]||{})){
-   if(/^(?:t?[0-6]|p\d{1,3})$/.test(id))cfg[key][id]=int(n,key==='stars'?3:1e9)
+   if(/^(?:notte|t?[0-6]|p\d{1,3})$/.test(id))cfg[key][id]=int(n,key==='stars'?3:1e9)
   }
  }
  for(const [id,n] of Object.entries(old.visits||{})){
@@ -117,6 +117,9 @@ export function restore(raw){
   if(count)cfg.mastery[s.key]=count;
   if(count===s.target&&old.kits?.[s.key]===true)cfg.kits[s.key]=true
  }
+ cfg.entries=cfg.entries<=127?cfg.entries:0;
+ cfg.crowns=cfg.crowns<=127?cfg.crowns&cfg.entries:0;
+ cfg.livery=cfg.livery&&cfg.crowns===127;
  if(!unlocked(cfg,bikes[cfg.bike]))cfg.bike=0;
  return cfg
 }

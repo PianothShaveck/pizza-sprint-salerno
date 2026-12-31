@@ -107,6 +107,12 @@ export function newOrder(r){
  return {customer,job:{kind,label:kind==='time'?'Entro '+deadline+' s':label,prize,target,start,deadline,help:help.replace('{s}',deadline),progress:0,last:r.odometer}}
 }
 
+function stairs(r,time){
+ // The walk is made outside the insulated rack. A nearby patrol can
+ // clear the bay while the other boxes stay on the scooter.
+ return r.done===r.meet&&!r.patrolShift?Math.max(0,r.time-time)*.35:0
+}
+
 function achieved(r,time){
  const j=r.job;
  if(quality(r,time)<50)return false;
@@ -147,7 +153,7 @@ export function objective(r){
 export function quality(r,time=r.time){
  if(r.free)return 100;
  // Apply the kit only to heat loss. A dented pizza stays dented.
- const cold=cooling(r,time)*coolingScale(r);
+ const cold=(cooling(r,time)+stairs(r,time))*coolingScale(r);
  return Math.max(0,Math.round(100-r.damage-cold))
 }
 
@@ -182,7 +188,8 @@ export function parking(r){
  // Compress walking time for the game, particularly in the hills.
  const metres=r.goal.parking;
  const fee=r.zone===1||metres>250?120:100;
- const wait=walkingTime(metres);
+ const report=!!r.patrolShift
+ const wait=report?3:walkingTime(metres);
  const pay=receipt(r,fee)
- return {age:0,fee:pay?.fee??fee,wait,pay,walk:receipt(r,0,wait)}
+ return {age:0,fee:pay?.fee??fee,wait,pay,walk:receipt(r,0,wait),report}
 }

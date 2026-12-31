@@ -2,7 +2,11 @@ import {train,buySkill,canBuySkill,activeSkill,buy,price,parts,bikes,unlocked,ea
 import {profile} from './profilo.js'
 import {garage,summary} from './officina.js'
 import {offlineLabel,toggleOffline} from './archivio.js'
-import {canHire,hireRack,PREMIUM,HIRE} from './maxi.js'
+import {nightOrders,cameo,lineFor,nightLine} from './notte.js'
+import {entry,trophyShelf,preview,award} from './torneo.js'
+import {prove,obiettivo} from './coppa.js'
+import {cupCount,hasPass,register,winCup} from './tessera.js'
+import {canHire,hireRack,PREMIUM,HIRE,loadStack} from './maxi.js'
 import {mapGestures,mapScale} from './mappa.js'
 import {preciseStop} from './specialita.js'
 import {Look} from './sguardo.js'
@@ -28,8 +32,9 @@ import {icon,prepIcons,metric,euro,drawMap} from './ui.js'
 
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const {config,save,sync}=profile();
+let cup=null,cupZone=0,cupBack='',firstCup=false;
 let bikeTab=false,result=null,reserved=false;
-const extraReady=()=>reserved&&!free&&!sprint&&!ride.bundle&&canHire(config);
+const extraReady=()=>reserved&&!cup&&!free&&!sprint&&!ride.bundle&&canHire(config);
 const pad=new Controls();
 guardPedals(document);
 let launchAt=0;
@@ -69,7 +74,7 @@ const places=[...new Map(data.pizzerie.filter(p=>p[2]).map(p=>[p[2],net.near(p)]
 let shop=-1,orders=null,daily=null,sprint=null,openClass=false,trial=null;
 const stock=()=>!!sprint&&!sprint.open;
 let retryRun=null;
-const canSetRain=()=>!trial&&(state==='home'||ride.free||!sprint&&!ride.done&&!ride.move&&!(ride.intro&&ride.zone===0));
+const canSetRain=()=>!trial&&!cup&&(state==='home'||ride.free||!sprint&&!ride.done&&!ride.move&&!(ride.intro&&ride.zone===0));
 const inWorkshop=()=>state!=='ride'||ride.finished||free||!sprint&&!ride.move&&!ride.hold&&!ride.encounter;
 const dayEntry=()=>{
  const challenge=dailyChallenge(net,places);if(!challenge)return '';
@@ -95,8 +100,8 @@ function dayScore(){
  const text=sprint.hot<3?sprint.hot+'/3 calde':sprint.record?sprint.saved?'Record di oggi':'Record non salvato':'Record '+clock(sprint.best.time);
  return '<p class="center trial">'+(sprint.medal?awards[sprint.medal]+' · ':'')+clock(sprint.time??ride.seconds)+' · '+text+'</p>'
 }
-const roundName=()=>daily?sprint?.open?'Sprint Open':'Sprint di serie':free?'Giro libero':shop>=0?places[shop][0]:zones[zone][0];
-const recordId=()=>activePlan?'t'+zone:shop>=0?'p'+shop:zone;
+const roundName=()=>ride.night?'Turno di notte':daily?sprint?.open?'Sprint Open':'Sprint di serie':free?'Giro libero':shop>=0?places[shop][0]:zones[zone][0];
+const recordId=()=>ride.night?'notte':activePlan?'t'+zone:shop>=0?'p'+shop:zone;
 const safeRound=()=>roundName().replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 ride.assist=config.assist;ride.tune=config.tune;
 progress.value=82;await paintProgress();
@@ -119,9 +124,9 @@ const nextSky=()=>shop>=0?'':['dusk','rain','','dusk','','rain',''][zone];
 function weather(){
  // Conditions stay fixed during a paid order. Disable the optional
  // shower for a new player's first lesson and the shared daily course.
- const dusk=config.dusk||forecast==='dusk';
+ const dusk=(!cup&&config.dusk)||forecast==='dusk';
  if(stage.dusk!==dusk){stage.weather(false);stage.light(dusk)}
- ride.wet=audio.wet=(config.rain||forecast==='rain')&&!daily&&!(ride.intro&&ride.zone===0&&!ride.free);
+ ride.wet=audio.wet=(!cup&&config.rain||forecast==='rain')&&!daily&&!(ride.intro&&ride.zone===0&&!ride.free);
  stage.weather(ride.wet);audio.mix()
 }
 weather();
@@ -129,7 +134,8 @@ function equip(){
  const model=stock()?0:config.bike;
  ride.skill=stock()?null:activeSkill(config);
  ride.setup=bikes[model];ride.tune=stock()?[0,0,0,0]:config.tune;
- stage.bike.userData.paint(ride.setup.colors,model)
+ stage.bike.userData.paint(ride.setup.colors,model);
+ stage.bike.userData.cup(cupCount(config),config.livery)
 }
 equip();
 progress.value=96;
@@ -174,14 +180,33 @@ function rackOption(){
 }
 function account(){
  const unpaid=ride.pending>0?'<div class="extra">'+(ride.finished?'Turno incompleto<b>−':'Al 3° cliente<b>')+euro(ride.pending)+'</b></div>':'';
- return '<div class="bill"><div>Consegne<b>'+euro(ride.fares)+'</b></div><div>Mance<b>+'+euro(ride.tips)+'</b></div>'+(ride.bonus?'<div class="extra">Bonus e manovre<b>+'+euro(ride.bonus)+'</b></div>':'')+(ride.maxi?'<div>Portapizze Maxi<b>−'+euro(HIRE)+'</b></div>':'')+(ride.fees?'<div>Parcheggiatore<b>−'+euro(ride.fees)+'</b></div>':'')+unpaid+'</div>'
+ return '<div class="bill"><div>Consegne<b>'+euro(ride.fares)+'</b></div><div>Mance<b>+'+euro(ride.tips)+'</b></div>'+(ride.bonus?'<div class="extra">Bonus e manovre<b>+'+euro(ride.bonus)+'</b></div>':'')+(ride.maxi&&!cup?'<div>Portapizze Maxi<b>−'+euro(HIRE)+'</b></div>':'')+(ride.fees?'<div>Parcheggiatore<b>−'+euro(ride.fees)+'</b></div>':'')+unpaid+'</div>'
+}
+let replies=null;
+function specialDelivery(bill){
+ const who=ride.customer;
+ if(!who.guest&&!who.night)return;
+ const box=$('#cameo'),price=euro(ride.payout);
+ box.hidden=false;
+ box.querySelector('small').textContent=(who.guest?'De Luca · Parodia':who.name)+' · '+bill.quality+'% · +'+price;
+ const line=box.querySelector('strong'),buttons=box.querySelector('div');
+ if(who.guest){
+  replies=lineFor(bill,Math.floor(config.deliveries/33));
+  line.textContent='«'+replies[0]+'»';
+  buttons.innerHTML=[1,2].map(i=>'<button data-act="reply" data-id="'+i+'">'+replies[i][0]+'</button>').join('');
+  ride.hold=9
+ }else{
+  line.textContent='«'+nightLine(ride.done-1,bill.hot)+'»';
+  buttons.innerHTML='<button data-act="skipDrop">Avanti</button>';ride.hold=3.3
+ }
 }
 function clearMeeting(){
+ $('#cameo').hidden=true;replies=null;
  $('#parking').hidden=true;$('#hud').classList.remove('meet','drop');$('#gain').textContent=''
 }
-function start(replay=false,sky='',plan=replay?activePlan:null,shipment=plan?ride.bundle:null){
+function start(replay=false,sky='',plan=replay?activePlan:null,shipment=plan?ride.bundle:null,event=replay?cup:null,night=replay&&ride.night){
  sync();
- activePlan=plan;
+ activePlan=plan;ride.night=!!night;cup=event;ride.cup=!!cup;firstCup=false;
  retryRun=trial=null;$('#again').hidden=true;
  if(!replay)forecast=sky;
  clearMeeting();album.reset();stage.effects.reset();resetReward();
@@ -192,18 +217,24 @@ function start(replay=false,sky='',plan=replay?activePlan:null,shipment=plan?rid
  if(sprint)sprint.targets=obiettivi(net,daily,openClass);
  stage.sprint=sprint;stage.ghostOn=config.ghost;
  equip();
- ride.daily=!!daily;ride.stock=stock();ride.random=daily?rng(daily.seed):null;
- ride.intro=config.school<9&&!daily&&!plan;
- ride.roundIndex=plan?plan.index:daily?daily.roundIndex:replay?ride.roundIndex:config.wins[recordId()]||0;
+ ride.daily=!!daily;ride.stock=stock();ride.random=cup?rng(cup.seed):daily?rng(daily.seed):null;
+ ride.intro=config.school<9&&!daily&&!plan&&!cup&&!night;
+ ride.roundIndex=cup?cup.index:plan?plan.index:daily?daily.roundIndex:replay?ride.roundIndex:config.wins[recordId()]||0;
  if(zone===0&&shop<0&&ride.intro)ride.roundIndex=0;
  // Expose the choice early in Fratte. Vary later rounds without
  // replacing every individual customer request with the same challenge.
- ride.offerDouble=!plan&&!daily&&!ride.intro&&!free&&shop<0&&
+ ride.offerDouble=!night&&!cup&&!plan&&!daily&&!ride.intro&&!free&&shop<0&&
   (ride.roundIndex%2===1||zone===5&&!ride.roundIndex||zone===4&&ride.roundIndex%3===2);
- if(plan)orders=shipment.stops;
+ if(night)orders=nightOrders(net);
+ else if(plan)orders=shipment.stops;
  else if(!free&&shop<0)orders=itinerary(net,zone,ride.roundIndex);
  ride.tourTraffic=config.tourTraffic;ride.tourPeople=config.tourPeople;
+ const completed=Object.values(config.wins).reduce((a,b)=>a+b,0);
+ if(!replay)ride.patrolShift=!!night||!daily&&!ride.intro&&!free&&!cup&&completed%3===1;
+ ride.guestStop=!night&&!cup&&!free&&!daily&&!ride.intro&&!plan?cameo(config.deliveries):-1;
+ if(daily)ride.patrolShift=false;
  ride.reset(shop>=0?7:zone,free,free?tourStart||origin:null,free?null:orders,shipment);ride.assist=config.assist;
+ if(cup?.maxi)loadStack(ride);
  weather();
  if(sprint)sprint.track(ride);
  stage.last=null;stage.look=0;stage.orbit=0;stage.theta=ride.heading;stage.pitch=Math.atan(ride.slope);
@@ -278,7 +309,7 @@ function tourChoice(action,pin,replay){
  show('ride')
 }
 function backHome(){
- activePlan=null;cancelTrack();sync();album.count();
+ clearMeeting();cup=null;ride.cup=ride.night=false;ride.guestStop=-1;ride.patrolShift=false;activePlan=null;cancelTrack();sync();album.count();
  forecast='';
  if(free){
   if(previousShift)({shop,zone,orders}=previousShift);
@@ -301,6 +332,7 @@ function parkingGrade(choice){
 function signal(k,value){
  const learned=!free&&!stock()&&(k==='collect'||k==='drop')?train(config,ride,k,value):null;
  if(k==='turn')return;
+ if(k==='sirena'){audio.fx('sirena');return}
  if(k==='slip'){ride.maxi.lossAt=ride.seconds;audio.fx('late');flash('Maxi perso',1300,'alert');return}
  if(k==='via'){
   if(!trial){flash('Tappa raggiunta');return}
@@ -316,6 +348,7 @@ function signal(k,value){
  if(k==='collect'){
   const {kind,amount,chain}=value;
   if(!free&&!stock()&&(kind==='pass'||kind==='curve'||kind==='dodge'))save();
+  if(kind==='soccorso'){audio.fx('bonus');reward('Via libera!',amount);return}
   if(kind==='slice'){
    stage.effects.burst('bonus');
    audio.fx('bonus',value.count*2);
@@ -328,7 +361,12 @@ function signal(k,value){
  }
  if(k==='finish'||k==='timeout'){
   audio.fx(k==='finish'?'finish':'late');
-  if(k==='finish'&&!sprint){
+  $('#cameo').hidden=true;
+  if(k==='finish'&&cup){
+   if(obiettivo(ride)===cup.target){
+    sync();firstCup=winCup(config,zone);save();equip()
+   }
+  }else if(k==='finish'&&!sprint){
    sync();result=earnStars(config,recordId(),ride);save()
   }
   openPanel(k);return
@@ -340,16 +378,18 @@ function signal(k,value){
  if(k==='parking'){
   resetKeys();audio.fx('tap');prompt='';
   $('#hud').classList.add('meet');$('#parking').hidden=false;
-  $('#line').textContent=value.fee===100?'«Dottò, lo guardo io!»':'«Capo, qui sta sicuro!»';
+  $('.bargain small').textContent=value.report?'Parcheggiatore · Pattuglia vicina':'Parcheggiatore abusivo';
+  $('.bargain .decide').hidden=false;
+  $('#line').textContent=value.report?'«Facciamo presto, dottò!»':value.fee===100?'«Dottò, lo guardo io!»':'«Capo, qui sta sicuro!»';
   $('#fee').textContent='Paga '+euro(value.fee);
   $('#paid').textContent='+'+euro(value.pay.net);$('#paidQuality').textContent=parkingGrade(value.pay);
-  $('#delay').textContent='Al piano · '+value.wait+' s';
+  $('#delay').textContent=(value.report?'Segnala':'Al piano')+' · '+value.wait+' s';
   $('[data-act=walk]').disabled=!value.walk;
   $('#walked').textContent=value.walk?'+'+euro(value.walk.net):'Fuori tempo';
   $('#walkedQuality').textContent=parkingGrade(value.walk);
   const ceiling=choice=>ride.rating(ride.pts+choice.quality+100*(2-ride.done),ride.jobsWon||choice.extra||ride.done<2,ride.bundle?ride.bundle.hot+Number(!!choice.hot)+2-ride.done:undefined);
-  const different=!sprint&&value.walk&&ceiling(value.pay)!==ceiling(value.walk);
-  $('.choiceLabel').textContent=different?'Fine turno · Stelle possibili':
+  const different=!sprint&&!cup&&value.walk&&ceiling(value.pay)!==ceiling(value.walk);
+  $('.choiceLabel').textContent=value.report?'Fai un cenno alla pattuglia':different?'Fine turno · Stelle possibili':
    value.walk&&value.pay.extra&&!value.walk.extra?'Al piano perdi il bonus':
    sprint&&value.walk?(value.pay.hot&&!value.walk.hot?'Al piano perdi il record':'Al piano · +'+value.wait+' s sul cronometro'):
    ride.bundle?'Un solo tempo per le tre pizze':
@@ -367,10 +407,11 @@ function signal(k,value){
   clearMeeting();resetReward();resetKeys();audio.fx('drop');$('#hud').classList.add('drop');
   $('#gain').innerHTML='+'+euro(ride.payout)+'<span>'+ride.customer.name+' · '+value.quality+'%'+(value.extra?' · ★':'')+'</span>'+
    (ride.pending?'<span>Al 3° cliente +'+euro(ride.pending)+'</span>':ride.done===3?'<span>Bonus inclusi</span>':'')+
-   (value.freeParking?'<span>Parcheggio gratis</span>':'')+
+   (value.reported?'<span>Posto liberato</span>':value.freeParking?'<span>Parcheggio gratis</span>':'')+
    (learned?'<span>Officina · '+learned+'</span>':value.maxi?'<span>Maxi +'+euro(PREMIUM)+'</span>':value.skill?'<span>'+value.skill+'</span>':'')+
    (sprint?'<span>'+sprint.hot+'/3 calde · '+clock(ride.seconds)+splitTime(sprint.delta)+'</span>':'');
   $('#hud').classList.toggle('last',ride.done===3);
+  specialDelivery(value);
   config.played=true;config.bank+=ride.payout;
   config.deliveries++;config.bestChain=max(config.bestChain,ride.bestChain);
   if(value.quality===100)config.perfect++;
@@ -422,7 +463,8 @@ function controlsHelp(touch){
   ]],
   ['box','Consegne e mance',[
    ['home','Fermati alla casa','Entro 13 m. Mira al cerchio piccolo per uno stop preciso.'],
-   ['pin','P blu gratis','Frena quando gli angoli diventano verdi. Fuori dalla P puoi pagare o salire al piano. Controlla se perdi il bonus.'],
+   ['pin','P blu gratis','Frena quando gli angoli diventano verdi. Fuori dalla P, salire al piano costa tempo e calore. Se vedi una pattuglia puoi segnalare l’abusivo.'],
+   ['car','Ambulanza','Accosta sul lato indicato, o rallenta se sei già al bordo. Lasciarla passare ricarica il turbo.'],
    ['clock','Calda da 85%','Urti e ritardo rovinano la pizza. Le richieste dei clienti sono facoltative.'],
    ['box','Terzo cliente','La paga base è subito tua. Completa il turno per incassare mance e bonus. Sotto il 50% perdi il premio del cliente e la paga si riduce fino a zero al 20%.'],
    ['clock','Tre al volo','Dopo tre consegne puoi scegliere l’ordine in mappa. Il tempo è unico. Ogni scatola assorbe metà del danno per quella sotto.'],
@@ -468,6 +510,11 @@ function openPanel(mode){
   title.textContent='Giro libero';card.className='tour';
   const p=points[zone],e=p.out.find(link=>link.r[3])||p.out[0];
   tour.open(body,state==='ride',pinOn(e,0));return
+ }
+ if(mode==='cup'||mode==='event'){
+  title.textContent=mode==='cup'?'Coppa di Salerno':zones[cupZone][0];
+  card.className='tournament';
+  body.innerHTML=mode==='cup'?trophyShelf(config):preview(config,cupZone);return
  }
  if(mode==='planner'){
   title.textContent='Tre al volo';card.className='planner';planner.show(body);return
@@ -521,20 +568,20 @@ function openPanel(mode){
   title.textContent='Pausa';card.className='pauseCard';
   content='<div class="row">'+icon('map')+'<span>'+safeRound()+'</span><b>'+(free?metric(ride.odometer):euro(ride.money))+'</b></div>'+
    (free?tourToggles()+row('gps','Mappa e teletrasporto','map')+row('photo','Scatta una foto','cam')+(trial?row('cancelTrack','Ferma cronometro','clock'):''):'')+
-   (ride.job?'<div class="orderInfo"><b>'+ride.customer.order+' · '+ride.customer.name+'</b><p>'+ride.job.help+' +'+euro(ride.job.prize)+'</p></div>':'')+
+   (cup?'<div class="orderInfo"><b>Coppa di Salerno</b><p>'+cup.label+' · '+obiettivo(ride)+'/'+cup.target+'</p></div>':ride.job?'<div class="orderInfo"><b>'+ride.customer.order+' · '+ride.customer.name+'</b><p>'+ride.job.help+' +'+euro(ride.job.prize)+'</p></div>':'')+
    (sprint?.best||trial?.best?row('ghost','Il tuo fantasma','clock',icon(config.ghost?'on':'off')):'')+(free?'':account()+'<p class="center">Calda da '+HOT_QUALITY+'% · +'+euro(HOT_BONUS)+(sprint?'<br>Record con tre pizze calde':ride.bundle?'<br>'+batchOrder(ride.bundle)+' · '+ride.bundle.hot+'/3 calde<br>Un solo tempo. La scatola sotto prende metà danni.<br>★★ due calde · ★★★ tre calde':'<br>★★ 72%, max 4 urti · ★★★ 91%, massimo un urto e almeno una richiesta riuscita')+'</p>')+(!inWorkshop()?'':row('garage','Officina','spanner','<b>'+euro(config.bank)+'</b>'))+row('album','Cartoline','picture','<b>'+album.progress+'</b>')+row('options','Opzioni e comandi','settings')+row('restart','Ricomincia','restart')+
    '<div class="end">'+btn('home','Menu','home')+btn('close','Riprendi','play','primary')+'</div>'
  }else{
   const won=mode==='finish';card.className='resultsCard';
-  title.textContent=won?sprint?(sprint.hot===3?'Tre calde!':'Sprint finito'):ride.bundle?(ride.bundle.hot===3?'Tre calde!':'Tre al volo'):'Turno finito!':'Tempo scaduto';
+  title.textContent=won?cup?obiettivo(ride)===cup.target?'Coppa vinta!':'Prova conclusa':sprint?(sprint.hot===3?'Tre calde!':'Sprint finito'):ride.bundle?(ride.bundle.hot===3?'Tre calde!':'Tre al volo'):'Turno finito!':'Tempo scaduto';
   $('[data-act=close]').hidden=true;
-  content=(won&&!sprint?'<div class="star">'+stars(ride.stars)+'</div>':'')+'<div class="amount">'+euro(ride.money-ride.pending)+'</div><p class="center">'+safeRound()+' · '+ride.done+'/3 · '+metric(ride.odometer)+'</p>'+
-   summary(config,ride,result)+(sprint?'':ratingDetail(ride))+account()+(won&&!ride.bundle&&!sprint?batchEntry(config):'')+row('garage','Officina','spanner','<b>'+euro(config.bank)+'</b>')+(sprint?dayScore():!result?.newBest&&config.best[recordId()]?'<p class="center">Record '+euro(config.best[recordId()])+'</p>':'')+
-   '<div class="end">'+btn('home','Menu','home')+(ride.bundle?btn('restart','Riprova','restart')+btn('planAgain',won?'Altra zona':'Riorganizza','map','primary'):won?btn('restart','Riprova','restart')+(sprint?btn('opposite',sprint.open?'Di serie':'Open','swap','primary'):btn('next',shop>=0?'Nuovi ordini':'Avanti',nextSky()==='rain'?'rain':nextSky()==='dusk'?'moon':'play','primary')):btn('restart','Riprova','restart','primary'))+'</div>'
+  content=(won&&!sprint&&!cup?'<div class="star">'+stars(ride.stars)+'</div>':'')+'<div class="amount">'+euro(ride.money-ride.pending)+'</div><p class="center">'+safeRound()+' · '+ride.done+'/3 · '+metric(ride.odometer)+'</p>'+
+   summary(config,ride,result)+(cup?award(config,ride,firstCup):sprint?'':ratingDetail(ride))+account()+(won&&!ride.bundle&&!sprint&&!cup?batchEntry(config):'')+row('garage','Officina','spanner','<b>'+euro(config.bank)+'</b>')+(cup?'':sprint?dayScore():!result?.newBest&&config.best[recordId()]?'<p class="center">Record '+euro(config.best[recordId()])+'</p>':'')+
+   '<div class="end">'+btn('home','Menu','home')+(cup?btn('restart','Riprova','restart')+btn('cup','Coppa','trophy','primary'):ride.bundle?btn('restart','Riprova','restart')+btn('planAgain',won?'Altra zona':'Riorganizza','map','primary'):won?btn('restart','Riprova','restart')+(sprint?btn('opposite',sprint.open?'Di serie':'Open','swap','primary'):btn('next',shop>=0?'Nuovi ordini':'Avanti',nextSky()==='rain'?'rain':nextSky()==='dusk'?'moon':'play','primary')):btn('restart','Riprova','restart','primary'))+'</div>'
  }
  body.innerHTML=content;
  if(mode==='pause'&&free)updateToggles(body,{...config,tourTraffic:ride.tourTraffic});
- if(mode==='finish'&&shop<0&&!ride.bundle){
+ if(mode==='finish'&&shop<0&&!ride.bundle&&!cup){
   const weather=nextSky()==='rain'?', pioggia':nextSky()==='dusk'?', tramonto':'';
   $('[data-act=next]').setAttribute('aria-label','Avanti · '+zones[(zone+1)%zones.length][0]+weather)
  }
@@ -548,7 +595,7 @@ function zoneList(){
   $('#list').innerHTML='<p>Tre consegne diverse a ogni turno.</p>'+places.map(([label],i)=>'<button data-act="shop" data-id="'+i+'" class="row">'+icon('pin')+'<span></span><b>'+((config.stars['p'+i]||0)?stars(config.stars['p'+i]):'')+'</b></button>').join('');
   all('#list .row span').forEach((el,i)=>el.textContent=places[i][0]);return
  }
- $('#list').innerHTML=batchEntry(config)+dayEntry()+(config.deliveries>=3?rackOption():'')+zones.map(([label],i)=>'<button data-act="zone" data-id="'+i+'" class="row '+(zone===i?'selected':'')+'"><span>'+(i+1)+' · '+label+'</span><b>'+stars(config.stars[i]||0)+'</b></button>').join('');
+ $('#list').innerHTML=batchEntry(config)+entry(config)+(config.deliveries>=3?row('night','Turno di notte<small>Ruggi · Pattuglia · Fuorni</small>','moon','<b>'+stars(config.stars.notte||0)+'</b>'):'')+dayEntry()+(config.deliveries>=3?rackOption():'')+zones.map(([label],i)=>'<button data-act="zone" data-id="'+i+'" class="row '+(zone===i?'selected':'')+'"><span>'+(i+1)+' · '+label+'</span><b>'+stars(config.stars[i]||0)+'</b></button>').join('');
 }
 function paintAtlas(){
  if(!modal)return;
@@ -586,6 +633,8 @@ function paintAtlas(){
  }
 }
 function close(){
+ if(modal==='event'){openPanel('cup');return}
+ if(modal==='cup'){openPanel(cupBack);return}
  if(modal==='planner'){openPanel(planReturn);return}
  if(modal==='look'){
   look.close();document.body.classList.remove('lookMode');
@@ -618,6 +667,45 @@ document.addEventListener('click',async e=>{
  }
  audio.enable();audio.fx('tap');
  switch(a){
+  case 'night':
+   if(modal==='zones'&&config.deliveries>=3){
+    zone=4;free=false;shop=-1;origin=null;
+    start(false,'dusk',null,null,null,true)
+   }
+   break;
+  case 'reply':{
+   if(!ride.hold||!replies||modal)break;
+   $('#cameo strong').textContent='«'+replies[Number(el.dataset.id)][1]+'»';
+   $('#cameo div').innerHTML='<button data-act="skipDrop">Avanti</button>';
+   replies=null;ride.hold=3.4;audio.fx('bonus');break
+  }
+  case 'cup':
+   if(['zones','finish','timeout'].includes(modal)){sync();cupBack=modal;openPanel('cup')}
+   break;
+  case 'shelf':if(modal==='event')openPanel('cup');break;
+  case 'event':
+   if(modal!=='cup')break;
+   sync();cupZone=Number(el.dataset.id);
+   if(!config.wins[cupZone]&&!hasPass(config,cupZone)){
+    zone=cupZone;shop=-1;free=false;origin=null;start();break
+   }
+   openPanel('event');break;
+  case 'enroll':
+   if(modal!=='event')break;
+   sync();
+   if(register(config,cupZone)){
+    save();
+    if(hasPass(config,cupZone)){
+     zone=cupZone;shop=-1;free=false;origin=null;
+     start(false,prove[zone].sky,null,null,prove[zone]);break
+    }
+   }
+   openPanel('event');break;
+  case 'livery':
+   if(modal==='cup'&&cupCount(config)===7){
+    config.livery=!config.livery;save();equip();stage.render(0,state==='home');openPanel('cup')
+   }
+   break;
   case 'bundle':case 'planAgain':{
    if(config.deliveries<3||!['zones','finish','timeout'].includes(modal))break;
    planReturn=modal;
@@ -722,7 +810,18 @@ document.addEventListener('click',async e=>{
    break;
   case 'direct':ride.via(null);view=null;openPanel('gps');break;
   case 'screen':try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{}break;
-  case 'pay':case 'walk':if(!modal&&ride.encounter){ride.resolveParking(a==='pay');latest=performance.now();stage.render(0,false)}break;
+  case 'pay':case 'walk':
+   if(!modal&&ride.encounter){
+    if(a==='walk'&&ride.callPatrol()){
+     audio.fx('pattuglia');
+     $('.bargain small').textContent='Polizia · Sosta libera';
+     $('#line').textContent='«Agente, stavo andando!»';
+     $('.choiceLabel').textContent='';
+     $('.bargain .decide').hidden=true
+    }else ride.resolveParking(a==='pay');
+    latest=performance.now();stage.render(0,false)
+   }
+   break;
   case 'play':if(shop>=0)orders=nearbyOrders(places[shop][1]);start();break;
   case 'restart':start(true);break;
   case 'ghost':config.ghost=stage.ghostOn=!config.ghost;save();openPanel(modal);break;
@@ -942,7 +1041,7 @@ const condition=$('#quality'),heat=$('#heat');
 function setText(el,copy){if(el.textContent!==String(copy))el.textContent=copy}
 let orderShown,orderResult,resultSince;
 function orderHud(r,focus){
- const objective=r.objective;
+ const objective=cup?null:r.objective;
  if(orderShown!==r.job||orderResult!==objective?.state){
   orderShown=r.job;orderResult=objective?.state;resultSince=r.seconds
  }
@@ -956,6 +1055,12 @@ function orderHud(r,focus){
   if(request.disabled===choose)request.disabled=!choose;
   if(request.dataset.result!==state)request.dataset.result=state;
   setText(objectiveName,text);setText(rewardValue,state==='won'?'✓':state==='lost'?'×':'+'+euro(r.job.prize))
+ }
+ request.classList.toggle('cupGoal',!!cup);
+ if(cup){
+  request.disabled=true;request.hidden=focus||!!r.hold||!!r.encounter;
+  const n=obiettivo(r);request.dataset.result=n===cup.target?'won':'active';
+  setText(objectiveName,cup.unit);setText(rewardValue,n+'/'+cup.target)
  }
  if(!r.free){
   let q=r.quality;
@@ -1059,6 +1164,10 @@ function hud(t,brakeHeld){
  else if(r.hint&&r.hint.m<max(19,r.v*2.15)){
   hint=({portiera:'Portellone',buca:'Buca',lavori:'Lavori',incidente:'Incidente'})[r.hint.kind]+' · '+metric(r.hint.m);tone='alert'
  }
+ else if(r.ambulanza?.phase==='arrivo'&&!r.ambulanza.leaving&&!coach){
+  const q=r.ambulanza;
+  hint='Ambulanza · '+(q.initial*q.side>=.6?'Rallenta':q.side>0?'Accosta a destra':'Accosta a sinistra');tone='parking'
+ }
  else if(light?.go&&!coach){hint='Verde · Gas';tone='good'}
  else if(red&&!coach){
   tone=light.won?'good':'rosso';
@@ -1066,6 +1175,8 @@ function hud(t,brakeHeld){
   else if(light.window&&light.m>10)hint='In coda · Stop'
   else if(light.m>=3&&light.m>r.v*r.v/(2*r.brakes)+2&&light.left>r.v/r.brakes+.25)hint=light.window?'Fermati qui':'Rosso · Stop '+(free?'+ turbo':'+0,35 €')
  }else if(r.draftSide&&!coach&&!braking&&!stop){hint=r.draftSide===1?'Scia · Passa a destra':'Scia · Passa a sinistra';tone='good'}
+ else if(!r.move&&r.night){hint=r.customer.name;tone='good'}
+ else if(!r.move&&cup){hint=cup.label;tone='good'}
  else if(!r.move&&r.bundle){hint=batchOrder(r.bundle)+' · '+r.bundle.hot+'/3 calde';tone='good'}
   else if(!r.move&&sprint){hint='Calde '+sprint.hot+'/3 · '+HOT_QUALITY+'%';tone='good'}
  else if(!r.move&&r.canSwap()){hint=r.duo.premium?'Tocca ⇄ · '+metric(r.duo.other.metres)+' · +'+euro(r.duo.other.prize):'Tocca Doppia per scegliere';tone='good'}

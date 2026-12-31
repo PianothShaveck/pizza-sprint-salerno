@@ -5,6 +5,8 @@ import * as THREE from './three.module.js';
 const pi=Math.PI, V=THREE.Vector3, e=(x=0,y=0,z=0)=>new THREE.Euler(x,y,z);
 const chrom=0xd6e0e5, shine=0xfff8de, ink=0x18202d, tire=0x222534, rubber=0x343542;
 const red=0xee3028, darkRed=0x9b1920, melon=0xff5940, amber=0xffac20;
+// Coppa di Salerno: marine enamel, turquoise piping, ivory and gilt.
+const salerno=[0x0b3970,0x061d42,0x24daca,0x103f72,0x16bfb8,0x082047,0xfff2d5,0xffc349];
 const flat=new THREE.MeshLambertMaterial({vertexColors:true});
 export function batch(){
   const p=[],n=[],c=[],i=[];
@@ -126,12 +128,12 @@ function badge(b,x,y,z,yaw,r,pitch=0){
   for(const [X,Y] of [[-.03,-.05],[-.29,.35],[.37,.23]])disc(0x208048,X,Y,.085,.063,6);
 }
 const cross=e(0,pi/2,0);
-function wheel(model,palette){
+function wheel(model,palette,champion){
   const b=batch();
   const [paint,,light]=palette;
   const spokes=[6,9,3,5,8,4][model];
-  const rim=[0x575766,shine,light,0x80606b,shine,0x53ffed][model];
-  const trim=[chrom,0xffe5a1,light,0xecc089,0xffc362,0xff65d9][model];
+  const rim=champion?salerno[7]:[0x575766,shine,light,0x80606b,shine,0x53ffed][model];
+  const trim=champion?light:[chrom,0xffe5a1,light,0xecc089,0xffc362,0xff65d9][model];
   b.torus(tire,0,0,0,.19,.055,cross,22,8);
   if(model===3)for(let k=0;k<18;k++){
     const a=pi*k/9;
@@ -151,15 +153,15 @@ function wheel(model,palette){
   return b.geometry();
 }
 
-function pomodoro({b,tail,colors:[red,darkRed,melon]}){
+function pomodoro({b,tail,champion,colors:[red,darkRed,melon]}){
   b.panel(darkRed,0,.829,.691,.616,.057,.558,.2);
   b.panel(red,0,1.011,.691,.62,.374,.563,.19,.024,3);
-  b.panel(0x981522,0,1.18,.691,.629,.028,.575,.20,.007);
+  b.panel(champion?darkRed:0x981522,0,1.18,.691,.629,.028,.575,.20,.007);
   b.panel(melon,0,1.226,.691,.643,.076,.586,.18,.02,3);
   b.panel(0xffebc3,0,1.199,.691,.646,.012,.59,.19,.003,3);
   b.panel(red,0,1.25,.691,.623,.037,.571,.19,.015,3);
   for(const s of [-1,1]){
-    b.panel(0x9d1821,s*.199,1.192,.984,.046,.077,.022);
+    b.panel(champion?darkRed:0x9d1821,s*.199,1.192,.984,.046,.077,.022);
     b.box(chrom,s*.199,1.188,.998,.039,.037,.009);
     b.box(shine,s*.208,.887,.976,.11,.027,.008);
     b.box(shine,s*.313,.89,.692,.008,.021,.35);
@@ -188,12 +190,65 @@ function inlay(b,color,z,points){
   g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
   g.setIndex(indices);g.computeVertexNormals();b.add(g,color);
 }
+// A widening enamel plate on the common rack, below the six different
+// case emblems and above the brake light. The raised star facets share
+// the body batch, including on the software renderer.
+function cupPlate(b,count,champion){
+  const [,navy,aqua,,,,,gold]=salerno;
+  const half=.039*count+.018,y=.763;
+  if(champion){
+    b.panel(gold,0,.785,.691,.569,.045,.528,.23,.006);
+    b.panel(aqua,0,.785,.691,.573,.018,.532,.23,.004);
+  }
+  b.panel(ink,0,y,.958,2*half,.114,.080,.22,.006);
+  function enamel(color,z,w,h){
+    const r=.015;
+    inlay(b,color,z,[[-w,y-h+r],[-w+r,y-h],[w-r,y-h],[w,y-h+r],
+      [w,y+h-r],[w-r,y+h],[-w+r,y+h],[-w,y+h-r]]);
+  }
+  enamel(gold,1,half,.055);
+  enamel(navy,1.002,half-.007,.048);
+  const points=[];
+  for(let i=0;i<count;i++){
+    const x=(i-(count-1)*.5)*.078;
+    const tip=j=>{
+      const a=pi*.5+j*pi/5,r=j%2?.017:.037;
+      return [x+r*Math.cos(a),y-.003+r*Math.sin(a),1.005];
+    };
+    for(let j=0;j<10;j++)points.push(x,y-.003,1.010,...tip(j),...tip(j+1));
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+  g.computeVertexNormals();b.add(g,0xffd04c);
+}
+
+// Embroidered sunset over the gulf. The patch follows the sloping back
+// of the hood, leaving the helmet and the courier's logo unobstructed.
+function sunset(b){
+  const [,navy,aqua,,,,ivory,gold]=salerno;
+  const y=1.301,z=.19;
+  const point=(x,h,d)=>[x,y+h+.3*d,z-.3*h+d];
+  for(const [color,r,d] of [[gold,.089,0],[navy,.078,.003]]){
+    b.rod(color,point(0,0,d-.005),point(0,0,d),r,r,24);
+  }
+  const sun=[];
+  for(let i=0;i<=12;i++)sun.push(...point(.045*Math.cos(i*pi/12),.008+.045*Math.sin(i*pi/12),.006));
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(sun,3));
+  const triangles=[];
+  for(let i=1;i<12;i++)triangles.push(0,i,i+1);
+  g.setIndex(triangles);g.computeVertexNormals();b.add(g,gold);
+  for(const [color,w,h] of [[ivory,.057,-.014],[aqua,.042,-.041]]){
+    const crest=t=>point(w*t,h+.008*Math.sin(pi*t),.007);
+    for(let i=-3;i<3;i++)b.rod(color,crest(i/3),crest((i+1)/3),.009,.009,5);
+  }
+}
 function lens(b,color,x,y,z,r,depth=.009,m=16){
   b.rod(color,[x,y,z-depth],[x,y,z],r,r,m);
 }
 
 // Limone. Cream whitewalls, a rounded luggage pod and a citrus medallion.
-function limone({b,tail,colors:[paint,dark,light]}){
+function limone({b,tail,champion,colors:[paint,dark,light]}){
   const cream=0xfff0cc,leaf=0x187842,peel=0xff9f09;
   b.skin(paint,[[.796,.231,.229,.683,.69],[.824,.28,.261,.683,.75],
     [.908,.329,.297,.683,.77],[1.048,.33,.298,.683,.76],
@@ -227,7 +282,7 @@ function limone({b,tail,colors:[paint,dark,light]}){
     }
     const a=2*pi*i/7;
     wedge.push([.02*Math.cos(a),.975+.02*Math.sin(a)]);
-    inlay(b,i%2?peel:paint,1,wedge);
+    inlay(b,i%2?peel:champion?0xffd84a:paint,1,wedge);
   }
   b.oval(leaf,.067,1.119,.999,.073,.032,.011,e(0,0,.36),10,5);
   b.oval(0x74b44b,-.033,1.119,1,.05,.023,.009,e(0,0,-.55),9,4);
@@ -284,8 +339,8 @@ function golfo({b,tail,colors:[paint,dark,light]}){
 
 // Granata. Strapped panniers sit inside the mirrors' width. The case
 // carries a crenellated tower inspired by the fort above the city.
-function granata({b,tail,colors:[paint,dark,light]}){
-  const brass=0xf9bd57,canvas=0x5c2434,leather=0x352333;
+function granata({b,tail,champion,colors:[paint,dark,light]}){
+  const brass=0xf9bd57,canvas=champion?dark:0x5c2434,leather=champion?ink:0x352333;
   b.panel(ink,0,.836,.687,.64,.084,.583,.17);
   b.panel(paint,0,1.055,.687,.615,.399,.563,.11);
   b.panel(leather,0,1.231,.687,.636,.035,.583,.12);
@@ -340,7 +395,7 @@ function tile(b,x,y,z,r,petals,heart){
 
 // Maiolica. Tin-glazed ivory, hand-set blue flowers, ochre edging
 // and two arched chrome handles, as in a picnic basket.
-function maiolica({b,tail,colors:[paint,dark,light]}){
+function maiolica({b,tail,champion,colors:[paint,dark,light]}){
   const ivory=0xfff3d9,cobalt=0x164489,ochre=0xffad29;
   b.panel(dark,0,.85,.69,.635,.10,.553,.25);
   b.panel(paint,0,1.014,.69,.636,.339,.556,.22);
@@ -351,7 +406,7 @@ function maiolica({b,tail,colors:[paint,dark,light]}){
   b.box(ivory,0,1.014,.972,.547,.286,.018);
   for(let row=0;row<2;row++)for(let col=0;col<4;col++){
     const x=(col-1.5)*.136,y=.944+row*.14;
-    tile(b,x,y,.986,.069,(row+col)%2?cobalt:paint,ochre);
+    tile(b,x,y,.986,.069,(row+col)%2?cobalt:champion?light:paint,ochre);
     if(!row&&col<3)b.box(ochre,x+.068,1.015,.989,.028,.028,.006,e(0,0,pi/4));
   }
   for(const s of [-1,1]){
@@ -389,7 +444,7 @@ function star(b,color,x,y,z,r){
 // unlit mesh so that their cyan and magenta survive the sunset lighting.
 function luci(kit){
   const {b,tail,colors:[paint,dark,light]}=kit;
-  const aqua=0x54fdf2,pink=0xff62cd,bulbs=kit.bulbs=batch();
+  const aqua=0x54fdf2,pink=kit.champion?salerno[7]:0xff62cd,bulbs=kit.bulbs=batch();
   b.skin(dark,[[.795,.232,.238,.681,.18],[.89,.322,.282,.689,.19],
     [1.046,.367,.284,.689,.27],[1.186,.331,.282,.689,.26],
     [1.249,.243,.229,.69,.21]],1);
@@ -422,7 +477,7 @@ function luci(kit){
   for(const [y,w] of [[.579,.262],[.529,.177]])tail.box(shine,0,y,.946,w,.032,.018);
 }
 
-function helmetDetails({h,colors:[paint,dark,light,,,,,gold]},model){
+function helmetDetails({h,champion,colors:[paint,dark,light,,,,,gold]},model){
   // Racing stripes track the dome from the visor over the crown to the nape.
   const track=[[.257,-.208],[.311,-.183],[.349,-.144],[.375,-.094],[.386,-.04],
     [.386,.019],[.375,.076],[.35,.126],[.311,.156],[.264,.178],[.212,.191],[.055,.189]];
@@ -434,7 +489,9 @@ function helmetDetails({h,colors:[paint,dark,light,,,,,gold]},model){
     [],
     [[0,.078,dark]]
   ];
-  for(const [x,w,color] of stripes[model]){
+  const crest=champion?[[-.057,.018,gold],[-.028,.04,paint],[0,.016,light],
+    [.028,.04,paint],[.057,.018,gold]]:stripes[model];
+  for(const [x,w,color] of crest){
     const points=[],indices=[],steps=Math.ceil(w/.018);
     for(const [y,z] of track){
       for(let j=0;j<=steps;j++){
@@ -493,11 +550,11 @@ function helmetDetails({h,colors:[paint,dark,light,,,,,gold]},model){
   }else{
     band(paint,.17,.029);
     lens(h,dark,0,.192,.212,.114,.065,8);
-    star(h,0xff72db,0,.192,.217,.095);
+    star(h,champion?gold:0xff72db,0,.192,.217,.095);
     lens(h,shine,0,.192,.221,.022,.006,8);
     for(const s of [-1,1]){
       h.rod(dark,[s*.158,.164,0],[s*.212,.164,0],.083,.067,8);
-      h.rod(0xff6ed6,[s*.213,.164,0],[s*.226,.164,0],.048,.047,8);
+      h.rod(champion?gold:0xff6ed6,[s*.213,.164,0],[s*.226,.164,0],.048,.047,8);
       h.rod(paint,[s*.203,.165,.044],[s*.183,.255,.142],.028,.013,5);
     }
   }
@@ -505,7 +562,7 @@ function helmetDetails({h,colors:[paint,dark,light,,,,,gold]},model){
 
 // These parts pivot with the wheel. The lower cover follows the rake
 // of the steering tube and stays clear of the front mudguard.
-function fairing({colors:[paint,dark,light]},model){
+function fairing({champion,colors:[paint,dark,light]},model){
   const f=batch(),round=model!==2&&model!==5;
   const panel=[paint,0xffedc0,dark,0x353142,shine,dark][model];
   f.skin(panel,[[.549,.055,.07,.07,.74],[.607,.086,.085,.08,.61],
@@ -515,7 +572,7 @@ function fairing({colors:[paint,dark,light]},model){
   }else if(model===2||model===5){
     for(const s of [-1,1]){
       f.rod(model===2?light:0x58ffef,[s*.027,.61,-.006],[s*.078,.806,.026],.013,.018,6);
-      f.rod(model===2?shine:0xff68da,[s*.014,.647,-.008],[s*.043,.774,.016],.009,.008,5);
+      f.rod(model===2?shine:champion?salerno[7]:0xff68da,[s*.014,.647,-.008],[s*.043,.774,.016],.009,.008,5);
     }
   }else{
     for(let i=0;i<4;i++){
@@ -552,17 +609,19 @@ function fairing({colors:[paint,dark,light]},model){
       const a=s*(model===2?.29:.09);
       f.box(ink,s*.102,1.007,-.001,.176,.071,.031,e(0,0,a));
       f.box(model===2?shine:0x62fff6,s*.102,1.007,-.019,.151,.04,.013,e(0,0,a));
-      f.box(model===2?light:0xff6eda,s*.103,1.05,-.012,.158,.012,.012,e(0,0,a));
+      f.box(model===2?light:champion?salerno[7]:0xff6eda,s*.103,1.05,-.012,.158,.012,.012,e(0,0,a));
       f.box(dark,s*.212,1.014,.09,.049,.091,.149,e(0,0,-s*.2));
     }
   }
   return f;
 }
 
-function equipment(model,colors){
-  const kit={b:batch(),tail:batch(),h:batch(),colors};
+function equipment(model,colors,count,champion){
+  const kit={b:batch(),tail:batch(),h:batch(),colors,champion};
   const design=[pomodoro,limone,golfo,granata,maiolica,luci][model];
   design(kit);
+  if(count)cupPlate(kit.b,count,champion);
+  if(champion)sunset(kit.b);
   helmetDetails(kit,model);
   return kit;
 }
@@ -750,11 +809,22 @@ export function creaScooter(){
     }
     if(spans.length)meshColors.push({col,spans})
   });
-  let current=-1,enamel=[],garland=null;
+  let current=-1,enamel=[],garland=null,districts=0,champion=false;
   group.userData.paint=(palette,model=0)=>{
     if(!Number.isInteger(model)||model<0||model>5)model=0;
     if(current===model&&enamel.every((color,i)=>palette[i]===color))return;
     current=model;enamel=palette.slice();
+    repaint();
+  };
+  group.userData.cup=(count,enabled=false)=>{
+    const won=Number.isInteger(count)?THREE.MathUtils.clamp(count,0,7):0;
+    const wear=won===7&&enabled===true;
+    if(won===districts&&wear===champion)return;
+    districts=won;champion=wear;
+    repaint();
+  };
+  function repaint(){
+    const model=current,palette=champion?salerno:enamel;
     const colors=palette.map(hex=>new THREE.Color(hex));
     for(const {col,spans} of meshColors){
       for(const [start,end,index] of spans){
@@ -763,7 +833,7 @@ export function creaScooter(){
       }
       col.needsUpdate=true
     }
-    const kit=equipment(model,palette);
+    const kit=equipment(model,palette,districts,champion);
     if(body.geometry!==frame)body.geometry.dispose();
     if(helmetMesh.geometry!==shell)helmetMesh.geometry.dispose();
     if(steering.geometry!==column)steering.geometry.dispose();
@@ -773,7 +843,7 @@ export function creaScooter(){
     lamp.geometry.dispose();
     lamp.geometry=kit.tail.geometry();
     rear.geometry.dispose();
-    rear.geometry=front.geometry=wheel(model,palette);
+    rear.geometry=front.geometry=wheel(model,palette,champion);
     if(garland){
       group.remove(garland);
       garland.geometry.dispose();garland.material.dispose();
@@ -784,7 +854,7 @@ export function creaScooter(){
       garland.castShadow=garland.receiveShadow=false;
       group.add(garland);
     }
-  };
+  }
   group.userData.paint(swatches);
   let turn=0,stopping=false,lastFork=0;
   group.userData.animate=(dt,speed,steer,brake,time=0)=>{

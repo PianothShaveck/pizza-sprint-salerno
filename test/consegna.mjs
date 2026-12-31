@@ -53,10 +53,14 @@ function inspect(root){
 }
 
 let frames=0,both=0
-for(let variant=0;variant<16;variant++){
+const variants=19
+const greetings=new Set()
+// Exercise the three evening uniforms on every screen, especially the
+// taller hair and peaked cap at the top of a landscape frame.
+for(let variant=0;variant<variants;variant++)for(const [width,height] of (variant<16?[screens[variant%screens.length]]:screens)){
  const client=customer(variant),arms=client.children.filter(a=>a.name==='arm')
  assert.equal(arms.length,2)
- const [width,height]=screens[variant%screens.length]
+ const head=client.getObjectByName('head')
  camera.aspect=width/height
  client.rotation.y=variant*.63
  client.position.set(3123+variant,21.5,-908)
@@ -68,6 +72,14 @@ for(let variant=0;variant<16;variant++){
   pizza.updateMatrixWorld()
   inverse.copy(pizza.matrixWorld).invert()
   client.updateMatrixWorld()
+  if(variant>=16){
+   if(i===0)greetings.add(arms.map(a=>a.getObjectByName('wrist').position.y.toFixed(2)).join('/'))
+   const pos=head.geometry.attributes.position
+   for(let j=0;j<pos.count;j++){
+    point.fromBufferAttribute(pos,j).applyMatrix4(head.matrixWorld).project(camera)
+    assert(Math.max(Math.abs(point.x),Math.abs(point.y),Math.abs(point.z))<1)
+   }
+  }
   for(const a of arms)checkArm(a,false)
   const customerGrip=inspect(client)
   const riderGrip=new Set()
@@ -87,7 +99,6 @@ for(let variant=0;variant<16;variant++){
   frames++
  }
  assert(gloves.every(g=>!g.visible))
- const head=client.getObjectByName('head')
  client.userData.animate(1,.74,100)
  const nod=head.quaternion.clone()
  client.userData.animate(1,1,100)
@@ -96,5 +107,6 @@ for(let variant=0;variant<16;variant++){
  client.userData.animate(1,1,50)
  assert(head.quaternion.angleTo(thanks)>.2)
 }
-assert(both>=16)
-console.log('Passaggio del cartone, 16 clienti,',frames,'fotogrammi,',both,'a quattro mani, nessuna intersezione')
+assert(both>=variants)
+assert.equal(greetings.size,3)
+console.log('Passaggio del cartone,',variants,'clienti,',frames,'fotogrammi,',both,'a quattro mani, nessuna intersezione')

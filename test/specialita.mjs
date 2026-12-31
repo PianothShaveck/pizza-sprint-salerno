@@ -32,7 +32,7 @@ function seafront(id,installed,stop=18,earlyBoost=false,saveCharge=false){
    if(walk){
     assert(walk.quality<=pay.quality)
     if(pay.hot&&!walk.hot)assert(pay.net>walk.net)
-    else assert(walk.net>=pay.net+50)
+    else assert.equal(walk.net-pay.net,pay.fee+(walk.tip-pay.tip)+(walk.fare-pay.fare))
    }
    assert(r.resolveParking(true))
    assert.equal(r.bill.net,pay.net)
@@ -279,7 +279,7 @@ if(process.argv.includes('--esteso')||process.argv.includes('--scoperte')){
  }:null
  const ride=new Ride(net,ground,(k,value)=>{
   if(k==='collect'||k==='drop')train(cfg,ride,k,value)
-  if(k==='drop'){cfg.bank+=value.net;gross+=value.net}
+  if(k==='drop'){cfg.bank+=ride.payout;gross+=ride.payout}
  })
  for(let turn=0;turn<28;turn++){
   // Four local pizzerias earn stars as well. Then return to the seven

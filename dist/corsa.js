@@ -1,3 +1,5 @@
+import {nightClient,nightJob} from './notte.js';
+import {resetSoccorso,soccorso} from './soccorso.js';
 import {roadLimits,guideBack} from './rientro.js';
 import {validPin,tourWaypoint} from './giro.js';
 import {prepareLine,rideLine} from './slalom.js';
@@ -159,8 +161,10 @@ export class Ride{
   this.roundIndex=id===0&&this.intro!==false?0:max(0,this.roundIndex|0);
   const lots=this.stops.slice(1).map(p=>p.parking);
   const first=id===0?0:lots.indexOf(min(...lots));
-  this.meet=free?-1:(first+this.roundIndex)%3;
+  this.meet=free?-1:this.night?0:(first+this.roundIndex)%3;
+  this.patrol=null;
   let p=origin||this.stops[0];this.begin(p)
+  resetSoccorso(this,!!this.cup||!!this.noSirens)
  }
  get maxSpeed(){return 21+this.tune[0]*1.65+(this.setup?.speed??0)}
  get brakes(){return (14.8+this.tune[1]*2.15+(this.setup?.brake??0))*(this.wet?.88:1)}
@@ -212,6 +216,11 @@ export class Ride{
    }else{
     this.job.startTime=this.time;this.job.startDamage=this.damage
    }
+  }
+  if(this.night&&!this.free){
+   this.customer=nightClient(this.done);this.job=nightJob(this)
+  }else if(!this.free&&this.done===this.guestStop){
+   this.customer={...this.customer,name:'V. De Luca',guest:true}
   }
   if(this.job)this.assigned.push(this.job.kind);
   this.bay=parkingBay(this);
@@ -1071,7 +1080,11 @@ export class Ride{
  step(dt,{gas=false,brake=false,steer=0}={}){
   this.draft=this.draftGap=this.draftSide=0;this.draftCar=null;
   if(this.finished)return;
-  if(this.encounter){this.encounter.age+=dt;return}
+  if(this.encounter){
+   const q=this.encounter;q.age+=dt;
+   if(q.called!=null&&(q.called+=dt)>=1.9)this.resolveParking(false);
+   return
+  }
   if(this.hold>0){
    this.hold=max(0,this.hold-dt);
    if(this.hold<=0){if(this.done===3){this.finished=true;this.emit('finish');return}
@@ -1108,7 +1121,7 @@ export class Ride{
   this.against=this.wrong?this.against+(this.v>1?dt:0):0;
   this.blockedCredits=this.against>=2-1e-8;
   if(this.blockedCredits){this.chain=this.chainTime=0;this.corner=null}
-  if(this.move){this.traffic(dt,brake);rideLine(this)}
+  if(this.move){this.traffic(dt,brake);rideLine(this);soccorso(this,dt,brake)}
   if(this.time<=0){this.finished=true;this.emit('timeout');return}
   const j=this.job;
   if(j?.kind==='turbo'&&j.progress<j.target){
@@ -1136,8 +1149,14 @@ export class Ride{
   if(!this.hold||this.done>=3||this.finished)return false;
   this.step(this.hold);return true
  }
+ callPatrol(){
+  const q=this.encounter;
+  if(!q?.report||!q.walk||q.called!=null||this.finished)return false;
+  q.called=0;return true
+ }
  resolveParking(pay){
   if(!this.encounter||this.hold>0||this.finished)return false;
+  if(this.encounter.called!=null&&this.encounter.called<1.9)return false;
   const choice=pay?this.encounter.pay:this.encounter.walk;
   if(!choice)return false;
   this.encounter=null;
@@ -1149,6 +1168,7 @@ export class Ride{
   if(!bill)return false;
   this.time-=delay;this.seconds+=delay;
   if(this.done===this.meet&&inBay(this))bill.freeParking=true;
+  if(this.patrolShift&&delay)bill.reported=true;
   if(this.maxi)bill.maxi=!this.maxi.lost;
   if(this.range<=6)this.stopsClose++;
   if(bill.maxi)this.maxiSafe++;

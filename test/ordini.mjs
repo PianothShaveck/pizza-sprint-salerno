@@ -62,7 +62,7 @@ let walks=0,late=0,lostBoth=0,paidWins=0,heatWins=0,walkWins=0,minimum=Infinity,
 for(const zone of [1,4,5])for(const limit of [45,60,90,120])
 for(const damage of [0,5,14,15,16,30,50,75,100])
 for(const metres of [0,4,25,64,200,250,251,360,950]){
- const r=order(zone,{limit,damage,goal:{parking:metres}})
+ const r=order(zone,{limit,damage,meet:0,goal:{parking:metres}})
  let previous=Infinity,previousWalk=Infinity
  for(r.time=limit;r.time>0;r.time--){
   const {pay,walk,fee,wait}=parking(r),bay=receipt(r)
@@ -77,7 +77,9 @@ for(const metres of [0,4,25,64,200,250,251,360,950]){
   assert(walk.quality<=pay.quality&&walk.tip<=pay.tip)
   assert(walk.tip<=previousWalk)
   previousWalk=walk.tip
-  const withoutService=receipt({...r,time:r.time-wait})
+  // Heat lost on foot must not count as an impact on a clean order.
+  const withoutService=receipt({...r,time:r.time-wait,damage:r.damage+wait*.35,
+   job:r.job.kind==='clean'?{...r.job,startDamage:wait*.35}:r.job})
   assert.equal(walk.quality,withoutService.quality)
   assert.equal(walk.extra,withoutService.extra)
   assert.equal(walk.hot,withoutService.hot)
@@ -116,7 +118,7 @@ console.log(walks+' scelte a piedi ('+minimum+'–'+maximum+' cent senza scadenz
 // late-arrival branch by waiting at departure once the clock starts.
 const net=streets(load('salerno')),ground=field(load('relief')),events=[]
 const r=new Ride(net,ground,k=>events.push(k))
-for(const [pay,wait] of [[true,0],[false,0],[true,32]]){
+for(const [pay,wait] of [[true,0],[false,0],[true,36]]){
  Math.random=rng(827)
  r.reset(0)
  events.length=0

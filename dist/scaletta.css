@@ -80,3 +80,33 @@
 [data-medal="3"],[data-medal="3"] b{color:#ffda5c}
 [data-medal="2"],[data-medal="2"] b{color:#cfdff3}
 [data-medal="1"],[data-medal="1"] b{color:#ffac76}
+
+.shelf,.eventTarget{display:flex;align-items:center;justify-content:center;gap:8px;color:#ffe188}
+.shelf{font:1.13rem Bar}
+.shelf b{color:#fff;margin-left:auto;white-space:nowrap}
+.eventTarget{flex-direction:column;text-align:center;padding:11px 6px;border-radius:20px;background:linear-gradient(125deg,#70452d60,#07203d);font:1.55rem Race}
+.eventTarget svg{width:37px;height:37px}
+#card .cup{background:linear-gradient(125deg,#694539,#563951);color:#ffebbb}
+#card .event{align-items:center}
+.event small{display:block;color:#ceebff;font-size:.84rem;line-height:1.13}
+#card .event.gold{border-color:var(--yellow);color:#ffdf88}
+#card .event.lock{color:#ccd6e5}
+#card .event.lock b{color:#d7e8ff;font:1rem Bar}
+#card .primary:disabled{opacity:.52}
+#request.cupGoal{color:var(--yellow);background:#172a48}
+#request.cupGoal b{color:#fff}
+#request.cupGoal[data-result=won]{color:var(--aqua)}
+
+#cameo{position:absolute;z-index:3;left:50%;transform:translateX(-50%);bottom:calc(var(--bottom) + 10px);width:min(360px,92vw);text-align:center;background:#0d233df2;border:1px solid #fff6;box-shadow:0 6px 24px #051b3666;border-radius:20px;padding:12px}
+#cameo small{display:block;color:#ffdd7c;font:1rem Bar}
+#cameo strong{display:block;margin:7px 0 11px;font-size:1.04rem;line-height:1.23}
+#cameo>div{display:flex;gap:8px;justify-content:center}
+#cameo button{background:#ffcf42;color:#0c1c38;flex:1;min-height:44px;border-radius:16px;line-height:1.1}
+#cameo button+button{background:#75ead9}
+#cameo:not([hidden])+#gain{display:none}
+@media(min-aspect-ratio:117/100){#cameo{width:min(43%,350px);left:var(--edge);bottom:var(--bottom);transform:none}}
+@media(max-height:400px){#cameo{padding:9px}#cameo strong{font-size:.92rem}#cameo button{font-size:.85rem}}
+
+#card .row[data-act=night]{background:linear-gradient(125deg,#253a67,#1f4060);color:#eaf1ff}
+#card .row[data-act=night] small{display:block;color:#aacdee;font:1rem Bar}
+#card .row[data-act=night] b{font-size:.92rem}

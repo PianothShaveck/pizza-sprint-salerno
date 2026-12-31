@@ -216,6 +216,114 @@ function arm(side,top,accent,skin,rider=false){
 // One small, jointed character per regular. All parts use a common material
 // and the meshes are retained between deliveries.
 const ivory=0xfff3d9,ink=0x1d2634;
+
+// The evening uniforms are sewn onto the same torso and leg batches.
+// Keep pockets and equipment close to the shirt, behind the carton.
+function uniform(id,body,legs,top,accent,skin){
+ const steel=0xbbd2dc,navy=0x142542
+ if(id===16){
+  // Sea-green scrubs with a bound V neck, clipped staff ID and pen.
+  // Follow the break in the shoulder profile at y=1.35.
+  body.quad([-.064,1.416,.073],[.064,1.416,.073],[.083,1.393,.105],[-.083,1.393,.105],skin)
+  body.quad([-.083,1.393,.105],[.083,1.393,.105],[.054,1.35,.139],[-.054,1.35,.139],skin)
+  body.tri([-.054,1.35,.139],[.054,1.35,.139],[0,1.29,.155],skin)
+  for(const s of [-1,1]){
+   body.quad([s*.083,1.393,.105],[s*.108,1.38,.103],[s*.081,1.35,.139],[s*.054,1.35,.139],accent)
+   body.quad([s*.054,1.35,.139],[s*.081,1.35,.139],[0,1.252,.159],[0,1.29,.155],accent)
+   body.box(s*.116,.901,.113,.113,.119,.021,top,-s*.44)
+   body.box(s*.116,1.01,.115,.114,.017,.024,accent,-s*.44)
+  }
+  // Place the badge high enough to be seen above the raised carton.
+  body.box(.115,1.241,.124,.103,.08,.019,0x075256,-.42)
+  body.pole(.145,1.309,.12,.007,.057,0xff9458,.007,.149,.115)
+  body.box(.101,1.224,.146,.094,.104,.011,ivory,-.34)
+  body.box(.101,1.309,.152,.094,.019,.011,accent,-.34)
+  body.box(.103,1.323,.151,.02,.023,.012,steel)
+  body.oval(.081,1.276,.161,.014,.017,.006,0x508dac)
+  for(const y of [1.255,1.271])body.box(.119,y,.151,.035,.005,.006,ink,-.31)
+  // Tubing over the collar, silver ear pieces and a round diaphragm.
+  const tube=0x12263f
+  for(const s of [-1,1]){
+   body.pole(s*.159,1.253,.116,.012,.124,tube,.013,s*.121,.097,8)
+   body.pole(s*.121,1.377,.097,.013,.028,tube,.012,s*.103,-.015,8)
+  }
+  body.pole(-.099,1.231,.151,.013,.025,tube,.012,-.159,.116,8)
+  body.oval(-.099,1.23,.151,.042,.042,.012,navy,10)
+  body.oval(-.099,1.23,.159,.036,.036,.012,steel,10)
+  body.oval(-.099,1.23,.169,.024,.024,.006,0x476786,10)
+  body.pole(.084,1.1,.168,.01,.155,tube,.012,.159,.116)
+  for(const x of [.043,.122]){
+   body.pole(.084,1.1,.168,.007,.066,steel,.006,x,.17)
+   body.oval(x,1.166,.17,.011,.014,.011,tube,6)
+  }
+  return
+ }
+ const police=id===17
+ const yoke=police?navy:0x273b4d
+ body.loft(0,0,0,[[1.281,.226,.159],[1.35,.21,.145],[1.406,.09,.094]],yoke,10)
+ body.loft(0,0,0,[[1.356,.132,.113],[1.418,.099,.098]],yoke,10)
+ body.loft(0,0,0,[[.876,.221,.157],[.937,.224,.16]],ink,10)
+ body.box(0,.886,.155,.069,.041,.012,steel)
+ for(const s of [-1,1]){
+  body.box(s*.165,.875,.097,.078,.099,.059,navy,-s*.61)
+  body.box(s*.167,1.351,0,.097,.026,.148,top)
+  body.oval(s*.138,1.371,.034,.012,.009,.012,steel,6)
+  body.box(s*.111,1.136,.129,.103,.087,.015,yoke,-s*.4)
+  body.box(s*.111,1.204,.133,.107,.026,.018,top,-s*.4)
+  body.oval(s*.107,1.197,.141,.008,.008,.005,steel,6)
+ }
+ if(police){
+  // Pale reflective bands continue around the blue tunic.
+  for(const [y,h,col] of [[1.239,.046,accent],[1.248,.026,ivory],[1.02,.022,ivory]]){
+   const offset=col===ivory?.004:0,w=(y>1.2?.227:.218)+offset
+   body.loft(0,0,0,[[y,w,.16+offset],[y+h,w,.16+offset]],col,10)
+  }
+  body.box(0,.945,.164,.014,.383,.01,navy)
+  body.quad([-.077,1.396,.113],[.077,1.396,.113],[.046,1.35,.147],[-.046,1.35,.147],ivory)
+  body.tri([-.046,1.35,.147],[.046,1.35,.147],[0,1.299,.159],ivory)
+  body.box(-.11,1.286,.132,.069,.021,.015,steel,.41)
+  for(const s of [-1,1])legs.pole(s*.11,.225,s*.063,.078,.033,accent,.081,s*.109,s*.063,8)
+ }else{
+  // Slate service jacket, shoulder radio, breast pen and keys on a belt.
+  body.box(0,.941,.151,.011,.414,.011,steel)
+  body.box(0,1.3,.16,.022,.038,.009,ink)
+  body.box(.121,1.201,.138,.076,.109,.046,ink,-.38)
+  body.pole(.146,1.296,.132,.006,.136,ink,.005,.162,.102)
+  for(const y of [1.236,1.251,1.266])body.box(.122,y,.166,.055,.006,.007,steel,-.38)
+  body.box(.12,1.281,.166,.038,.016,.009,accent,-.38)
+  body.pole(-.141,1.219,.123,.007,.055,accent)
+  body.box(-.104,1.267,.138,.063,.021,.011,steel,.42)
+  body.oval(-.142,.894,.133,.021,.027,.014,steel,8)
+  for(const s of [-1,1]){
+   body.pole(-.142+s*.018,.813,.143,.006,.075,steel,.008,-.142,.143)
+   body.box(-.139+s*.017,.814,.142,.019,.013,.01,steel)
+   legs.box(s*.181,.603,.046,.069,.128,.088,yoke,-s*.67)
+   legs.box(s*.181,.709,.047,.076,.027,.091,top,-s*.67)
+  }
+ }
+}
+
+function eveningHair(face,id,hair,accent){
+ if(id===16){
+  face.oval(0,.111,-.085,.134,.147,.079,hair)
+  face.oval(.045,.278,-.081,.093,.069,.086,accent)
+  face.oval(.064,.334,-.103,.108,.107,.105,hair,10)
+  face.oval(-.054,.227,.084,.084,.049,.048,hair,10)
+ }else if(id===17){
+  // Two-tone peaked cap with a plain brass stud.
+  face.loft(0,0,0,[[.205,.149,.149],[.26,.158,.155]],ink,12)
+  face.loft(0,0,0,[[.252,.174,.168],[.302,.18,.17],[.351,.121,.121],[.357,0,0]],ivory,12)
+  face.oval(0,.213,.129,.149,.015,.096,ink,10)
+  face.oval(0,.256,.17,.021,.022,.01,0xffcf54)
+ }else{
+  face.oval(-.039,.266,.046,.109,.058,.084,hair,10)
+  for(const s of [-1,1]){
+   face.oval(s*.125,.173,.005,.022,.068,.071,0xadb1ae)
+   face.oval(s*.024,.094,.135,.026,.008,.008,hair)
+  }
+ }
+}
+
 export function customer(variant){
  const [skin,hair,top,accent,jeans]=[
   [0xe8a274,0x542a22,0x138580,0xffd151,0x24364e],
@@ -233,16 +341,19 @@ export function customer(variant){
   [0xe6a66f,0x2d1f24,0xf1e3ba,0x233d71,0x39516c],
   [0xba7a58,0x47312b,0x7c2651,0x8be4dd,0x252942],
   [0xd59172,0xb7af98,0x14445e,0xf19b45,0x504342],
-  [0xffc399,0x61351c,0x55af84,0xffed96,0x263e5a]
+  [0xffc399,0x61351c,0x55af84,0xffed96,0x263e5a],
+  [0xe3a377,0x472536,0x007575,0x86ead2,0x13555b],
+  [0xb97251,0x281e28,0x254e8f,0xdbfa58,0x152b49],
+  [0xe2a375,0x565052,0x476070,0xf3bd59,0x243346]
  ][variant];
  const group=new T.Group(),chest=new T.Group(),legs=new Part(),body=new Part(),face=new Part(),arms=[];
- const woman=variant%2===1,old=variant===2||variant===14;
- const glasses=old||[4,5,11,13].includes(variant);
+ const evening=variant>=16,woman=evening?variant===16:variant%2===1,old=variant===2||variant===14;
+ const glasses=old||[4,5,11,13,18].includes(variant);
  const curls=[4,6,7,9,10,12,15].includes(variant);
  for(const s of [-1,1]){
   let x=.116*s,z=s*.055;
   legs.box(x,.01,z+.045,.139,.043,.26,0x354352);
-  legs.oval(x,.088,z+.05,.077,.066,.136,top);
+  legs.oval(x,.088,z+.05,.077,.066,.136,evening?(woman?ivory:ink):top);
   legs.pole(x,.097,z,.067,.365,jeans,.079,x*.94,z+.021,8);
   legs.pole(x*.94,.448,z+.021,.08,.431,jeans,.109,x*.76,0,8);
   legs.pole(x,.107,z,.071,.049,0x496580,.073);
@@ -250,8 +361,9 @@ export function customer(variant){
  legs.loft(0,0,0,[[.745,.182,.123],[.85,.201,.132],[.95,.162,.13]],jeans);
  body.loft(0,0,0,[[.845,.21,.145],[.928,.218,.153],[1.04,woman?.182:.21,.148],[1.28,.222,.155],[1.35,.206,.139],[1.405,.084,.09]],top,10);
  body.pole(0,1.37,0,.076,.124,skin,.073);
- body.pole(0,1.365,0,.143,.049,accent,.11,0,0,10);
- if(!woman){
+ if(!evening)body.pole(0,1.365,0,.143,.049,accent,.11,0,0,10);
+ if(evening)uniform(variant,body,legs,top,accent,skin);
+ else if(!woman){
   body.box(0,.881,.151,.018,.48,.012,ivory);
   body.box(-.103,1.192,.143,.093,.076,.012,accent)
  }else{
@@ -260,7 +372,8 @@ export function customer(variant){
  }
  face.oval(0,.131,.013,.126,.159,.129,skin,10);
  face.oval(0,.212,-.018,.142,.118,.145,hair,10);
- if(curls){
+ if(evening)eveningHair(face,variant,hair,accent);
+ else if(curls){
   for(let i=0;i<11;i++){
    const a=i*PI/5.5;
    face.oval(.108*sin(a),.238+.028*sin(3*a),.094*cos(a)-.01,.058,.075,.061,hair)
@@ -316,8 +429,8 @@ export function customer(variant){
  group.add(shadow,legs.mesh(),chest,...arms);
  group.userData.animate=(t,receive,quality)=>{
   const parcel=transfer(receive),{reach,tuck}=parcel;
-  const wave=sin(t*(old?4.8:6.4)+variant),happy=quality>=75;
-  const greet=variant%4,thanks=ease((receive-.51)/.46);
+  const wave=sin(t*(old||variant===18?4.8:6.4)+variant),happy=quality>=75;
+  const greet=variant===17?3:variant%4,thanks=ease((receive-.51)/.46);
   const nod=sin(thanks*PI),squint=happy?nod**4:0;
   const glance=ease(receive/.31)*(1-ease((receive-.4)/.27));
   // Follow the approaching carton, accept its weight, then look back
@@ -333,6 +446,9 @@ export function customer(variant){
   head.rotation.x=.028*sin(t*2.7)*(1-reach)+.17*glance+(happy?.23*nod-.075*reach:.199*reach);
   head.rotation.y=.1*sin(t*2.8)*(1-reach)+(happy?.079*tuck:.178*sin(thanks*PI*2));
   head.rotation.z=(greet%2?-1:1)*(happy?.104*nod:.14*reach);
+  if(variant===16)head.rotation.z-=.12*(1-reach);
+  if(variant===17)head.rotation.x+=.075*(1-reach);
+  if(variant===18)head.rotation.y-=.14*(1-reach);
   for(const a of arms)a.userData.receive(chest,parcel,receive,greet,wave)
  };
  return group

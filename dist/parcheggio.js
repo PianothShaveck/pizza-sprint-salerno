@@ -227,11 +227,17 @@ export function creaParcheggiatore(){
  head.position.set(0,1.42,.022);
  hand.position.set(-.313,1.068,.076);arm.position.set(.39,1.167,.094);
  group.add(shadow,body,head,hand,arm);
- group.userData.animate=(time=0)=>{
+ group.userData.animate=(time=0,called=null)=>{
   const t=time,phase=Math.sin(t*2.7),greet=Math.sin(t*4.75);
   head.rotation.set(-.132+.042*phase,.09*Math.sin(t*1.68),.044*Math.sin(t*1.8));
   hand.rotation.set(.038+phase*.28,.14+phase*.08,.067*Math.cos(t*2.7));
   arm.rotation.set(.058+greet*.085,.15,-.21+.335*greet);
+  if(called!=null){
+   const turn=Math.min(1,called*5);
+   head.rotation.y+=.53*turn;
+   hand.rotation.x-=.8*turn;
+   arm.rotation.z+=turn*(1.12+.4*Math.sin(called*13))
+  }
  };
  group.userData.animate();return group;
 }

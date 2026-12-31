@@ -123,5 +123,5 @@ export function cooling(r,time){
 }
 
 export function walkingTime(metres){
- return Math.round(6+Math.min(9,Math.sqrt(metres)*.5))
+ return Math.round(.65*(6+Math.min(9,Math.sqrt(metres)*.5)))
 }

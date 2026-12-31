@@ -33,7 +33,7 @@ export function turboSeconds(r){
 }
 // Maiolica shows the inner ring while learning the braking technique,
 // before the rider has bought the regenerative kit.
-export const preciseStop=r=>r.free?0:r.job?.kind==='precision'?r.job.target:r.setup?.stopTarget??0;
+export const preciseStop=r=>r.free?0:r.cup&&r.zone===1?6:r.job?.kind==='precision'?r.job.target:r.setup?.stopTarget??0;
 
 // Both are manoeuvres already verified by Ride. A clean corner needs
 // a steady exit and can be earned only once per junction in a shift.
