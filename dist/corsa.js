@@ -222,6 +222,8 @@ export class Ride{
   }else if(!this.free&&this.done===this.guestStop){
    this.customer={...this.customer,name:'V. De Luca',guest:true}
   }
+  // In the Cup the district challenge replaces the customer request.
+  if(this.cup)this.job=null;
   if(this.job)this.assigned.push(this.job.kind);
   this.bay=parkingBay(this);
   // Pin both kerbside bays to the physical streets before any change
@@ -1190,7 +1192,7 @@ export class Ride{
  // Parking alternatives and the final scoreboard use the same thresholds.
  rating(points,request,hot=this.bundle?.hot){
   if(this.bundle)return hot===3?3:hot>=2?2:1;
-  return points>=273&&this.crashes<=1&&request?3:points>=216&&this.crashes<=4?2:1
+  return points>=273&&this.crashes<=1&&request?3:points>=216&&this.crashes<=2?2:1
  }
  get stars(){return this.done<3?0:this.rating(this.pts,this.jobsWon)}
 }

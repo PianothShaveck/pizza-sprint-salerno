@@ -1,0 +1,128 @@
+import assert from 'node:assert/strict'
+import * as T from '../dist/three.module.js'
+import {City} from '../dist/citta.js'
+import {Look} from '../dist/sguardo.js'
+import {Ride,field,streets,wrap,dist} from '../dist/corsa.js'
+import {roadField} from '../dist/pendenza.js'
+import {roadPin} from '../dist/giro.js'
+import {createPlaces} from '../dist/luoghi.js'
+import {SCATTI,vicino,inquadratura,cornice} from '../dist/fotografo.js'
+import {load} from './driver.mjs'
+
+// City builds the actual 3D tiles, trees and monuments. Only texture
+// painting is stubbed out. Keep the coast polygon for placement of boats.
+globalThis.Path2D=class {
+ constructor(){this.points=[]}
+ moveTo(x,z){this.points.push([x,z])}
+ lineTo(x,z){this.points.push([x,z])}
+ closePath(){}
+}
+function isPointInPath({points},x,z){
+ let inside=false
+ for(let i=0,j=points.length-1;i<points.length;j=i++){
+  const [a,b]=points[i],[c,d]=points[j]
+  if((b>z)!==(d>z)&&x<a+(c-a)*(z-b)/(d-b))inside=!inside
+ }
+ return inside
+}
+const image=(w,h)=>({data:new Uint8ClampedArray(w*h*4)})
+const gradient=()=>({addColorStop(){}})
+const ctx=canvas=>new Proxy({canvas,isPointInPath,createImageData:image,
+ getImageData:(x,z,w,h)=>image(w,h),measureText:s=>({width:s.length*8}),
+ createLinearGradient:gradient,createRadialGradient:gradient
+},{get:(target,key)=>target[key]??(()=>{})})
+globalThis.document={createElement:()=>({getContext(){return ctx(this)}})}
+
+// On a narrow screen, check both sides of the feature, not just its
+// centre. The terminal roof also needs sky above and space on both sides.
+function checkView(stage,p,model){
+ const probes={marittima:[.33,.13],crescent:[.5,.20],carnale:[.27,.30],caduti:[.11,.01]}
+ if(!probes[p.id])return
+ const [x,y]=probes[p.id],ray=new T.Raycaster(),objects=[]
+ stage.scene.traverseVisible(o=>{
+  if(o.isMesh&&o.material?.visible!==false&&o.material?.depthWrite!==false&&o.material?.opacity!==0)
+   objects.push(o)
+ })
+ ray.far=165
+ const hit=(u,v)=>{
+  ray.setFromCamera({x:u,y:v},stage.cam)
+  return ray.intersectObjects(objects,false)[0]?.object.parent===model
+ }
+ assert(hit(-x,y)&&hit(x,y),p.id+' coperto in verticale')
+ if(p.id==='marittima')assert(!hit(-.95,y)&&!hit(.95,y)&&!hit(0,.35))
+}
+
+const map=load('salerno'),net=streets(map),Y=roadField(field(load('relief')),net)
+const places=createPlaces(net),r=new Ride(net,Y)
+r.reset(0,true);r.setTour(false,false)
+assert.equal(new Set(SCATTI.map(p=>p.id)).size,SCATTI.length)
+assert(SCATTI.length>=4&&SCATTI.length<=6)
+
+for(const cpu of [true,false]){
+ const scene=new T.Scene(),city=new City(scene,map,Y,cpu)
+ const cam=new T.PerspectiveCamera(54,1,.18,14000)
+ const stage={r,Y,city,cam,scene}
+ const look=stage.lookMode={stage,bike:false,post:null}
+ const render=()=>{
+  Look.prototype.frame.call(look)
+  cam.updateMatrixWorld(true)
+ }
+ for(const p of SCATTI){
+  const place=places.find(t=>t.id===p.id)
+  assert(place&&dist(place.landmark,p)<200)
+  const pin=roadPin(net,p.x,p.z)
+  assert(pin.distance<.01&&r.teleport(pin))
+  assert.equal(vicino(r),p)
+  assert.equal(vicino({...r,free:false}),null)
+  assert.equal(vicino({...r,x:r.x+200}),null)
+  city.update(r,true);scene.updateMatrixWorld(true)
+  const model=city.landmarks.find(m=>m.name===p.modello).object
+  for(const [w,h] of [[320,568],[568,320],[390,844],[844,390]]){
+   cam.aspect=w/h
+   Object.assign(look,{a:0,b:-.40,zoom:1})
+   render()
+   assert.equal(inquadratura(stage),null,'Uno scatto appena aperta la fotocamera')
+   // Use real drag distances and two presses of + for the smaller statue.
+   // Never replace the game's camera positioning with camera.lookAt().
+   const yaw=Math.atan2(r.x-model.position.x-p.dx,r.z-model.position.z-p.dz)
+   const scale=3.9/Math.min(720,w)
+   const dragX=wrap(yaw+r.heading)/scale,dragY=-.06/scale
+   assert(Math.abs(dragX)<w*.78&&Math.abs(dragY)<h*.65)
+   look.a=dragX*scale
+   look.b=Math.max(-.45,look.b+dragY*scale)
+   render()
+   if(p.id==='caduti'){
+    assert.equal(inquadratura(stage),null)
+    look.zoom=1.25**2
+    render()
+   }
+   assert(cam.position.y>=Y(cam.position.x,cam.position.z)+.88)
+   assert.equal(inquadratura(stage),p,p.id+' '+w+'×'+h)
+   if(w===390)checkView(stage,p,model)
+   // A photograph of the back of a wall must not count at the same pin.
+   const wall=new T.Mesh(new T.BoxGeometry(15,15,.3),new T.MeshBasicMaterial())
+   cam.getWorldDirection(wall.position).multiplyScalar(2).add(cam.position)
+   wall.quaternion.copy(cam.quaternion)
+   scene.add(wall);wall.updateMatrixWorld(true)
+   assert.equal(inquadratura(stage),null)
+   scene.remove(wall)
+   wall.geometry.dispose();wall.material.dispose()
+   look.a+=Math.PI;render()
+   assert.equal(inquadratura(stage),null)
+  }
+ }
+}
+
+for(const [shot,complete] of [[null,false],[SCATTI[0],false],[SCATTI[1],true],[null,true]]){
+ const context=ctx({width:390,height:844}),labels=[],colors=[]
+ let saves=0
+ context.save=()=>saves++
+ context.restore=()=>saves--
+ context.fillRect=()=>colors.push(context.fillStyle)
+ context.fillText=text=>labels.push(text)
+ cornice(context,shot,complete)
+ assert.equal(saves,0)
+ assert.deepEqual(labels,shot?[shot.nome]:complete?['Salerno']:[])
+ assert.equal(colors.includes('#fbbd39'),complete)
+}
+console.log('Sei scorci, quattro formati, due livelli di dettaglio, occlusioni e cornici OK')

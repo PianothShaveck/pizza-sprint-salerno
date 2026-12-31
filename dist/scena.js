@@ -252,11 +252,19 @@ export class Stage{
      m.position.x+=dx*walk*2.3-dz*side*walk*1.65;
      m.position.z+=dz*walk*2.3+dx*side*walk*1.65;
      m.position.y+=Math.abs(sin(call*14))*.07;
-     if(!this.effects.reduced){
-      const pan=clamp(call*1.5,0,1);
-      cam.fov+=pan*11;cam.updateProjectionMatrix();
-      cam.rotation.y-=wrap(hd+cam.rotation.y)*pan*.63;
-     }
+     // Keep both faces in the same shot. The rider's helmet would
+     // otherwise occlude the officer on tall phone displays.
+     bike.visible=false;
+     const a=cam.position,c=r.patrol;
+     const ax=c.x-2.478*dx+.12*side*dz,az=c.z-2.478*dz-.12*side*dx;
+     const officer=Math.atan2(ax-a.x,a.z-az),man=Math.atan2(p.x-a.x,a.z-p.z);
+     const between=wrap(man-officer);
+     const span=max(.34,Math.abs(between)*.5+.142);
+     const tanV=max(.34,Math.tan(span)/cam.aspect);
+     const yaw=officer+between*.5-(landscape?Math.atan(.28*tanV*cam.aspect):0);
+     const pitch=Math.atan2(a.y-(p.y+Y(ax,az))*.5-.98,Math.hypot(ax-p.x,az-p.z)*.36+3.4);
+     cam.fov=Math.atan(tanV)*360/PI;cam.updateProjectionMatrix();
+     cam.rotation.set(-pitch-(landscape?0:.10),-yaw,0,'YXZ');
     }
    }
   }

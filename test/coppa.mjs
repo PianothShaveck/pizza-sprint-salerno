@@ -44,11 +44,13 @@ function run(zone,hz,active=true,tuned=false,assist=true){
  Object.assign(r,{cup:true,intro:false,offerDouble:false,roundIndex:index,random:rng(seed),
   wet:sky==='rain',setup:bikes[0],tune:Array(4).fill(tuned?tierPrices.length:0),skill:tuned?'termico':null,assist})
  r.emit=(kind,msg)=>{
+  if(kind==='drop')assert.equal(msg.extra,0,label)
   if(kind==='drop')drops.push({close:r.range<=6,hot:!!msg.hot,maxi:!!msg.maxi})
   if(kind==='collect')moves.push(msg)
  }
  r.reset(zone,false,null,itinerary(net,zone,index))
  if(maxi)loadStack(r)
+ assert.equal(r.job,null,label)
  assert.equal(obiettivo(r),0,label)
  assert.equal(r.stopsClose+r.maxiSafe+r.stopsHot,0,label)
  // Retry the same course after a different ride, including the first
@@ -87,7 +89,13 @@ const extended=process.argv.includes('--esteso')
 const rates=extended?[24,30,45,50,59,60,75,90,120,144,165,240]:[30,60,120]
 const results=[]
 for(let z=0;z<zones.length;z++){
+ const {index,target}=prove[z]
+ assert(index>=2,zones[z][0]+' · la Coppa deve avere un percorso dedicato')
+ const first=itinerary(net,z,0),course=itinerary(net,z,index)
+ assert.equal(course[0].i,first[0].i)
+ assert(course.slice(1).every(p=>!first.includes(p)),zones[z][0]+' · indirizzo ripetuto dal giro iniziale')
  const control=run(z,30,false)
+ assert(control<target,zones[z][0]+' · obiettivo raggiunto con sola guida centrale')
  const attempts=rates.map(hz=>run(z,hz))
  if(extended)for(const hz of [30,60,120]){
   run(z,hz,true,false,false)

@@ -110,3 +110,15 @@
 #card .row[data-act=night]{background:linear-gradient(125deg,#253a67,#1f4060);color:#eaf1ff}
 #card .row[data-act=night] small{display:block;color:#aacdee;font:1rem Bar}
 #card .row[data-act=night] b{font-size:.92rem}
+
+/* Allow the longest parking choice to fit above the home indicator.
+   Centring with a fixed offset clipped the heading at 568 × 320. */
+@media(min-aspect-ratio:117/100) and (max-height:460px){
+ #parking{bottom:auto;top:50%;transform:translateY(-50%);animation:none}
+ #parking .bargain{width:min(42vw,340px);padding:8px;max-height:calc(100dvh - var(--top) - var(--bottom));overflow:auto}
+ #parking #line{font-size:clamp(.93rem,2.7vw,1.14rem);margin:5px 0}
+ #parking .choiceLabel{font-size:.74rem;line-height:1.13}
+ #parking .decide{gap:5px}
+ #parking .decide button{padding:7px 3px;line-height:1.12;font-size:.81rem}
+ #parking .decide em{font-size:.9rem}
+}

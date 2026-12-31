@@ -135,3 +135,14 @@ body.lookMode #hud{display:none}
 #again:after{content:"Riprova"}
 #again svg{width:20px;height:20px}
 @media(max-width:365px){#again{left:54%;padding-inline:9px}}
+
+.vedute{margin-top:8px;background:#d9f9ff0e;border-radius:16px;padding:0 10px}
+.vedute summary{display:flex;align-items:center;gap:8px;min-height:48px;cursor:pointer;font:1.04rem Bar}
+.vedute summary::after{content:'＋';color:#fff}
+.vedute[open] summary::after{content:'−'}
+.vedute summary svg{width:24px;height:24px;color:var(--aqua)}
+.vedute summary b{margin-left:auto;color:var(--yellow)}
+.vedute p,.vedute button small{display:block;color:#ceebff;font-size:.85rem;line-height:1.13}
+.vedute button small{margin-top:4px}
+.vedute[open]{padding-bottom:8px}
+#panorama [data-look=photo].framed,#hud.free #right .viewpoint{color:#152741;background:var(--aqua);box-shadow:0 0 0 3px #fff}

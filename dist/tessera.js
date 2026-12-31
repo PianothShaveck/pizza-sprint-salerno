@@ -17,3 +17,22 @@ export function winCup(cfg,i){
  if(cfg.crowns===127)cfg.livery=true
  return true
 }
+
+// Times are saved in tenths, exactly as shown in the clock. Serving all
+// three customers alone never qualifies an unsuccessful district attempt.
+export function recordCup(cfg,i,seconds){
+ if(!champion(cfg,i)||!Number.isFinite(seconds)||seconds<=0)return false
+ const ticks=Math.round(seconds*10)
+ if(ticks<1||ticks>864000||cfg.cupTimes[i]&&cfg.cupTimes[i]<=ticks)return false
+ cfg.cupTimes[i]=ticks
+ return true
+}
+export function cupTotal(cfg){
+ if(cupCount(cfg)!==7)return null
+ let ticks=0
+ for(let i=0;i<7;i++){
+  if(!cfg.cupTimes[i])return null
+  ticks+=cfg.cupTimes[i]
+ }
+ return ticks/10
+}

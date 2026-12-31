@@ -10,6 +10,7 @@ function merge(base,local,next){
  next.played ||= local.played
  next.bestChain=Math.max(next.bestChain,local.bestChain)
  Object.assign(next.found,local.found)
+ Object.assign(next.foto,local.foto)
  const add=(old=0,current=0,latest=0)=>Math.min(1e9,Math.max(old,latest)+Math.max(0,current-old))
  for(const key of ['deliveries','perfect','requests'])next[key]=add(base[key],local[key],next[key])
  for(const key of ['stars','best'])for(const [id,n] of Object.entries(local[key])){
@@ -38,6 +39,10 @@ function merge(base,local,next){
  }
  for(let i=0;i<7;i++)if(hasPass(local,i))register(next,i)
  next.crowns|=local.crowns&next.entries
+ for(let i=0;i<7;i++){
+  const t=local.cupTimes[i]
+  if(t&&(next.crowns&(1<<i)))next.cupTimes[i]=Math.min(t,next.cupTimes[i]||Infinity)
+ }
  if(next.crowns===127&&(local.livery!==base.livery||base.crowns!==127&&local.crowns!==base.crowns))next.livery=true
  if(base.livery&&!local.livery)next.livery=false
  Object.assign(next.kits,base.kits)

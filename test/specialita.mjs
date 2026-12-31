@@ -309,7 +309,10 @@ if(process.argv.includes('--esteso')||process.argv.includes('--scoperte')){
   const part=cfg.tune.indexOf(Math.min(...cfg.tune))
   if(!cfg.tune[part]||cfg.bank>price(cfg,part)+1500||purchases.length===skills.length)buy(cfg,part)
   assert.deepEqual(restore(JSON.stringify(cfg)),cfg)
-  if(cfg.tune.every(v=>v===3)&&purchases.length===bikes.filter(b=>unlocked(cfg,b)).length)break
+  // A full workshop can precede Granata's unlock. Keep riding until
+  // the expected fifth (or, with a full album, sixth) kit is available.
+  if(cfg.tune.every(v=>v===3)&&purchases.length>=(fresh?5:6)&&
+     purchases.length===bikes.filter(b=>unlocked(cfg,b)).length)break
  }
  const available=skills.filter((_,i)=>unlocked(cfg,bikes[i]))
  assert(available.length>=(fresh?5:6))

@@ -2,6 +2,16 @@ import {Vector3} from './three.module.js'
 import {clamp} from './corsa.js'
 import {dialogo,passaparola} from './incontri.js'
 import {icon} from './ui.js'
+import {SCATTI,vicino,inquadratura,cornice} from './fotografo.js'
+
+const count=cfg=>SCATTI.filter(p=>cfg.foto[p.id]).length
+export function photoAlbum(cfg){
+ const n=count(cfg)
+ return '<details class="vedute"><summary>'+icon('cam')+'Scorci di Salerno <b>'+n+'/'+SCATTI.length+'</b></summary>'+
+  '<p>'+(n===SCATTI.length?'Cornice oro sbloccata':'Scegli una via, apri la fotocamera e centra il soggetto. Completa la serie per la cornice oro.')+'</p>'+
+  SCATTI.map((p,i)=>'<button class="row" data-act="viewpoint" data-id="'+i+'">'+
+   icon(cfg.foto[p.id]?'trophy':'pin')+'<span>'+p.nome+'<small>'+p.indizio+'</small></span>'+icon('right')+'</button>').join('')+'</details>'
+}
 
 const {sin,cos,min,max,atan,PI}=Math
 const $=s=>document.querySelector(s)
@@ -15,6 +25,7 @@ export class Look{
   this.showGroup=showGroup
   this.stage=stage;this.exit=exit
   this.button=$('#voice')
+  this.camera=$('#right [data-act=cam]')
   const root=this.root=$('#panorama')
   root.innerHTML='<div class="lookTop">'+key('exit','Torna alla guida','left')+
    '<span id="lookPlace"></span>'+key('hide','Nascondi comandi','eye')+'</div>'+
@@ -54,6 +65,11 @@ export class Look{
  }
  near(){
   const {nearGroup:p,r,cam,Y}=this.stage,el=this.button
+  const spot=!!vicino(r)
+  if(spot!==this.atSpot){
+   this.atSpot=spot
+   this.camera.classList.toggle('viewpoint',spot)
+  }
   el.hidden=!p||!r.free||r.tourPeople===false||!!r.boundary?.turning
   if(el.hidden)return
   point.set(p.x,Y(p.x,p.z)+2.26,p.z).project(cam)
@@ -68,12 +84,18 @@ export class Look{
    el.setAttribute('aria-label','Saluta · '+p.nome);this.last=p
   }
  }
- open(post,visite=0){
+ open(post,visite=0,config,save){
+  this.config=config;this.persist=save;this.subject=post?null:vicino(this.stage.r)
+  this.nextGuide=0;this.capture=$('[data-look=photo]');this.capture.classList.remove('framed')
   this.post=post;this.drag=null;this.a=this.b=0;this.zoom=1;this.bike=!post;this.line=0
   this.stage.lookMode=this
   this.root.hidden=false
   this.root.classList.remove('clear')
   $('#lookPlace').textContent=post?post.luogo:this.stage.r.e.r[0]||'Salerno'
+  if(this.subject){
+   this.b=-.40;this.bike=false
+   $('#lookPlace').textContent=this.subject.nome
+  }
   $('#speech').hidden=!post
   $('[data-look=bike]').hidden=!!post
   $('#printStatus').textContent=''
@@ -88,6 +110,35 @@ export class Look{
    $('#speech span').textContent=this.lines[0]
    $('#speech svg').outerHTML=icon('right')
   }
+ }
+ guide(time){
+  const shot=this.subject
+  if(!shot||time<this.nextGuide)return
+  // Project the detail after the renderer has updated the camera. Only
+  // check occlusion once the user pauses to frame the picture.
+  this.nextGuide=time+120
+  const {city,cam}=this.stage
+  const model=city.landmarks.find(m=>m.name===shot.modello)?.object
+  if(!model)return
+  point.set(shot.dx,shot.h,shot.dz).add(model.position).project(cam)
+  let cue='',ok=false
+  if(point.z>1||Math.abs(point.x)>=.58){
+   const right=point.z>1?point.x>0:point.x<0
+   cue=right?'Trascina →':'← Trascina'
+  }else if(Math.abs(point.y)>=.69)cue=point.y>0?'Alza la visuale':'Abbassa la visuale'
+  else if(shot.id==='caduti'&&this.zoom<1.2)cue='Zoom +'
+  else if(!this.drag){
+   const key=[this.a,this.b,this.zoom,this.bike,cam.aspect].join()
+   if(key!==this.lastView||time>=this.rescan){
+    this.lastView=key;this.rescan=time+950
+    this.aligned=!!inquadratura(this.stage)
+   }
+   ok=this.aligned
+   cue=ok?'✓':this.bike?'Nascondi lo scooter':'Cambia angolo'
+  }
+  this.capture.classList.toggle('framed',ok)
+  const el=$('#lookPlace'),text=shot.nome+(cue?' · '+cue:'')
+  if(el.textContent!==text)el.textContent=text
  }
  reply(){
   if(!this.post)return
@@ -137,11 +188,15 @@ export class Look{
   ctx.fillStyle='#10243dc9';ctx.fillRect(0,canvas.height-2*h,canvas.width,2*h)
   ctx.fillStyle='#fff';ctx.textBaseline='middle'
   ctx.fillText('Salerno  ·  © OpenStreetMap contributors  ·  TINITALY',h*.65,canvas.height-h,canvas.width-1.3*h)
+  const shot=inquadratura(stage),fresh=shot&&!this.config.foto[shot.id]
+  if(fresh){this.config.foto[shot.id]=true;this.persist()}
+  const n=count(this.config),complete=n===SCATTI.length
+  cornice(ctx,shot,complete)
   const a=document.createElement('a')
   a.href=canvas.toDataURL('image/jpeg',.92)
-  a.download='Salerno-'+(this.post?.id||'giro')+'-'+Date.now()+'.jpg'
+  a.download='Salerno-'+(shot?.id||this.post?.id||'giro')+'-'+Date.now()+'.jpg'
   a.click()
-  $('#printStatus').textContent='Foto · JPEG'
+  $('#printStatus').textContent=fresh&&complete?'Cornice oro!':shot?'✓ Scorci · '+n+'/'+SCATTI.length:'Foto · JPEG'
   clearTimeout(this.timer)
   this.timer=setTimeout(()=>{$('#printStatus').textContent=''},1200)
  }

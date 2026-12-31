@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import {Ride,rng,field,streets} from '../dist/corsa.js'
-import {load,drive} from './driver.mjs'
+import {load,drive,Driver} from './driver.mjs'
+import {roadField} from '../dist/pendenza.js'
+import {bikes} from '../dist/carriera.js'
+import {preventivo} from './pilota.mjs'
 import {nightOrders,cameo,lineFor} from '../dist/notte.js'
 import {restore} from '../dist/carriera.js'
 const net=streets(load('salerno')),ground=field(load('relief')),orders=nightOrders(net)
@@ -33,4 +36,22 @@ for(const n of [6,7,8,9]){
  r.intro=false;r.guestStop=cameo(n);r.random=rng(827);r.reset(0)
  assert(drive(r,{pay:true}))
  assert.equal(guests,n<=8?1:0)
+}
+
+// A reference run on the production road surface. The long shift is
+// deliberately difficult. Verify that a clean ride can earn all stars.
+{
+ const r=new Ride(net,roadField(ground,net)),pilot=new Driver()
+ Object.assign(r,{night:true,intro:false,patrolShift:true,roundIndex:0,random:rng(855),
+  skill:'termico',setup:bikes[0],tune:[3,3,3,3]})
+ r.reset(4,false,null,orders)
+ for(let tick=0;tick<16000&&!r.finished;tick++){
+  if(r.encounter)r.resolveParking(!r.encounter.walk)
+  const input=preventivo(r,pilot.input(r))
+  if(input.gas&&r.v>13&&r.turboReady&&r.range>95&&!(r.instr?.m<52))r.turbo()
+  r.step(1/45,input)
+ }
+ assert(r.finished&&r.done===3)
+ assert.equal(r.stars,3)
+ console.log('Tre stelle di notte · qualità',r.pts+'/300 · urti',r.crashes)
 }
