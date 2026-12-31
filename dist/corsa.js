@@ -153,6 +153,12 @@ export class Ride{
  }
  get maxSpeed(){return 21+this.tune[0]*1.65+(this.setup?.speed??0)}
  get brakes(){return (14.8+this.tune[1]*2.15+(this.setup?.brake??0))*(this.wet?.88:1)}
+ // Integrate braking plus quadratic drag along the current grade.
+ // This is a forecast at the present heading, not an automatic stop.
+ get brakingDistance(){
+  const deceleration=this.brakes+this.slope*5;
+  return Math.log1p(.003*this.v*this.v/deceleration)/.006
+ }
  get grip(){return (1+this.tune[2]*.115)*(this.setup?.grip??1)*(this.wet?.91:1)}
  begin(p){
   if(this.done===1&&this.offerDouble&&!this.free){

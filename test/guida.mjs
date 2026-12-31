@@ -45,3 +45,23 @@ for(let i=0;i<zones.length;i++){
  assert.equal(r.money,r.fares+r.tips+r.bonus-r.fees)
 }
 console.log('7 turni completati con tutti i potenziamenti e ostacoli variabili')
+
+// Compare the continuous stop forecast with the game's stepped motion
+// on a real road, with an imposed constant grade for repeatability.
+let error=0
+for(const slope of [-.16,0,.16])for(const wet of [false,true])for(const level of [0,3]){
+ const e=net.nodes[21226].out.find(edge=>edge.b.i===21227)
+ const sim=new Ride(net,(x,z)=>slope*(x*e.dx+z*e.dz))
+ for(const hz of [30,60,90])for(const v of [10,21,28]){
+  sim.intro=false;sim.random=rng(14);sim.reset(2,false,null,[e.a,e.b,e.b,e.b])
+  Object.assign(sim,{e,v,s:6,x:e.a.x+6*e.dx,z:e.a.z+6*e.dz,heading:e.dir,
+   wet,tune:[0,level,0,0],move:true,cars:[],events:[],line:null})
+  sim.prevWorld={x:sim.x,z:sim.z};sim.pose(0);sim.distance()
+  const prediction=sim.brakingDistance
+  for(let i=0;i<4*hz&&sim.v>0;i++)sim.step(1/hz,{brake:true})
+  assert.equal(sim.v,0)
+  error=Math.max(error,Math.abs(prediction-sim.odometer))
+ }
+}
+assert(error<.6)
+console.log('108 previsioni di frenata con pendenza costante, scarto massimo '+error.toFixed(2)+' m')

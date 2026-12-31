@@ -296,6 +296,7 @@ function controlsHelp(touch){
   ]],
   ['bolt','Serie e sorpassi',[
    ['engine','Scia','Scia dorata? Supera sul lato libero e dai gas per lo slancio.'],
+   ['pin','Arrivo','La barra sulla strada stima dove ti fermerai. Verde quando puoi centrare il bersaglio.'],
    ['slice','Tre spicchi','Raccoglili in fila per caricare il turbo e incassare 1 € durante le consegne.'],
    ['brake','Staccata','Frena mentre entri in curva. Raddrizza e dai gas per una spinta in uscita.'],
    ['bolt','Serie','Concatena schivate, pieghe e sorpassi per ricaricare il turbo. Due secondi contromano interrompono la serie.'],
@@ -784,7 +785,7 @@ function hud(t,brakeHeld){
  const precise=preciseStop(r),target=precise||STOP_RADIUS;
  // Warn before the braking point, without telling the rider to stop outside the bay.
  const approach=approaching&&!r.hold&&!r.encounter;
- const brakeAt=max(target,(precise?2.3:r.bay?4.8:8.5)+r.v*r.v/(2*r.brakes)+r.v*.30);
+ const brakeAt=max(target,(precise?2.3:r.bay?4.8:8.5)+r.brakingDistance+r.v*.30);
  const stop=approach&&r.range<=brakeAt;
  const slowing=approach&&r.v>5&&r.range<=brakeAt+r.v*.92&&(!notify||turn.m>r.range-5);
  $('#nav').classList.toggle('braking',tooFast||slowing||stop);
