@@ -8,10 +8,10 @@ export const HANDOFF=1.15, STOP_RADIUS=13.7;
 const requests={
  clean:['Bufalina','Senza urti',150,'Evita urti e buche fino alla consegna.'],
  time:['Diavola','Sprint',150,'Consegna in {s} s, tragitto a piedi incluso.'],
- pass:['Capricciosa','Un sorpasso',125,'Spostati di lato e supera un veicolo senza toccarlo.'],
- dodge:['Calzone','Una schivata',150,'Evita un ostacolo con una sterzata.'],
+ pass:['Capricciosa','Un sorpasso',125,'Spostati di lato e supera un veicolo senza toccarlo, ad almeno 22 km/h.'],
+ dodge:['Calzone','Una schivata',150,'Sterza per evitare un ostacolo ad almeno 29 km/h.'],
  precision:['Marinara','Stop entro 6 m',100,'Fermati nel cerchio interno, entro 6 m.'],
- curve:['Ortolana','Una piega',150,'Affronta una curva decisa senza urti e raddrizza lo scooter.'],
+ curve:['Ortolana','Una piega',150,'Tieni almeno 18 km/h in una curva decisa, evita il bordo e raddrizza lo scooter.'],
  turbo:['Quattro formaggi','Turbo 45 m',125,'Prendi velocità, poi percorri 45 m con un solo turbo.']
 };
 const districts=[
@@ -92,6 +92,9 @@ export function newOrder(r){
  const index=(r.done+(shop?r.stops[0].i:0)+Math.floor(round/2))%3;
  const choices=[districts[district][index],'clean','precision','time'];
  if(round%2)choices.unshift(replays[district][index]);
+ // Replay routes can move all bends out of the usual corner slot. On
+ // winding routes use a suitable bend in place of a generic request.
+ else if(round&&!shop&&r.turns>=2&&['time','clean','precision'].includes(choices[0]))choices.unshift('curve');
  const kind=choices.find(k=>!r.assigned.includes(k)&&possible(r,k));
  const [order,label,prize,help]=requests[kind];
  // The first timed run on the Lungomare teaches turns. Other express
@@ -122,9 +125,9 @@ function achieved(r,time){
 export function objective(r){
  const j=r.job;
  if(!j)return null;
- if(j.kind==='double'&&!r.bill){
-  const sec=Math.ceil(bonusTime(r)),name=r.done===1?'Doppia ⇄':'Doppia';
-  return {state:sec>0?'active':'lost',text:sec>0?name+' '+sec+' s':name}
+ if(j.kind==='double'&&r.done<3){
+  const left=bonusTime(r),name=r.canSwap?.()?'Doppia ⇄':'Doppia';
+  return left>=0?{state:'active',text:name+' '+Math.ceil(left)+' s'}:{state:'lost',text:name}
  }
  if(r.bill)return {state:r.bill.extra?'won':'lost',text:j.label};
  const ok=achieved(r,r.time);
@@ -158,10 +161,10 @@ export function receipt(r,fee=0,delay=0){
  if(time<=0||r.free)return null;
  const {grade,extra,hot,tip:base}=gratuity(r,time);
  const fare=Math.round(200+r.initial*.11)+(r.wet?100:0);
- // Doorstep service guarantees 90% of the tip quoted at the curb,
- // rounded up to five cents. It restores neither heat nor a missed
- // request. Parking in the marked bay remains the best overall result.
- const guaranteed=delay?5*Math.ceil(gratuity(r,r.time).tip*.9/5):0;
+ // Doorstep service covers cooling. A timed prize missed on the stairs
+ // must also come out of the quote before applying the 90% guarantee.
+ const curb=delay?gratuity(r,r.time):null;
+ const guaranteed=curb?5*Math.ceil((curb.tip-curb.extra+extra)*.9/5):0;
  const upstairs=Math.max(0,guaranteed-base);
  const tip=base+upstairs;
  return {fare,tip,extra,hot,upstairs,fee,net:fare+tip-fee+r.bag,delay,bonus:r.bag,quality:grade}

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {Ride,streets,field,rng,zones,wrap,clamp,HANDOFF,STOP_RADIUS} from '../dist/corsa.js'
 import {newOrder,objective,parking,receipt,HOT_QUALITY,HOT_BONUS} from '../dist/ordini.js'
 import {Driver,drive,load} from './driver.mjs'
+import {itinerary} from '../dist/itinerari.js'
 
 // Isolate each request from traffic randomness. Reusing the same paid
 // pass or dodge from a previous customer must never satisfy a new job.
@@ -57,7 +58,7 @@ assert(warm.tip-cold.tip>=HOT_BONUS)
 
 // Vary the actual arrival time by single seconds. Include both sides
 // of the hot threshold, the higher parking tariff and a missed sprint.
-let walks=0,late=0,lostBoth=0,minimum=Infinity,maximum=0
+let walks=0,late=0,lostBoth=0,paidWins=0,minimum=Infinity,maximum=0
 for(const zone of [1,4,5])for(const limit of [45,60,90,120])
 for(const damage of [0,5,14,15,16,30,50,75,100])
 for(const metres of [0,4,25,64,200,250,251,360,950]){
@@ -81,16 +82,23 @@ for(const metres of [0,4,25,64,200,250,251,360,950]){
   assert.equal(walk.hot,withoutService.hot)
   assert.equal(walk.tip,withoutService.tip+walk.upstairs)
   assert.equal(walk.net,walk.fare+walk.tip+walk.bonus)
-  assert(walk.tip>=.9*pay.tip)
+  const missed=pay.extra-walk.extra
+  assert.equal(walk.tip,Math.max(withoutService.tip,5*Math.ceil(.9*(pay.tip-missed)/5)))
   assert(walk.net<=bay.net)
+  if(missed){
+   assert.equal(r.job.kind,'time')
+   assert.equal(missed,r.job.prize)
+   if(pay.net>walk.net)paidWins++
+   if(pay.hot&&!walk.hot)lostBoth++
+   continue
+  }
   assert(walk.net>=pay.net+50)
   minimum=Math.min(minimum,walk.net-pay.net)
   maximum=Math.max(maximum,walk.net-pay.net)
-  if(pay.hot&&!walk.hot&&pay.extra&&!walk.extra)lostBoth++
  }
 }
-assert(lostBoth>0)
-console.log(walks+' scelte a piedi (+'+minimum+'–'+maximum+' cent), '+late+' fuori tempo, '+lostBoth+' perdono caldo e Sprint')
+assert(lostBoth>0&&paidWins>0)
+console.log(walks+' scelte a piedi (+'+minimum+'–'+maximum+' cent senza scadenze perse), '+late+' fuori tempo, '+lostBoth+' perdono caldo e Sprint, '+paidWins+' più convenienti pagando')
 
 // The real first route, with actual brake and gas inputs. Test the
 // late-arrival branch by waiting at departure once the clock starts.
@@ -191,6 +199,24 @@ for(let i=0;i<60*160&&r.done<2&&!r.finished;i++){
 }
 assert.deepEqual(r.assigned,['turbo','curve'])
 assert.equal(r.jobsWon,2)
+
+// The even replay at Fratte has two usable bends. Take the real route
+// with an ordinary scooter, then exclude already paid corners.
+r.roundIndex=2
+r.random=rng(827)
+r.reset(5,false,null,itinerary(net,5,2))
+assert.equal(r.job.kind,'curve')
+const used=new Set(r.route.map(e=>e.a))
+assert.notEqual(newOrder({...r,assigned:[],takenCorners:used}).job.kind,'curve')
+const bends=new Driver()
+bends.start(r)
+for(const q of bends.turns)q.speed=Math.max(q.speed,6.8)
+for(let i=0;i<30*90&&!r.done&&!r.finished;i++){
+ if(r.encounter)r.resolveParking(true)
+ r.step(1/30,bends.input(r))
+}
+assert.equal(r.done,1)
+assert.equal(r.bill.extra,r.job.prize)
 r.reset(0,true)
 assert.equal(r.customer,null)
 assert.equal(r.objective,null)

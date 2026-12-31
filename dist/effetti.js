@@ -1,3 +1,4 @@
+import {inBay} from './sosta.js'
 import * as T from './three.module.js'
 import {clamp,cos,sin,rng} from './corsa.js'
 
@@ -32,6 +33,7 @@ class Stream{
  }
 }
 
+const mint=new T.Color(0x33ffa1);
 const warm=new T.Color(0xffedb5),red=new T.Color(0xff5942),cyan=new T.Color(0x3cfff0),
  light=new T.Color(0xc9fffe),gold=new T.Color(0xffc638),ink=new T.Color(0x093953),
  sand=new T.Color(0xe4c49b),smoke=new T.Color(0xe2e7ec);
@@ -128,6 +130,24 @@ export class Effects{
       ground(d2*dir,side*d2*width,c,0);
       ground(d*dir,side*d*width,c,0)
      }
+    }
+   }
+  }
+  // Project the braking point onto the same rectangle used for payment.
+  // Four green corners pin the target to the road, even when GPS is off.
+  if(r.bay&&r.range<44){
+   const bay=r.bay;
+   const d=r.v*r.v/(2*r.brakes);
+   if(inBay({x:r.x+dx*d,z:r.z+dz*d},bay)){
+    const corner=(u,v)=>{
+     const x=bay.x+bay.dx*u-bay.dz*v,z=bay.z+bay.dz*u+bay.dx*v;
+     b.point(x,stage.Y(x,z)+.081,z,mint,1)
+    };
+    for(const a of [-1,1])for(const s of [-1,1]){
+     const u=a*bay.half,v=s*bay.width;
+     const inner=u-a*Math.min(1.38,bay.half),width=v-s*Math.min(.68,bay.width);
+     corner(u,v);corner(inner,v);corner(inner,v-s*.23);corner(u,v-s*.23);
+     corner(u,v);corner(u,width);corner(u-a*.23,width);corner(u-a*.23,v)
     }
    }
   }

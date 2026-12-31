@@ -18,12 +18,22 @@ function begin(id=0){
 begin()
 assert(!hireRack(rider,{deliveries:2,bank:900}))
 assert(!hireRack(rider,{deliveries:4,bank:HIRE-1}))
+rider.reset(0,true)
+assert(!hireRack(rider,wallet))
+begin()
 rider.daily=true
 assert(!hireRack(rider,wallet))
 rider.daily=false
+assert.equal(wallet.bank,1000)
+// A boost can be the first accelerator input. The rack must already be
+// attached at ignition, and subsequent throttle inputs cannot hire it again.
+assert(rider.turboReady)
 assert(hireRack(rider,wallet))
+assert(rider.turbo())
 assert(!hireRack(rider,wallet))
 assert.equal(wallet.bank,1000-HIRE)
+assert.equal(rider.money,-HIRE)
+assert.equal(rider.bag,PREMIUM)
 const bag=rider.bag
 rider.roll=.56;rider.v=21
 for(let i=0;i<12;i++)strain(rider,1/60)
