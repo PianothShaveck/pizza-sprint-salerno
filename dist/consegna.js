@@ -88,7 +88,20 @@ export function meetingSpot(r,city){
    if(gap>=.32&&!blocked)break
   }
  }
- return best||{side:1,along:1.32,shift:1.06}
+ const spot=best||{side:1,along:1.32,shift:1.06};
+ const x=r.x+fx*spot.along+nx*spot.side*spot.shift;
+ const z=r.z+fz*spot.along+nz*spot.side*spot.shift;
+ const angle=Math.atan2(r.x-x,r.z-z);
+ // Choose once. Keep the camera clear of a wall and avoid framing
+ // a lamp post or palm immediately over the customer's head.
+ spot.yaw=spot.side*.23;
+ for(const bias of [.23,-.12,.51,-.42,0]){
+  const yaw=spot.side*bias,dx=sin(angle+yaw),dz=cos(angle+yaw);
+  if(city.clearance(x,z,dx,dz,2.4)<2.2||city.curbBlocked(x+dx*1.8,z+dz*1.8))continue;
+  if([1,2.3,3.7,5.1,6.6].some(d=>city.curbBlocked(x-dx*d,z-dz*d)))continue;
+  spot.yaw=yaw;break
+ }
+ return spot
 }
 
 // Pivot around the rider as the distance to the kerb changes. A fixed
@@ -110,6 +123,94 @@ export function frameExchange(cam,r,Y,actor,side,landscape,city){
  const pitch=Math.atan2(y-actor.y-.9,dist)+Math.atan((landscape?.075:.155)*vertical);
  cam.position.set(x,y,z);cam.fov=Math.atan(vertical)*360/PI;cam.updateProjectionMatrix();
  cam.rotation.set(-pitch,-yaw,0,'YXZ');
+}
+
+function ease(t){
+ t=clamp(t,0,1);return t*t*(3-2*t)
+}
+
+// Customer coordinates, metres. The carton origin is the centre of its
+// bottom face. Both pairs of wrists follow this path during the overlap.
+function transfer(t){
+ const reach=ease((t-.025)/.42),release=ease((t-.51)/.32),tuck=ease((t-.59)/.34);
+ return {reach,release,tuck,
+  along:.765-.255*reach-.073*tuck,
+  up:1.108+.035*reach+.031*sin(PI*reach)-.028*tuck+.019*sin(PI*tuck)}
+}
+
+// The customer holds the rear half of each edge, the rider the front.
+// Four curled fingers and the heel meet y=0. Only the thumb rises above
+// the base, tangent to the 42 cm sidewall and below the projecting lid.
+function grip(side,skin,rider){
+ const b=new Part(),palm=rider?0x1d344b:skin,pads=rider?0x304960:skin;
+ const x=rider?.218:.249,y=rider?-.049:-.042,z=rider?.188:-.104;
+ function oval(cx,cy,cz,rx,ry,rz,col=palm){
+  b.oval(side*(cx-x),cy-y,(rider?-1:1)*cz,rx,ry,rz,col)
+ }
+ oval(rider?.212:.235,-.036,.016,.045,.032,.042);
+ oval(.2,-.043,.063,.056,.043,.057);
+ for(let i=0;i<4;i++)oval(.159,-.014,.042+i*.022,.051-.009*Math.abs(1-i),.014,.013,pads);
+ oval(.242,-.002,.048,.031,.039,.039);
+ oval(.239,.038,.075,.029,.026,.041,pads);
+ const hand=b.mesh();hand.name='wrist';
+ return {hand,x,y,z}
+}
+
+// Solve the triangle shoulder / elbow / wrist, bending out and down.
+// Each link is a rigid mesh. The arm is never resized to meet the box.
+const down=new T.Vector3(0,-1,0),upAxis=new T.Vector3(0,1,0);
+function arm(side,top,accent,skin,rider=false){
+ const a=rider?.335:.287,b=rider?.31:.249;
+ const sleeve=new Part(),forearm=new Part(),root=new T.Group();
+ sleeve.oval(0,0,0,.082,.08,.08,top);
+ sleeve.loft(0,0,0,[[-a,.055,.055],[-a+.049,.066,.059],[-.17,.071,.074],
+  [-.079,.083,.074],[0,.08,.08]],top,10);
+ if(!rider)sleeve.loft(0,0,0,[[-a+.01,.062,.059],[-a+.052,.069,.064]],accent,10);
+ forearm.oval(0,0,0,.059,.059,.058,rider?top:skin);
+ if(rider){
+  forearm.loft(0,0,0,[[0,.068,.07],[.052,.08,.079],[.103,.069,.074],
+   [.139,.073,.065],[.217,.056,.053]],top,10);
+  forearm.loft(0,0,0,[[.206,.062,.059],[.235,.06,.057],[.262,.048,.05]],accent,10);
+  forearm.loft(0,0,0,[[.233,.061,.059],[.244,.058,.056]],0xffc550,10);
+  forearm.loft(0,0,0,[[.258,.05,.051],[.275,.053,.054],[b,.043,.043]],0x1d344b,10)
+ }else forearm.loft(0,0,0,[[0,.057,.058],[b*.24,.06,.062],[b*.55,.05,.052],
+  [b*.87,.036,.038],[b,.033,.033]],skin,10);
+ const joint=rider?.043:.033;
+ forearm.oval(0,b,0,joint,joint,joint,rider?0x1d344b:skin);
+ const upper=sleeve.mesh(),lower=forearm.mesh(),{hand,x,y,z}=grip(side,skin,rider);
+ root.name='arm';upper.name='shoulder';lower.name='elbow';root.add(upper,lower,hand);
+ const axis=new T.Vector3(),pole=new T.Vector3(),direction=new T.Vector3();
+ const shoulder=upper.position,elbow=lower.position,wrist=hand.position;
+ function pose(lift=0){
+  axis.subVectors(wrist,shoulder);
+  const d=axis.length(),along=(a*a-b*b+d*d)/(2*d);
+  axis.divideScalar(d);
+  // Bring a waving elbow forwards so the greeting fits a portrait view.
+  pole.set(side*(rider?.12:.56*(1-lift)),-1,rider?0:-.32+.81*lift);
+  pole.addScaledVector(axis,-pole.dot(axis)).normalize();
+  elbow.copy(shoulder).addScaledVector(axis,along).addScaledVector(pole,Math.sqrt(Math.max(0,a*a-along*along)));
+  upper.quaternion.setFromUnitVectors(down,direction.subVectors(elbow,shoulder).normalize());
+  lower.quaternion.setFromUnitVectors(upAxis,direction.subVectors(wrist,elbow).normalize())
+ }
+ if(rider)root.userData.offer=({along,up,reach,release})=>{
+  shoulder.set(side*(.313+.03*release),.952-.14*release,along+z+.49+.09*reach+.36*release);
+  wrist.set(side*(x+.186*release),up+y-.49*release,along+z+.54*release);
+  hand.rotation.set(-release*.22,side*release*.31,-side*release*.41);
+  pose()
+ };
+ else root.userData.receive=(chest,parcel,t,greet,wave)=>{
+  const waves=greet===0&&side>0||greet===1&&side<0;
+  const ready=ease(t/.27),close=ease((t-.22)/.225);
+  const high=waves?1.562+.038*wave:greet===2?1.2+.034*wave:greet===3?1.103:.909;
+  const wide=waves?.341+.045*wave:greet===2?.37:.305;
+  shoulder.set(side*.205,.45,0).applyQuaternion(chest.quaternion).add(chest.position);
+  wrist.set(side*mix(mix(wide,.344,ready),x,close),mix(mix(high,1.012,ready),parcel.up+y,close),
+   mix(mix(waves?.139:.176,.222,ready),parcel.along+z,close));
+  hand.rotation.set((waves?1.5:.33)*(1-ready),0,
+   side*(waves?-1.42+.26*wave:greet===2?-.31:.62)*(1-ready),'ZXY');
+  pose(waves?1-ready:0)
+ };
+ return root
 }
 
 // One small, jointed character per regular. All parts use a common material
@@ -134,19 +235,19 @@ export function customer(variant){
   [0xd59172,0xb7af98,0x14445e,0xf19b45,0x504342],
   [0xffc399,0x61351c,0x55af84,0xffed96,0x263e5a]
  ][variant];
- const group=new T.Group(),body=new Part(),face=new Part(),arms=[],hands=[];
+ const group=new T.Group(),chest=new T.Group(),legs=new Part(),body=new Part(),face=new Part(),arms=[];
  const woman=variant%2===1,old=variant===2||variant===14;
  const glasses=old||[4,5,11,13].includes(variant);
  const curls=[4,6,7,9,10,12,15].includes(variant);
  for(const s of [-1,1]){
   let x=.116*s,z=s*.055;
-  body.box(x,.01,z+.045,.139,.043,.26,0x354352);
-  body.oval(x,.088,z+.05,.077,.066,.136,top);
-  body.pole(x,.097,z,.067,.365,jeans,.079,x*.94,z+.021,8);
-  body.pole(x*.94,.448,z+.021,.08,.431,jeans,.109,x*.76,0,8);
-  body.pole(x,.107,z,.071,.049,0x496580,.073);
+  legs.box(x,.01,z+.045,.139,.043,.26,0x354352);
+  legs.oval(x,.088,z+.05,.077,.066,.136,top);
+  legs.pole(x,.097,z,.067,.365,jeans,.079,x*.94,z+.021,8);
+  legs.pole(x*.94,.448,z+.021,.08,.431,jeans,.109,x*.76,0,8);
+  legs.pole(x,.107,z,.071,.049,0x496580,.073);
  }
- body.loft(0,0,0,[[.745,.182,.123],[.85,.201,.132],[.95,.162,.13]],jeans);
+ legs.loft(0,0,0,[[.745,.182,.123],[.85,.201,.132],[.95,.162,.13]],jeans);
  body.loft(0,0,0,[[.845,.21,.145],[.928,.218,.153],[1.04,woman?.182:.21,.148],[1.28,.222,.155],[1.35,.206,.139],[1.405,.084,.09]],top,10);
  body.pole(0,1.37,0,.076,.124,skin,.073);
  body.pole(0,1.365,0,.143,.049,accent,.11,0,0,10);
@@ -181,7 +282,7 @@ export function customer(variant){
  }
  if(variant===3||variant===13)for(let k=-3;k<=3;k++)body.oval(k*.034,1.263+.007*k*k,.151,.015,.015,.014,ivory);
  face.oval(0,.105,.137,.018,.016,.018,skin,8);
- const eyes=new Part(),lips=new Part();
+ const eyes=new Part(),lips=new Part(),brows=new Part();
  // A curved smile with raised corners. Its height changes on the handoff.
  for(let i=-5;i<5;i++){
   const edge=(x,low=0)=>[x*.009,.019*(x/5)**2-low*(.022*(1-(x/5)**2)+.003),-.007*(x/5)**2];
@@ -200,55 +301,39 @@ export function customer(variant){
   const lens=glasses?.151:.136;
   eyes.oval(.052*s,0,lens,.014,.019,.009,ink,10);
   eyes.oval(.052*s-.004,.007,lens+.007,.004,.0045,.003,0xffffff,6);
-  face.oval(.054*s,.18,.124,.026,.0055,.007,hair,8);
-  const upper=new Part(),lower=new Part();
-  upper.oval(0,0,0,.084,.082,.084,top);
-  upper.pole(0,0,0,.084,-.224,top,.068,.049*s,.054,8);
-  upper.pole(.044*s,-.202,.048,.071,-.049,accent,.069,.054*s,.06,8);
-  const shoulder=upper.mesh();shoulder.position.set(s*.205,1.31,0);
-  lower.oval(0,0,0,.06,.062,.059,skin);
-  // The forearm points forward in its rest pose and pivots up to wave.
-  for(let j=0;j<8;j++){
-   const p=(u,v)=>[cos(u*PI/4)*(.06-v*.074),sin(u*PI/4)*(.06-v*.074),v];
-   lower.quad(p(j,0),p(j+1,0),p(j+1,.258),p(j,.258),skin)
-  }
-  lower.oval(0,.013,.297,.063,.034,.082,skin);
-  lower.oval(-s*.044,.021,.273,.033,.028,.05,skin,6);
-  const elbow=lower.mesh();elbow.rotation.order='ZXY';elbow.position.set(.054*s,-.248,.06);
-  shoulder.add(elbow);group.add(shoulder);arms.push(shoulder);hands.push(elbow)
+  brows.oval(.054*s,0,.126,.026,.0055,.007,hair,8);
+  arms.push(arm(s,top,accent,skin))
  }
- const head=face.mesh();head.position.set(0,1.44,.012);
- const mouth=lips.mesh(),gaze=eyes.mesh();
- gaze.position.y=.141;mouth.position.set(0,.065,old?.149:.139);head.add(mouth,gaze);
+ const head=face.mesh(),torso=body.mesh();
+ chest.position.y=.86;torso.position.y=-.86;head.position.set(0,.58,.012);
+ head.name='head';chest.add(torso,head);
+ const mouth=lips.mesh(),gaze=eyes.mesh(),brow=brows.mesh();
+ mouth.position.set(0,.065,old?.149:.139);head.add(mouth,gaze,brow);
  const shadow=new T.Mesh(new T.CircleGeometry(.33,12),new T.MeshBasicMaterial({
   color:0x151323,transparent:true,depthWrite:false,opacity:.32
  }));
  shadow.rotation.x=-PI/2;shadow.position.y=.018;
- group.add(shadow,body.mesh(),head);
+ group.add(shadow,legs.mesh(),chest,...arms);
  group.userData.animate=(t,receive,quality)=>{
-  const u=clamp(receive*2.35,0,1),take=u*u*(3-2*u);
+  const parcel=transfer(receive),{reach,tuck}=parcel;
   const wave=sin(t*(old?4.8:6.4)+variant),happy=quality>=75;
-  const greet=variant%4,thanks=clamp((receive-.48)*2.1,0,1);
+  const greet=variant%4,thanks=ease((receive-.51)/.46);
   const nod=sin(thanks*PI),squint=happy?nod**4:0;
+  const glance=ease(receive/.31)*(1-ease((receive-.4)/.27));
+  // Follow the approaching carton, accept its weight, then look back
+  // up to thank the courier. The feet stay planted throughout.
+  chest.rotation.x=.122*reach-.109*tuck+.021*nod;
+  chest.rotation.z=(greet%2?-1:1)*.025*(1-reach)*wave;
   const blink=Math.abs(((t+variant*.53)%3.7)-1.2);
   gaze.scale.y=clamp(blink*15,.1,1)*(1-.32*squint);
-  gaze.scale.x=1+.04*squint;
-  mouth.scale.y=happy?.45+take*(.58+.18*sin(receive*PI*7)):.45-take*.37;
-  mouth.scale.x=happy?.82+.29*take:.72;
-  gaze.position.y=.141-.005*take;
-  head.rotation.x=.04*sin(t*2.7)+take*(happy?.11*(1-thanks)+nod*(old?.24:.15):.25);
-  head.rotation.y=.125*sin(t*2.8)*(1-take)+take*(happy?.045*sin(receive*PI*2+variant):.19*sin(thanks*PI*3));
-  head.rotation.z=(greet%2?-1:1)*(happy?.095*nod:.14*take);
-  // Different greetings converge to the same palms beneath the carton.
-  // Keep the elbows in place once the rider relinquishes the box.
-  for(let i=0;i<2;i++){
-   const sign=i?1:-1,waves=greet===0&&i===1||greet===1&&i===0;
-   const lifted=waves?1.47+wave*.12:greet===2?.73+wave*.07:greet===3?.19:.29;
-   arms[i].rotation.z=sign*mix(lifted,.05,take);
-   hands[i].rotation.x=mix(waves?-1.16+wave*.21:greet===2?-.23:greet===3?.12:1.1,-.04,take);
-   hands[i].rotation.y=-sign*mix(waves?.11:.02,.31,take);
-   hands[i].rotation.z=waves?-arms[i].rotation.z+sign*wave*.39*(1-take):0
-  }
+  gaze.position.set(.004*tuck,.141-.008*glance,0);
+  brow.position.y=.182+.011*glance+(happy?.01:-.006)*nod;
+  mouth.scale.y=happy?.46+.42*tuck+.42*nod:.46-.38*reach;
+  mouth.scale.x=happy?.79+.29*reach:.8-.23*reach;
+  head.rotation.x=.028*sin(t*2.7)*(1-reach)+.17*glance+(happy?.23*nod-.075*reach:.199*reach);
+  head.rotation.y=.1*sin(t*2.8)*(1-reach)+(happy?.079*tuck:.178*sin(thanks*PI*2));
+  head.rotation.z=(greet%2?-1:1)*(happy?.104*nod:.14*reach);
+  for(const a of arms)a.userData.receive(chest,parcel,receive,greet,wave)
  };
  return group
 }
@@ -256,41 +341,28 @@ export function customer(variant){
 // From the rider's eyes, the carton stays on a pair of gloved palms
 // until it rests on the customer's hands. All offsets are customer-local.
 export function courierHands(){
- const hands=[];
- for(const side of [-1,1]){
-  const b=new Part(),cloth=0x106669,cuff=0x069591,glove=0x1d344b;
-  b.pole(side*.114,-.244,.442,.093,.198,cloth,.06,0,.058,10);
-  b.pole(side*.018,-.077,.122,.069,.035,cuff,.066,0,.058,10);
-  b.pole(side*.012,-.066,.093,.067,.012,0xffc550,.067,side*.008,.077,10);
-  b.oval(0,-.036,.026,.067,.036,.088,glove);
-  for(let i=0;i<4;i++)b.oval(side*(i-1.5)*.026,-.019,-.034,.016,.018,.052,0x243b52);
-  b.oval(side*.062,.008,.018,.02,.031,.06,glove);
-  const hand=b.mesh();hand.visible=false;hands.push(hand)
- }
- return hands
+ return [-1,1].map(side=>{
+  const a=arm(side,0x106669,0x069591,null,true);
+  a.visible=false;return a
+ })
 }
 export function handoff(cam,client,pizza,hands,progress,landscape){
- const ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
- const reach=ease((progress-.025)/.42),release=ease((progress-.46)/.34);
+ const parcel=transfer(progress),{reach,release,along,up}=parcel;
  const angle=client.rotation.y,dx=sin(angle),dz=cos(angle);
  const {x,y,z}=client.position;
- const depth=landscape?1.77:1.8+maxNarrow(cam.aspect);
- const high=1.505-.036*reach+.027*release;
- const back=depth+.12*(1-reach)+.08*release;
- const sway=.13+.08*release;
+ const depth=landscape?1.715:1.745+maxNarrow(cam.aspect);
+ const high=1.535-.03*reach-.071*release;
+ const back=depth+.165*(1-reach)+.07*release;
+ const sway=(.045-.029*release)*clamp((cam.aspect-.32)/.14,0,1);
  cam.position.set(x+dx*back+dz*sway,y+high,z+dz*back-dx*sway);
- cam.rotation.set(-Math.atan2(high-(landscape?1.28:1.205),back),angle+Math.atan2(sway,back),0,'YXZ');
+ cam.rotation.set(-Math.atan2(high-(landscape?1.28:1.148),back),angle+Math.atan2(sway,back),0,'YXZ');
  cam.fov=landscape?47:61;cam.updateProjectionMatrix();
- const along=.345+(1-reach)*.475,up=1.133-.123*(1-reach)+.053*sin(PI*reach);
  pizza.rotation.set(0,angle,0);
  pizza.position.set(x+dx*along,y+up,z+dz*along);
- for(let i=0;i<hands.length;i++){
-  const hand=hands[i],side=i?1:-1;
-  hand.visible=release<.9;
-  const offset=side*(.171+.18*release+.011*sin(PI*reach)),forward=along+.127+.76*release;
-  hand.scale.set(1,1,1+.74*reach);
-  hand.rotation.set(-release*.17,angle+side*(.08+.31*release),-side*(release*.35+.058*sin(PI*reach)));
-  hand.position.set(x+dz*offset+dx*forward,y+up-.58*release,z-dx*offset+dz*forward)
+ for(const a of hands){
+  a.visible=release<1;
+  a.position.copy(client.position);a.rotation.y=angle;
+  a.userData.offer(parcel)
  }
 }
 function maxNarrow(aspect){return Math.max(0,.52-aspect)*1.8}

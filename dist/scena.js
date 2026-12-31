@@ -195,7 +195,7 @@ export class Stage{
    const {side,shift,along}=this.spot,forward=along+approach*.32;
    let x=r.x+cos(hd)*shift*side+sin(hd)*forward,z=r.z+sin(hd)*shift*side-cos(hd)*forward;
    mesh.position.set(x,Y(x,z)+.02+bob,z);
-   mesh.rotation.y=Math.atan2(r.x-x,r.z-z)+side*.23;
+   mesh.rotation.y=Math.atan2(r.x-x,r.z-z)+this.spot.yaw;
    frameExchange(cam,r,Y,mesh.position,side,landscape,this.city)
   };
   if(g&&!home&&r.range<80&&!r.encounter){
