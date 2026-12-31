@@ -1,4 +1,5 @@
 const lines={
+ slice:'M3 6Q12 0 21 6L12 22ZM5 9Q12 5 19 9M10 11h.5M14 13h.5',
  picture:'M3 4h18v16H3ZM3 16l5-5 4 4 4-6 5 7M7 8h.1',
  lock:'M5 10h14v11H5ZM8 10V7a4 4 0 0 1 8 0v3M12 14v3',
  music:'M9 18V5l12-2v13M9 10l12-2M9 18a3 3 0 1 1-3-3h3M21 16a3 3 0 1 1-3-3h3',

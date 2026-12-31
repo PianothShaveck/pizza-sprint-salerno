@@ -195,6 +195,11 @@ function signal(k,value){
  if(k==='collect'){
   const {kind,amount,chain}=value;
   if(!free&&!stock()&&(kind==='pass'||kind==='curve'||kind==='dodge'))save();
+  if(kind==='slice'){
+   stage.effects.burst('bonus');
+   audio.fx('bonus',value.count*2);
+   reward(value.count===3?'Tris ⚡':'Spicchi '+value.count+'/3',amount);return
+  }
   stage.effects.burst(kind);
   audio.fx(kind==='turbo'||kind==='yield'?'bonus':kind,chain);
   const title=({yield:'Precedenza',pass:value.drafted?'Scia!':'Sorpasso',dodge:value.close?'A pelo!':'Schivata',curve:value.trail?'Staccata!':'Piega',turbo:'Carico!',bonus:'Bonus'})[kind]||'Bonus';
@@ -291,6 +296,7 @@ function controlsHelp(touch){
   ]],
   ['bolt','Serie e sorpassi',[
    ['engine','Scia','Scia dorata? Supera sul lato libero e dai gas per lo slancio.'],
+   ['slice','Tre spicchi','Raccoglili in fila per caricare il turbo e incassare 1 € durante le consegne.'],
    ['brake','Staccata','Frena mentre entri in curva. Raddrizza e dai gas per una spinta in uscita.'],
    ['bolt','Serie','Concatena schivate, pieghe e sorpassi per ricaricare il turbo. Due secondi contromano interrompono la serie.'],
    ['brake','Semaforo rosso','Fermati 3–10 m prima delle strisce. Incassi il bonus e il tempo si ferma fino al verde.']

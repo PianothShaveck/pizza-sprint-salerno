@@ -1,3 +1,4 @@
+import {prepareLine,rideLine} from './slalom.js';
 import {loadStack,strain} from './maxi.js';
 import {deliveryLimit,impactDelay} from './tempi.js';
 import {newOrder,objective,quality,receipt,parking,HANDOFF,STOP_RADIUS} from './ordini.js';
@@ -138,7 +139,7 @@ export class Ride{
  }
  reset(id,free=false,origin=null,order=null){
   Object.assign(this,{finished:false,maxi:null,zone:id,free,done:0,money:0,pts:0,odometer:0,seconds:0,signalWait:0,move:false,cool:0,stun:0,park:0,hold:0,roll:0,v:0,steer:0,lean:0,cars:[],crashes:0,fares:0,tips:0,fees:0,encounter:null,bill:null,bonus:0,bag:0,chain:0,passes:0,charge:1,boost:0,events:[],cell:null,prevWorld:null,waypoint:null,trail:[],hint:null,expired:0,bruises:0,drift:0});
-  this.chainLimit=7;this.chainTime=this.bestChain=this.dodges=this.curves=0;
+  this.trios=0;this.chainLimit=7;this.chainTime=this.bestChain=this.dodges=this.curves=0;
   this.draft=this.draftGap=this.draftSide=this.drafts=this.against=0;
   this.draftCar=null;this.blockedCredits=false;
   this.takenCorners=new Set;this.paidLights=new Set;this.light=null;this.vehicleId=0;
@@ -596,6 +597,7 @@ export class Ride{
    if(this.cars.length<profile.cars&&random()<.23)kind='auto';
    place(e,s,(!e.r[2]&&kind==='auto')||random()<.5?1:-1,kind,5+random()*5)
   }
+  prepareLine(this,ahead,first,start)
  }
  // Follow one object from approach to clearance. Being behind a vehicle on a
  // parallel road cannot turn into a pass much later at the next intersection.
@@ -960,7 +962,7 @@ export class Ride{
   this.against=this.wrong?this.against+(this.v>1?dt:0):0;
   this.blockedCredits=this.against>=2-1e-8;
   if(this.blockedCredits){this.chain=this.chainTime=0;this.corner=null}
-  if(this.move)this.traffic(dt,brake);
+  if(this.move){this.traffic(dt,brake);rideLine(this)}
   if(this.time<=0){this.finished=true;this.emit('timeout');return}
   const j=this.job;
   if(j?.kind==='turbo'&&j.progress<j.target){
