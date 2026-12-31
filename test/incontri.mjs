@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import {load} from './driver.mjs'
 import {streets,field,zones,dist} from '../dist/corsa.js'
 import {roadField} from '../dist/pendenza.js'
-import {Incontri,INCONTRI} from '../dist/incontri.js'
+import {Incontri,INCONTRI,dialogo,passaparola} from '../dist/incontri.js'
+import {Pedestrians} from '../dist/passeggio.js'
 import {Scene,Vector3} from '../dist/three.module.js'
 
 const map=load('salerno'),net=streets(map),Y=roadField(field(load('relief')),net)
@@ -21,6 +22,63 @@ function pose(group){
 }
 
 assert.equal(new Set(INCONTRI.map(p=>p.id)).size,INCONTRI.length)
+const stories=new Set()
+for(const p of INCONTRI){
+ const initial=[p.battuta,p.replica]
+ assert.deepEqual(dialogo(p),initial)
+ const rain=dialogo(p,{pioggia:true})
+ assert.deepEqual(dialogo(p,{pioggia:true,sera:true}),rain)
+ for(const options of [{},{visite:1},{visite:2},{visite:3},{pioggia:true},{sera:true}]){
+  const pair=dialogo(p,options)
+  assert.equal(pair.length,2)
+  assert(pair.every(s=>s.trim()&&s.length<=45))
+  assert(!stories.has(pair.join('|')),p.id+' dialogo ripetuto')
+  stories.add(pair.join('|'))
+  const original=pair.slice()
+  pair.reverse()
+  assert.deepEqual(dialogo(p,options),original,p.id+' ordine delle voci')
+ }
+ assert.deepEqual(dialogo(p,{visite:4,pioggia:true}),rain)
+ assert.deepEqual([p.battuta,p.replica],initial)
+}
+const ring=['scopa','palleggi','impasto','tela','caffe','limoni','alici','gelati','panorama',
+ 'traghetto','stazione','foto','aquilone','bandiere','curva']
+let current=INCONTRI.find(p=>p.id==='scopa')
+for(const id of ring){
+ assert.equal(current.id,id)
+ current=passaparola(current)
+ assert(INCONTRI.includes(current))
+}
+assert.equal(current.id,'scopa')
+assert.equal(passaparola({id:'sconosciuto'}),null)
+assert.equal(ring.length,INCONTRI.length)
+
+// Una sola mesh per i due passanti. Cambiano unicamente i vertici della
+// testa del primo, non gli arti, la traiettoria o i vertici del secondo.
+{
+ const tile={deco:[[0,0,Math.PI,5,7,7],[1,0,Math.PI,5,1,513]],roads:[]}
+ const city={Y:()=>0,cpu:true,clearance:()=>.52}
+ const a=new Pedestrians(tile,city,()=>[1]),b=new Pedestrians(tile,city,()=>[1])
+ const rider={x:4,z:4,v:8}
+ a.animate(1,rider)
+ b.animate(1,rider,null,0,true)
+ const live=a.mesh.geometry.attributes.position.array
+ const still=b.mesh.geometry.attributes.position.array
+ const end=a.people[1].parts[0][0]
+ assert(a.mesh.isMesh&&!a.mesh.children.length)
+ assert.notDeepEqual(live,still)
+ for(let i=0;i<live.length;i+=3){
+  if(i>=end||a.p[i+1]<1.34)for(let j=0;j<3;j++)assert.equal(live[i+j],still[i+j])
+ }
+ a.animate(1,rider,null,0,true)
+ assert.deepEqual(live,still)
+ a.animate(1,rider,{x:100,z:100})
+ assert.deepEqual(live,still)
+ a.animate(1,{...rider,z:15})
+ assert.deepEqual(live,still)
+ a.mesh.geometry.dispose();b.mesh.geometry.dispose()
+}
+
 let people=0,triangles=0,margin=Infinity
 for(const p of INCONTRI){
  assert(p.nome&&p.luogo&&p.battuta&&p.replica)
@@ -98,6 +156,46 @@ for(const p of INCONTRI){
 }
 assert.equal(people,34)
 
+// Stesso tempo e stessa animazione di fondo per la scena di controllo.
+// Il confronto isola il gesto spontaneo dal normale ciclo dei personaggi.
+for(const free of [false,true]){
+ const city={scene:new Scene(),Y,cpu:free}
+ const active=new Incontri(city),control=new Incontri(city)
+ for(const post of INCONTRI){
+  const {x,z,yaw,id}=post,s=Math.sin(yaw),c=Math.cos(yaw)
+  const heading=Math.atan2(-c,-s)
+  function frame(t,d,v,braking=false,reduced=false){
+   const r={x:x+d*c+6*s,z:z-d*s+6*c,v,heading,move:true,free}
+   active.update(t,r,null,false,reduced,braking)
+   control.update(t,r,null,true,reduced)
+   const q=active.group.getObjectByName(id)
+   const a=pose(q),b=pose(control.group.getObjectByName(id))
+   assert(a.every(Number.isFinite))
+   assert.deepEqual(r,{x:x+d*c+6*s,z:z-d*s+6*c,v,heading,move:true,free})
+   return a.length!==b.length||a.some((x,i)=>Math.abs(x-b[i])>1e-8)
+  }
+  frame(0,13,9)
+  assert(frame(.4,9.4,9),id+' non nota il passaggio')
+  // In corsa il comando esplicito, in passeggiata il calo di velocità.
+  frame(.69,6.8,free?6:9,!free)
+  const q=active.group.getObjectByName(id)
+  assert.equal(q.stopAt,.69,id+' non nota la frenata')
+  assert(frame(2.1,3.8,0),id+' non saluta alla sosta')
+  assert(!frame(4,3.8,0,true),id+' saluto ripetuto da fermo')
+  assert(!frame(5,3.8,0,true))
+  frame(7,32,12)
+  frame(9,8,7)
+  assert(frame(9.4,5.2,0),id+' ignora il nuovo arrivo')
+  assert(!frame(10,4,0,false,true),id+' movimento ridotto')
+  assert(!frame(11,2,9,true,true))
+  active.enabled=false
+  assert(!active.group.visible)
+  active.enabled=true
+  assert(!frame(12,2,0),id+' saluto residuo alla riattivazione')
+ }
+ active.dispose();control.dispose()
+}
+
 // Campionare anche i tratti lunghi fra nodi, comprese le carreggiate
 // parallele di Torrione. Non basta il punto più vicino all'incontro.
 for(const [zone,...stops] of zones){
@@ -139,4 +237,4 @@ groups.update(5,r)
 groups.dispose()
 assert.equal(scene.children.length,0)
 assert.equal(groups.group.children.length,0)
-console.log('Incontri',INCONTRI.length,'gruppi,',people,'persone, margine minimo',margin.toFixed(2),'m, massimo',triangles,'triangoli su CPU')
+console.log('Incontri',INCONTRI.length,'gruppi,',people,'persone,',stories.size,'dialoghi, margine minimo',margin.toFixed(2),'m, massimo',triangles,'triangoli su CPU')

@@ -33,10 +33,13 @@ function throttleSteer(touch,x,y){
  let travel=56;
  if(touch.bounds?.width){
   const {left,width}=touch.bounds;
-  const room=d<0?origin-(left+width/2):left+width+10-origin;
-  travel=Math.max(14,Math.min(travel,room))
+  // Reflect the distances, keeping the drag direction in screen space.
+  // Eight pixels remain reachable beyond either pedal on a 320 px phone.
+  const offset=(origin-left-width/2)*touch.outer,away=d*touch.outer>0;
+  const room=away?width/2+8-offset:offset;
+  travel=Math.max(away?8:14,Math.min(travel,room))
  }
- const dead=Math.min(14,travel*.6);
+ const dead=Math.min(14,Math.max(8,travel*.6),travel-2);
  if(Math.abs(d)<=dead)return 0;
  return Math.sign(d)*Math.min(1,(Math.abs(d)-dead)/(travel-dead))
 }
@@ -69,8 +72,8 @@ export class Controls{
   this.keys.set(code,codes[code]);this.press(code,direction(codes[code]))
  }
  keyUp(code){this.keys.delete(code)}
- down(id,key,x,y=0,bounds){
-  const touch={key,x,y,bounds,steer:direction(key),boosted:false};
+ down(id,key,x,y=0,bounds,leftHand=false){
+  const touch={key,x,y,bounds,outer:leftHand?-1:1,steer:direction(key),boosted:false};
   this.fingers.set(id,touch);this.press(touch,touch.steer)
  }
  swipe(id,x,y,ready=true){
@@ -87,6 +90,12 @@ export class Controls{
  move(id,over,x,oneHand=false,y){
   const touch=this.fingers.get(id);
   if(!touch)return;
+  // Sliding from the brake meets the inner edge of the throttle. Let
+  // the thumb settle on the gas before interpreting a turn outwards.
+  if(touch.key==='gas'&&touch.center!=null){
+   const gap=(touch.center-touch.x)*touch.outer,step=(x-touch.x)*touch.outer;
+   if(gap>0&&step>0)touch.x+=Math.min(step,gap)*touch.outer
+  }
   if(direction(touch.key)){
    if(pedal(over))return;
    const steer=arrow(touch,over,x);
@@ -104,11 +113,8 @@ export class Controls{
    if(Math.abs(x-touch.x)<12&&Math.abs(down)<17)touch.turning=false
   }else if(pedal(over)&&over!==touch.key){
    touch.key=over;touch.x=x;touch.y=y??touch.y;touch.steer=0;touch.boosted=touch.turning=touch.braking=false;
-   if(over==='gas'&&touch.bounds?.width)touch.center=touch.bounds.left+touch.bounds.width*.75
+   if(over==='gas'&&touch.bounds?.width)touch.center=touch.bounds.left+touch.bounds.width*(.5+.25*touch.outer)
   }else if(touch.key==='gas'){
-   // Returning from the brake, the thumb enters the gas at its left
-   // edge. Let it settle on the pedal before counting a right turn.
-   if(touch.center!=null&&touch.x<touch.center&&x>touch.x)touch.x=Math.min(x,touch.center);
    touch.steer=oneHand?throttleSteer(touch,x,y):0
   }
  }

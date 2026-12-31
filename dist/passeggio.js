@@ -4,7 +4,7 @@ import {PI,clamp,sin,cos,min,max,rng} from './corsa.js'
 
 // Each neighbourhood tile owns one animated mesh. Limbs rotate about
 // shoulders and hips without allocating a Scene node per moving part.
-function walker(b,seed,supporter){
+function walker(b,seed,supporter,curious){
  const top=supporter?(seed%3===0?0xffeed9:0x8e263c):[0xb83f41,0xf5ddb7,0x266691,0xffb538,0x16877c,0xed7139][seed%6];
  const pants=[0x304462,0x345975,0x534038,0x323340][(seed>>2)%4];
  const skin=[0xe9a577,0xaf6848,0xffbf89,0xe39764][(seed>>4)%4];
@@ -12,10 +12,6 @@ function walker(b,seed,supporter){
  const start=b.p.length;
  b.loft(0,0,0,[[.775,.177,.121],[.904,.193,.151],[1.056,.165,.134],[1.296,.205,.135],[1.37,.081,.084]],top,6);
  b.pole(0,1.34,0,.068,.12,skin,.062,0,0,5);
- b.loft(0,1.4,0,[[0,.049,.045],[.07,.113,.126],[.18,.118,.123],[.263,.084,.093]],skin,7);
- b.loft(0,1.4,-.014,[[.16,.128,.145],[.239,.132,.138],[.305,.084,.085],[.324,0,0]],hair,7);
- if(seed%3===0)b.pole(0,1.348,-.079,.115,.251,hair,.106,0,-.071,7);
- if(seed%4===0)b.box(0,1.557,.116,.229,.027,.194,top);
  if(supporter){
   b.pole(0,1.286,0,.165,.099,0x9c2841,.15);
   b.box(-.093,1.02,.148,.073,.32,.034,0x792136);
@@ -26,8 +22,15 @@ function walker(b,seed,supporter){
   b.box(0,1.183,-.174,.302,.093,.13,0xa95538);
   for(const s of [-1,1])b.box(.125*s,1.047,.113,.031,.253,.022,0x594239)
  }
+ // Only a few walkers turn to look. Keep hair, cap and eyes contiguous
+ // so their yaw can change in the existing vertex pass, without a mesh.
+ const neck=b.p.length;
+ b.loft(0,1.4,0,[[0,.049,.045],[.07,.113,.126],[.18,.118,.123],[.263,.084,.093]],skin,7);
+ b.loft(0,1.4,-.014,[[.16,.128,.145],[.239,.132,.138],[.305,.084,.085],[.324,0,0]],hair,7);
+ if(seed%3===0)b.pole(0,1.348,-.079,.115,.251,hair,.106,0,-.071,7);
+ if(seed%4===0)b.box(0,1.557,.116,.229,.027,.194,top);
  for(const s of [-1,1])b.box(.05*s,1.51,.115,.021,.027,.016,0x34252a);
- const parts=[[start,b.p.length,0,0]];
+ const parts=curious?[[start,neck,0,0],[neck,b.p.length,0,0,true]]:[[start,b.p.length,0,0]];
  for(const s of [-1,1]){
   let base=b.p.length;
   b.pole(.194*s,1.29,0,.073,-.269,top,.061,.231*s,.015,6);
@@ -64,8 +67,8 @@ export class Pedestrians{
    if(type!==5)continue;
    const dx=cos(a),dz=sin(a),R=rng(seed);
    const lo=walkLength(x,z,-dx,-dz,t,city,nearWay),hi=walkLength(x,z,dx,dz,t,city,nearWay);
-   const radius=(lo+hi)*.5;
-   people.push({x,z,dx,dz,a,seed,parts:walker(b,seed,side===7),radius:radius>1?radius:0,
+   const radius=(lo+hi)*.5,curious=(seed>>9&3)===0;
+   people.push({x,z,dx,dz,a,seed,curious,parts:walker(b,seed,side===7,curious),radius:radius>1?radius:0,
     mid:radius>1?(hi-lo)*.5:0,speed:.86+R()*.54,scale:.91+R()*.18})
   }
   this.mesh=b.mesh();
@@ -75,8 +78,9 @@ export class Pedestrians{
   this.animate(0,null);
   this.mesh.geometry.computeBoundingSphere();this.mesh.geometry.boundingSphere.radius+=9
  }
- animate(t,r,focus=null,cameraYaw=0){
-  if(t<this.next&&this.closeUp===!!focus)return;
+ animate(t,r,focus=null,cameraYaw=0,reduced=false){
+  if(t<this.next&&this.closeUp===!!focus&&this.reduced===reduced)return;
+  this.reduced=reduced;
   this.closeUp=!!focus;
   this.next=t+(this.cpu?.067:.036);
   const {position,normal}=this.mesh.geometry.attributes;
@@ -89,14 +93,24 @@ export class Pedestrians{
    const dir=clamp(cos(phase)*5,-1,1);
    const step=q.radius?sin(offset*4.85+q.seed)*.38*Math.abs(cos(phase)):0;
    const yaw=q.radius?PI/2-q.a+PI*(.5-.5*dir):PI-q.a+.16*sin(phase);
-   const s=sin(yaw),c=cos(yaw),k=q.scale;
+   const S=sin(yaw),C=cos(yaw),k=q.scale;
    const X=q.x+offset*q.dx,Z=q.z+offset*q.dz;
    let Y=this.Y(X,Z)-step*step*.272+.003*sin(t*3+q.seed);
    if(focus){
     const dx=X-focus.x,dz=Z-focus.z;
     if(dx*dx+dz*dz<121&&Math.abs(dx*cos(cameraYaw)+dz*sin(cameraYaw))<1.53)Y-=32
    }
-   for(const [begin,end,hinge,multiplier] of q.parts){
+   let turn=0;
+   if(!focus&&!reduced&&q.curious&&r?.v>.4){
+    const dx=r.x-X,dz=r.z-Z,d2=dx*dx+dz*dz;
+    if(d2<144){
+     const front=dx*S+dz*C,side=dx*C-dz*S;
+     turn=clamp(side*.24,-.88,.88)*clamp((front+2.6)/4.3,0,1)*
+      clamp((144-d2)/72,0,1)*min(1,(r.v-.4)/4)*(q.radius?Math.abs(dir):1)
+    }
+   }
+   for(const [begin,end,hinge,multiplier,head] of q.parts){
+    const s=head&&turn?sin(yaw+turn):S,c=head&&turn?cos(yaw+turn):C;
     const u=sin(step*multiplier),v=cos(step*multiplier);
     for(let i=begin;i<end;i+=3){
      const x=P[i],y=P[i+1]-hinge,z=P[i+2],D=y*u+z*v;

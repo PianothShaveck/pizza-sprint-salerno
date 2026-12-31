@@ -89,9 +89,9 @@ export function earnStars(cfg,id,ride){
 }
 const int=(n,cap=1e9)=>Number.isSafeInteger(n)&&n>=0?Math.min(n,cap):0;
 export function restore(raw){
- const cfg={sound:true,music:true,oneHand:false,dusk:false,rain:false,assist:true,far:false,stars:{},best:{},wins:{},played:false,
+ const cfg={sound:true,music:true,oneHand:false,leftHand:false,bigKeys:false,dusk:false,rain:false,assist:true,far:false,stars:{},best:{},wins:{},played:false,
   mastery:{},kits:{},
-  bank:0,tune:[0,0,0,0],guide:true,tourTraffic:true,tourPeople:true,tourGuide:true,ghost:true,school:0,found:{},bike:0,deliveries:0,bestChain:0,perfect:0,requests:0};
+  bank:0,tune:[0,0,0,0],guide:true,tourTraffic:true,tourPeople:true,tourGuide:true,ghost:true,school:0,found:{},visits:{},bike:0,deliveries:0,bestChain:0,perfect:0,requests:0};
  let old;
  try{old=JSON.parse(raw)}catch{return cfg}
  if(!old||typeof old!=='object')return cfg;
@@ -104,6 +104,9 @@ export function restore(raw){
   for(const [id,n] of Object.entries(old[key]||{})){
    if(/^(?:[0-6]|p\d{1,3})$/.test(id))cfg[key][id]=int(n,key==='stars'?3:1e9)
   }
+ }
+ for(const [id,n] of Object.entries(old.visits||{})){
+  if(/^[a-z]{2,20}$/.test(id)&&int(n))cfg.visits[id]=int(n)
  }
  for(const [id,seen] of Object.entries(old.found||{})){
   if(seen===true&&/^[a-z0-9-]{1,40}$/i.test(id))cfg.found[id]=true

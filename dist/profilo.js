@@ -3,7 +3,7 @@ import {restore,saveKey,buy,parts,tierPrices,skills} from './carriera.js'
 // Each tab contributes only the progress since its last read. A record is
 // a personal best, whereas two deliveries in the same district both count.
 function merge(base,local,next){
- for(const key of ['sound','music','oneHand','dusk','rain','assist','far','guide','tourTraffic','tourPeople','tourGuide','ghost','school','bike']){
+ for(const key of ['sound','music','oneHand','leftHand','bigKeys','dusk','rain','assist','far','guide','tourTraffic','tourPeople','tourGuide','ghost','school','bike']){
   if(local[key]!==base[key])next[key]=local[key]
  }
  next.played ||= local.played
@@ -14,7 +14,9 @@ function merge(base,local,next){
  for(const key of ['stars','best'])for(const [id,n] of Object.entries(local[key])){
   next[key][id]=Math.max(n,next[key][id]||0)
  }
- for(const [id,n] of Object.entries(local.wins))next.wins[id]=add(base.wins[id],n,next.wins[id])
+ for(const key of ['wins','visits'])for(const [id,n] of Object.entries(local[key])){
+  next[key][id]=add(base[key][id],n,next[key][id])
+ }
  for(const {key,target} of skills){
   const count=add(base.mastery[key],local.mastery[key],next.mastery[key])
   if(count)next.mastery[key]=Math.min(target,count)

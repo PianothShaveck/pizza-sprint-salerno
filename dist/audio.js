@@ -55,7 +55,7 @@ export class Sound{
  surroundings(data,r,group,dt){
   if(!this.ctx||!this.active||!this.on||!this.ride||this.noAmbience)return;
   try{
-   this.ambient??=new Ambiente(this.ctx,this.bus,data);
+   this.ambient??=new Ambiente(this.ctx,this.bus,data,this.noise);
    this.ambient.update(r,group,dt)
   }catch{
    // A missing audio node must not stop input or animation on older phones.

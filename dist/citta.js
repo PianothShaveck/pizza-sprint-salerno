@@ -1,6 +1,7 @@
 import * as T from './three.module.js'
 import {rng,cos,sin,PI,min,max,abs,hypot,atan2,clamp,dist} from './corsa.js'
 import {Batch,TileBatch,facade,boat,palm,tela,texture} from './forme.js'
+import {Frontages,bespoke} from './facciate.js'
 import {monumenti} from './monumenti.js'
 import {roadSections,pointKey} from './viabilita.js'
 import {Illuminations} from './luci.js'
@@ -161,9 +162,11 @@ export class City{
   }
   for(let p of map.paths)indexLine('paths',p,1,6);
   for(let l of map.land)index('areas',l,l[1],2);
+  this.frontages=new Frontages();
   for(let [id,h,p] of map.buildings){
    index('shadows',[id,h,p],p,22);
-   if(!skip.has(id)&&!cathedral.has(id))this.cell(F(p[0]/tile),F(p[1]/tile)).build.push([id,h,p])
+   if(bespoke(id))this.frontages.add(id,p,Y);
+   else if(!skip.has(id)&&!cathedral.has(id))this.cell(F(p[0]/tile),F(p[1]/tile)).build.push([id,h,p])
   }
   // The third OSM field is a flag, not a third coordinate. Use the actual
   // stop position of each active signal, including any kerb adjustment.
@@ -197,6 +200,8 @@ export class City{
    let t=this.cell(F(x/tile),F(z/tile)),[d]=nearWay(x,z,t.roads);
    if(d<.42||(x>-623&&x<-602&&z>-897&&z<-885&&type!==5)||t.shadows.some(o=>atLine(x,z,o[2])[0]<.8))return;
    let item=[x,z,a,type,side,seed()*4e5|0];
+   // Leave the station canopy and the drive-through pylon clear of trees.
+   if((type<3||type===8)&&(hypot(x-3371,z-1161)<6.6||hypot(x-1026,z+577)<9))return;
    // Keep the turn into a side street in view. Test against the nearest
    // road, not just the boulevard used to space this row of palms.
    if((type===0||type===1||type===8)&&d<1.38)return;
@@ -473,7 +478,7 @@ export class City{
   // facades when a tile streams in. No camera-coordinate cut across town.
   const chunks=new Map();
   for(const [id,h,p] of this.map.buildings){
-   if(skip.has(id)||cathedral.has(id)||p.length>24)continue;
+   if(skip.has(id)||cathedral.has(id)||bespoke(id)||p.length>24)continue;
    const y=Y(p[0],p[1]);
    const shore=y<28&&p[1]>max(-1050,p[0]*.63-1410);
    if(id%(this.cpu?11:shore?4:6)!==0)continue;
@@ -1095,6 +1100,7 @@ export class City{
    this.live.set(k,result.value);
    if(!sync)break
   }
+  this.frontages.update(p,this.scene);
   for(let m of this.landmarks)m.object.visible=dist(p,m.object.position)<(m.radius+420)
  }
 }

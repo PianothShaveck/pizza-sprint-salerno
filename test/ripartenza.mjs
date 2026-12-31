@@ -84,6 +84,29 @@ for(const hz of [30,60,90,120,144]){
   for(let i=0;i<4.3*hz;i++)r.step(dt,{brake:true})
   assert(r.light?.color==='green'&&!c.atRed&&c.speed>0&&r.signalWait>4)
   depart()
+
+  // Leave the same line early, on green or after a short reaction time.
+  // A slow launch by the lead car must not let us drive into its boot.
+  for(const delay of [-2,0,.5]){
+    approach(p.e,{before:10.1,lane:1.55,v:8})
+    const lead={...position(p.e,p.e.l-4.15,1.55),lane:1.55,dir:p.e.dir,speed:0,
+      v:7,homeLane:1,type:'auto',width:.85,length:1.9,id:++r.vehicleId,straight:true}
+    r.cars.push(lead);r.planTraffic(lead)
+    r.seconds=15-p.offset
+    for(let i=0;i<Math.round(hz*(5+delay));i++)r.step(dt,{brake:true})
+    assert(r.light?.won&&!r.v)
+    const start={x:r.x,z:r.z}
+    for(let i=0;i<Math.round(hz*(2-Math.min(0,delay)));i++){
+      r.step(dt,{gas:true})
+      assert(dist(r,lead)>=lead.length+.86,'Spazio dietro il paraurti')
+    }
+    assert.equal(r.crashes,0,'Nessuna penalità ripartendo da fermi in coda')
+    assert(dist(start,r)>4,'La coda avanza al verde')
+    if(delay===.5){
+      for(let i=0;i<3*hz;i++)r.step(dt,{gas:true,steer:i<.3*hz?-1:0})
+      assert(!r.crashes&&r.passes===1,'Il sorpasso pulito dopo la coda vale una volta')
+    }
+  }
 }
 console.log('Ripartenze ai bordi e in coda, sensi unici, sterzo con GPS contrario e pendenze a 5 frequenze OK')
 

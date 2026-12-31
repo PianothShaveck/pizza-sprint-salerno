@@ -7,7 +7,7 @@ import {mapGestures,mapScale} from './mappa.js'
 import {preciseStop} from './specialita.js'
 import {Look} from './sguardo.js'
 import {TourMap,tourToggles,updateToggles} from './esplora.js'
-import {pinOn} from './giro.js'
+import {pinOn,roadPin} from './giro.js'
 import {Album} from './album.js'
 import {createPlaces} from './luoghi.js'
 import {Controls,codes} from './comandi.js'
@@ -85,12 +85,16 @@ ride.assist=config.assist;ride.tune=config.tune;
 progress.value=82;await paintProgress();
 await stage.init($('#world'),ride,data,Y);stage.far=config.far;stage.light(config.dusk);
 stage.effects=new Effects(stage,config);
-const look=new Look(stage,close);
+const look=new Look(stage,close,post=>{
+ close();openPanel('explore');tour.select(roadPin(net,post.x,post.z),1.46,post)
+});
 function openLook(post){
  if(!free||state!=='ride'||post&&!ride.tourPeople)return;
  resetKeys();audio.motor(0,false,false);$('#panel').hidden=true;
  modal='look';document.body.classList.add('lookMode');
- look.open(post);latest=performance.now()
+ look.open(post,post?config.visits[post.id]:0);
+ if(post){config.visits[post.id]=(config.visits[post.id]||0)+1;save()}
+ latest=performance.now()
 }
 // A forecast applies to the next district, never to a manually chosen ride.
 let forecast='';
@@ -125,6 +129,11 @@ function syncScreen(){
  $('[data-act=screen]').innerHTML=icon(screenMode?'minimize':'fullscreen')
 }
 function resetKeys(){
+ const hud=$('#hud');
+ for(const option of ['leftHand','bigKeys','oneHand'])hud.classList.toggle(option,!!config[option]);
+ $('#gas').setAttribute('aria-description',config.oneHand?
+  'Scorri lateralmente per sterzare, in basso per frenare e in alto per il turbo.':
+  'Scorri in alto per il turbo o sul pedale rosso per frenare.');
  launchAt=0;pad.clear();looking=null;stage.freeLook=0;stage.freePitch=0;all('.key').forEach(n=>n.classList.remove('pressed'))
 }
 function show(next){
@@ -206,7 +215,7 @@ function tourChoice(action,pin){
   stage.effects.reset();resetReward();album.reset();resetKeys();radarCenter=null;
   stage.render(0,false);show('ride');flash(pin.name,1550,'good');return
  }
- if(action==='waypoint'&&pin){ride.via(pin.node);config.tourGuide=true;save()}
+ if(action==='waypoint'&&pin){if(!ride.setTourPin(pin))return;config.tourGuide=true;save()}
  if(action==='remove')ride.via(null);
  show('ride')
 }
@@ -345,7 +354,7 @@ function controlsHelp(touch){
    ['slice','Tre spicchi','Raccoglili in fila per caricare il turbo e incassare 1 € durante le consegne.'],
    ['brake','Staccata','Frena mentre entri in curva. Raddrizza e dai gas per una spinta in uscita.'],
    ['bolt','Serie','Concatena schivate, pieghe e sorpassi per ricaricare il turbo. Due secondi contromano interrompono la serie.'],
-   ['brake','Semaforo rosso','Fermati 3–10 m prima delle strisce. Incassi il bonus e il tempo si ferma fino al verde.']
+   ['brake','Semaforo rosso','Fermati in coda o 3–10 m prima delle strisce. Incassi il bonus e il tempo si ferma fino al verde.']
   ]]
  ];
  if(!touch)[sections[0],sections[1]]=[sections[1],sections[0]];
@@ -400,9 +409,9 @@ function openPanel(mode){
   title.textContent='Salerno';card.className='mapcard';
   content=mapTag+'<div class="switches"><button data-act="career" class="'+(free||shop>=0?'':'selected')+'">Turni</button><button data-act="shops" class="'+(shop>=0?'selected':'')+'">Pizzerie</button><button data-act="free" class="'+(free?'selected':'')+'">Libero</button></div><div id="list"></div>'
  }else if(mode==='gps'){
-  title.textContent=ride.waypoint?'Tappa intermedia':free?'Giro libero':'Destinazione';
+  title.textContent=ride.waypoint?'Tappa intermedia':'Destinazione';
   card.className='gpscard';
-  content=mapTag+'<p>'+(ride.canSwap()?pairText(ride.duo):'Tocca per aggiungere una tappa.')+'</p><div class="maptools"><button data-act="zoomout" aria-label="Allontana">−</button><button data-act="zoomin" aria-label="Avvicina">+</button><button data-act="center" aria-label="Centra">'+icon('gps')+'</button><button data-act="route" class="'+(config.guide?'selected':'')+'">GPS '+(config.guide?'✓':'off')+'</button>'+(ride.waypoint?'<button data-act="direct" aria-label="Togli tappa">'+icon('close')+' Tappa</button>':'')+'</div><div class="row">'+icon('pin')+'<span id="here"></span><b>'+metric(free&&!ride.waypoint?ride.odometer:ride.left)+'</b></div><div class="end">'+(ride.canSwap()?btn('swap','Inverti ordine','swap'):'')+btn('close','Riprendi','play','primary')+'</div>'
+  content=mapTag+'<p>'+(ride.canSwap()?pairText(ride.duo):'Tocca per aggiungere una tappa.')+'</p><div class="maptools"><button data-act="zoomout" aria-label="Allontana">−</button><button data-act="zoomin" aria-label="Avvicina">+</button><button data-act="center" aria-label="Centra">'+icon('gps')+'</button><button data-act="route" class="'+(config.guide?'selected':'')+'">GPS '+(config.guide?'✓':'off')+'</button>'+(ride.waypoint?'<button data-act="direct" aria-label="Togli tappa">'+icon('close')+' Tappa</button>':'')+'</div><div class="row">'+icon('pin')+'<span id="here"></span><b>'+metric(ride.left)+'</b></div><div class="end">'+(ride.canSwap()?btn('swap','Inverti ordine','swap'):'')+btn('close','Riprendi','play','primary')+'</div>'
  }else if(mode==='garage'){
   title.textContent='Officina';card.className='garage';
   content=garage(config,bikeTab,stock()&&!ride.finished)+(bikeTab?'':rackOption())
@@ -410,6 +419,8 @@ function openPanel(mode){
   title.textContent='Opzioni';
   content=row('audioSetting','Audio',config.sound?'sound':'mute',icon(config.sound?'on':'off'))+
    row('music','Musica','music',icon(config.music?'on':'off'))+
+   row('leftHand','Gas a sinistra','swap',icon(config.leftHand?'on':'off'))+
+   row('bigKeys','Tasti grandi','wheel',icon(config.bigKeys?'on':'off'))+
    row('oneHand',config.oneHand?'Gas ↔ sterza · ↓ frena':'Sterza anche sul gas','left',icon(config.oneHand?'on':'off'))+
    row('assist','Stabilizza lo sterzo','wheel',icon(config.assist?'on':'off'))+
    row('cam',config.far?'Visuale alta':'Visuale vicina','cam')+
@@ -444,7 +455,7 @@ function openPanel(mode){
   $('[data-act=next]').setAttribute('aria-label','Avanti · '+zones[(zone+1)%zones.length][0]+weather)
  }
  if(mode==='sight')$('#sightStreet').textContent=sights[sightId].street;
- if(mode==='gps')$('#here').textContent=(ride.waypoint?ride.waypoint.out[0]?.r[0]:free?ride.e.r[0]:ride.address)||'Salerno';
+ if(mode==='gps')$('#here').textContent=(ride.waypoint?ride.waypoint.out[0]?.r[0]:ride.address)||'Salerno';
  if(mode==='zones')zoneList();
  if(mode==='gps'||mode==='zones')paintAtlas()
 }
@@ -453,9 +464,7 @@ function zoneList(){
   $('#list').innerHTML='<p>Tre consegne diverse a ogni turno.</p>'+places.map(([label],i)=>'<button data-act="shop" data-id="'+i+'" class="row">'+icon('pin')+'<span></span><b>'+((config.stars['p'+i]||0)?stars(config.stars['p'+i]):'')+'</b></button>').join('');
   all('#list .row span').forEach((el,i)=>el.textContent=places[i][0]);return
  }
- $('#list').innerHTML=free?row('album','Cartoline','picture','<b>'+album.progress+'</b>')+'<p>Tocca la mappa per scegliere la partenza.</p><div class="row">'+icon('pin')+'<span id="origin"></span></div><div class="end">'+btn('play','Parti','play','primary')+'</div>':
- dayEntry()+(config.deliveries>=3?rackOption():'')+zones.map(([label],i)=>'<button data-act="zone" data-id="'+i+'" class="row '+(zone===i?'selected':'')+'"><span>'+(i+1)+' · '+label+'</span><b>'+stars(config.stars[i]||0)+'</b></button>').join('');
- if(free)$('#origin').textContent=(origin||points[zone]).out.find(e=>e.r[0])?.r[0]||'Salerno'
+ $('#list').innerHTML=dayEntry()+(config.deliveries>=3?rackOption():'')+zones.map(([label],i)=>'<button data-act="zone" data-id="'+i+'" class="row '+(zone===i?'selected':'')+'"><span>'+(i+1)+' · '+label+'</span><b>'+stars(config.stars[i]||0)+'</b></button>').join('');
 }
 function paintAtlas(){
  if(!modal)return;
@@ -463,7 +472,7 @@ function paintAtlas(){
  let c=$('#atlas');if(!c)return;
  c.cancelGesture?.();
  c.width=c.clientWidth*2;c.height=c.clientHeight*2;
- drawMap(c,data,ride,{...cartography,gps:config.guide,view,atlas:modal==='zones',full:free||shop>=0,places:shop>=0?places:null,points,id:zone,origin:free?origin:shop>=0?places[shop][1]:null});
+ drawMap(c,data,ride,{...cartography,gps:config.guide,view,atlas:modal==='zones',full:shop>=0,places:shop>=0?places:null,points,id:zone,origin:shop>=0?places[shop][1]:null});
  if(modal==='gps'){
   c.cancelGesture=mapGestures(c,next=>{
    view=next;
@@ -484,7 +493,6 @@ function paintAtlas(){
    let p={x,z};shop=places.indexOf(places.reduce((a,b)=>dist(p,a[1])<dist(p,b[1])?a:b));
    let sel=all('#list .row');sel.forEach((v,i)=>v.classList.toggle('selected',i===shop));sel[shop].scrollIntoView({block:'center'});paintAtlas();return
   }
-  if(free){origin=net.near([x,z]);zoneList();paintAtlas();return}
   const p={x,z},hit=c.hits.reduce((a,b)=>dist(p,a)<dist(p,b)?a:b);
   const units=c.project(1,.5)[0]-c.project(0,.5)[0];
   if(dist(p,hit)*b.width/units<=23){
@@ -628,7 +636,7 @@ document.addEventListener('click',async e=>{
   case 'rain':if(!canSetRain())break;if(forecast==='rain')forecast='';config.rain=!ride.wet;weather();stage.render(0,state==='home');save();openPanel('options');break;
   case 'light':if(forecast==='dusk')forecast='';config.dusk=!stage.dusk;stage.weather(false);stage.light(config.dusk);stage.weather(ride.wet);stage.render(0,state==='home');save();openPanel('options');break;
   case 'music':config.music=audio.music=!audio.music;audio.mix();save();openPanel('options');break;
-  case 'oneHand':config.oneHand=!config.oneHand;save();openPanel('options');break;
+  case 'leftHand':case 'bigKeys':case 'oneHand':config[a]=!config[a];save();openPanel('options');break;
   case 'assist':config.assist=!config.assist;ride.assist=config.assist;save();openPanel('options');break;
   default:openPanel(a)
  }
@@ -670,7 +678,7 @@ for(const button of keyCaps){
   }
   e.preventDefault();audio.enable();
   button.setPointerCapture(e.pointerId);
-  pad.down(e.pointerId,key,e.clientX,e.clientY,button.parentElement.getBoundingClientRect());button.classList.add('pressed')
+  pad.down(e.pointerId,key,e.clientX,e.clientY,button.parentElement.getBoundingClientRect(),config.leftHand);button.classList.add('pressed')
  };
  button.onpointermove=e=>{
   if(!pad.fingers.has(e.pointerId))return;
@@ -728,7 +736,9 @@ window.addEventListener('resize',()=>{stage.resize();paintAtlas();stage.render(0
 const lessons={
  right:['#rightKey','Tocca → per rientrare','Tocca → per rientrare'],
  go:['#gas','Tieni il gas · Casa rossa','Tieni ↑ · Vai alla casa rossa'],
- free:['#gas','Tieni il giallo · Esplora Salerno','Tieni ↑ · Esplora Salerno'],
+ free:['#gas','Tieni il giallo · Rosso per frenare','Tieni ↑ · Spazio frena'],
+ greet:['#voice','Tocca il fumetto per salutare','Clicca il fumetto per salutare'],
+ moveMap:['#radar','Mappa · Tappa o teletrasporto','M · Tappa o teletrasporto'],
  steer:['#left','Tocca ← per schivare','Tocca ← per schivare'],
  freeSteer:['#left, #rightKey','Tocca per spostarti · Tieni per curvare','← → brevi o tieni per curvare'],
  bay:['#nav','P blu · Sosta gratis','P blu · Sosta gratis'],
@@ -759,8 +769,9 @@ function teach(r,stop,curve,turn){
  let id='';
  if(!sprint&&config.school<9&&!r.encounter&&!r.hold&&!r.finished){
   if(!r.move&&(!free||r.odometer<1))id=r.done===1&&!free?'gps':r.done?'next':free?'free':'go';
+  else if(free&&stage.nearGroup&&r.v<4&&!config.visits[stage.nearGroup.id])id='greet';
+  else if(free&&r.odometer>82&&r.odometer<132&&!r.waypoint&&!r.boundary)id='moveMap';
   else if(stop){
-
    id='brake'
   }else if(!free&&r.range<41&&r.v<2&&missed)id='back';
   else if(curve&&turn.m<33&&!seenCurve){
@@ -770,7 +781,7 @@ function teach(r,stop,curve,turn){
    const d=r.odometer;
    if(!free&&shop<0&&zone===0&&d>22&&d<76&&r.hint?.kind==='buca'){
     id='steer'
-   }else if((free||shop>=0||zone!==0)&&d>22&&d<70&&steerTime<.11)id='freeSteer';
+   }else if((free||shop>=0||zone!==0)&&d>22&&d<65&&r.v>1&&steerTime<.11)id='freeSteer';
    else if(!free&&shop<0&&zone===0&&d>92&&d<156&&
     (r.hint?.kind==='lavori'||(r.z-r.e.a.z)*r.e.dx-(r.x-r.e.a.x)*r.e.dz < -2.25)){
     id='right'
@@ -870,7 +881,7 @@ function hud(t,brakeHeld){
  let arrow=notify?abs(a)>2.58?'uturn':a>0?'turnR':'turnL':!gps?'gps':r.left<52?'pin':'straight';
  if(prevKey!==arrow){$('#routeArrow').innerHTML=icon(arrow);prevKey=arrow}
  setText($('#meters'),metric(notify?max(0,turn.m):gps?r.left:free?r.odometer:r.range));
- let road=(!gps?r.e.r[0]:notify?turn.name||r.e.r[0]:r.waypoint?r.waypoint.out[0].r[0]:r.address)||'Salerno';
+ let road=(!gps?r.e.r[0]:notify?turn.name||r.e.r[0]:r.waypoint?r.waypoint.name||r.waypoint.out[0]?.r[0]:r.address)||'Salerno';
  if(road.length>(innerWidth<=375?12:18))road=road.replace(/^Piazzale /,'P.le ').replace(/^Lungomare /,'L.mare ').replace(/^Piazza /,'P.za ').replace(/^Corso /,'C.so ').replace(/^(Via|Viale|C.so|L.mare|P.le) ([A-Z])[a-z]+ /,'$1 $2. ');
  setText($('#road'),braking?'≈ '+speedAdvice+' km/h':road);
  const tooFast=!!braking&&r.v>safe+1;
@@ -921,9 +932,11 @@ function hud(t,brakeHeld){
  else if(r.hint&&r.hint.m<max(19,r.v*2.15)){
   hint=({portiera:'Portellone',buca:'Buca',lavori:'Lavori',incidente:'Incidente'})[r.hint.kind]+' · '+metric(r.hint.m);tone='alert'
  }
+ else if(light?.go&&!coach){hint='Verde · Gas';tone='good'}
  else if(red&&!coach){
   tone=light.won?'good':'rosso';
   if(light.won)hint='Verde tra '+Math.ceil(light.left)+' s';
+  else if(light.window&&light.m>10)hint='In coda · Stop'
   else if(light.m>=3&&light.m>r.v*r.v/(2*r.brakes)+2&&light.left>r.v/r.brakes+.25)hint=light.window?'Fermati qui':'Rosso · Stop '+(free?'+ turbo':'+0,35 €')
  }else if(r.draftSide&&!coach&&!braking&&!stop){hint=r.draftSide===1?'Scia · Passa a destra':'Scia · Passa a sinistra';tone='good'}
  else if(!r.move&&sprint){hint='Calde '+sprint.hot+'/3 · '+HOT_QUALITY+'%';tone='good'}

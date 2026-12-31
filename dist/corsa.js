@@ -1,4 +1,5 @@
 import {roadLimits,guideBack} from './rientro.js';
+import {validPin,tourWaypoint} from './giro.js';
 import {prepareLine,rideLine} from './slalom.js';
 import {loadStack,strain} from './maxi.js';
 import {deliveryLimit,impactDelay} from './tempi.js';
@@ -66,9 +67,11 @@ export function streets(d){
   return list
  }
  function near([x,z]){let k=null,m=1e8;for(let n of nodes){let v=(n.x-x)**2+(n.z-z)**2;if(v<m){m=v;k=n}}return k}
- function plan(goal){
+ // Free-ride markers can supply a private table with an extra slot for
+ // their endpoint. Ordinary orders keep their existing per-node cache.
+ function plan(goal,paths=nodes){
   let heap=[[goal,0]];
-  for(let p of nodes){p.cost=Infinity;p.to=null}goal.cost=0;
+  for(let p of paths){p.cost=Infinity;p.to=null}paths[goal.i].cost=0;
   while(heap.length){
    let [b,c]=heap[0],last=heap.pop(),i=0;
    if(heap.length){
@@ -78,11 +81,13 @@ export function streets(d){
     }
     heap[i]=last
    }
-   if(c>b.cost)continue;
+   const suffix=paths[b.i];
+   if(c>suffix.cost)continue;
    for(let e of b.inc){
-    let nc=c+e.l*(e.w<4.4?1.9:e.r[0]?1:1.15)+(b.to&&abs(wrap(b.to.dir-e.dir))>1?5:0);
-    if(nc>=e.a.cost)continue;
-    e.a.to=e;e.a.cost=nc;
+    const prev=paths[e.a.i];
+    let nc=c+e.l*(e.w<4.4?1.9:e.r[0]?1:1.15)+(suffix.to&&abs(wrap(suffix.to.dir-e.dir))>1?5:0);
+    if(nc>=prev.cost)continue;
+    prev.to=e;prev.cost=nc;
     let j=heap.length;
     while(j>0){let m=(j-1)>>1;if(heap[m][1]<=nc)break;heap[j]=heap[m];j=m}
     heap[j]=[e.a,nc]
@@ -103,12 +108,12 @@ const cash=k=>k==='bonus'||k==='turbo';
 // forward to an immediate U-turn. The directed road graph and its cached
 // plan stay intact. The optional prefix must reconnect without revisiting
 // the previous junction, even if the junction is just a few metres away.
-function forwardLink(incoming,destination){
- const {a,b}=incoming;
- if(a===destination||a.cost<52||b===destination)return null;
- const ceiling=a.cost+min(205,80+a.cost*.23)-incoming.l;
- if(b.cost>ceiling)return null;
- const queue=[{node:b,via:incoming,g:0,back:null,score:b.cost}];
+function forwardLink(incoming,destination,paths){
+ const {a,b}=incoming,costA=paths[a.i].cost,costB=paths[b.i].cost;
+ if(a===destination||costA<52||b===destination)return null;
+ const ceiling=costA+min(205,80+costA*.23)-incoming.l;
+ if(costB>ceiling)return null;
+ const queue=[{node:b,via:incoming,g:0,back:null,score:costB}];
  const seen=new Map([[a,-1],[b,0]]);
  for(let count=0;queue.length&&count<72;count++){
   let best=0;
@@ -118,7 +123,7 @@ function forwardLink(incoming,destination){
   // A suffix reaching this destination may never return through a or b.
   // Its cost strictly decreases on every link, so stop checking early.
   let q=p;
-  while(q!==a&&q!==b&&q.to&&q.cost>=min(a.cost,b.cost))q=q.to.b;
+  while(q!==a&&q!==b&&paths[q.i].to&&paths[q.i].cost>=min(costA,costB))q=paths[q.i].to.b;
   if(q!==a&&q!==b){
    const links=[];
    for(let h=here;h.back;h=h.back)links.push(h.via);
@@ -128,7 +133,7 @@ function forwardLink(incoming,destination){
    const angle=abs(wrap(e.dir-here.via.dir));
    if(angle>2.65)continue;
    const g=here.g+e.l*(e.w<4.4?1.9:e.r[0]?1:1.15)+(angle>1?5:0);
-   const score=g+e.b.cost;
+   const score=g+paths[e.b.i].cost;
    if(score>ceiling||g>=(seen.get(e.b)??Infinity))continue;
    seen.set(e.b,g);queue.push({node:e.b,via:e,g,score,back:here})
   }
@@ -165,6 +170,7 @@ export class Ride{
  get grip(){return (1+this.tune[2]*.115)*(this.setup?.grip??1)*(this.wet?.91:1)}
  begin(p){
   this.boundary=null;
+  this.tourPlan=null;
   if(this.done===1&&this.offerDouble&&!this.free){
    this.duo=twoDoors(this.net,this.stops);
    if(this.duo)this.duo.start=this.seconds
@@ -219,15 +225,22 @@ export class Ride{
   return true
  }
  teleport(pin){
-  const e=pin?.e;
-  if(!this.free||!e||!Number.isFinite(pin.s)||pin.s<0||pin.s>e.l||
-     this.net.nodes[e.a.i]!==e.a||!e.a.out.includes(e))return false;
+  if(!this.free||!validPin(this.net,pin))return false;
   const {odometer,seconds,charge,signalWait,paidLights,crashes}=this;
   this.reset(this.zone,true,pin);
   // Keep the real distance and world clock. Cancel ongoing manoeuvres,
   // clear the old traffic and do not mint a turbo or a postcard on arrival.
   Object.assign(this,{odometer,seconds,charge,signalWait,paidLights,crashes,sinceWarp:odometer});
   return true
+ }
+ setTourPin(pin){
+  if(!this.free||!validPin(this.net,pin))return false;
+  const p=tourWaypoint(this.net,pin);
+  if(dist(this,p)<14)return false;
+  this.routeEdge=null;this.waypoint=p;this.trail=[];
+  this.tourPlan??=Array.from({length:this.net.nodes.length+1},()=>({}));
+  this.net.plan(p.endpoint||p,this.tourPlan);
+  this.distance();return true
  }
  // Change only the destination, never the driving state or timer. If
  // the other door is reached before the selected one, serve it first.
@@ -246,7 +259,7 @@ export class Ride{
  // A user-selected via point is purely navigational. The timer, payout and
  // delivery radius are tied to the original order, also when ignoring GPS.
  via(p){
-  this.routeEdge=null;
+  this.routeEdge=null;this.tourPlan=null;
   if(!p||p===this.goal||dist(this,p)<14){
    this.waypoint=null;this.trail=[];if(this.goal)this.net.plan(this.goal)
   }else{
@@ -261,23 +274,37 @@ export class Ride{
  }
  distance(){
   let e=this.e,m=e.l-this.s;this.turns=0;this.instr=null;this.route=[e];this.address=e.r[0];
-  const dest=this.waypoint||this.goal;
+  const dest=this.waypoint?.endpoint||this.waypoint||this.goal;
   this.range=this.goal?dist(this,this.goal):Infinity;
   if(dest){
+   // On the selected street use only the distance still to travel.
+   // A point behind us on a one-way requires a legal loop via the end.
+   const pin=this.waypoint;
+   if(this.tourPlan&&(pin.e===e||pin.e===e.rev)){
+    const end=pin.e===e?pin.s:e.l-pin.s;
+    const direct=end>=this.s?e:e.rev;
+    if(direct){
+     this.route[0]=pin.endpoint?direct:pin.inc.find(f=>f.base===direct);
+     this.left=abs(end-this.s);
+     if(cos(this.heading-direct.dir)<-.45)this.instr={m:0,angle:PI,name:e.r[0],node:direct.a};
+     return
+    }
+   }
+   const paths=this.tourPlan||this.net.nodes,atA=paths[e.a.i],atB=paths[e.b.i];
    let prefix=null,k=0;
    // A free start can point down any street at a junction. Until the
    // scooter leaves the junction, give the turn from its actual heading
    // instead of routing round the block or back along a zero-length leg.
-   const exit=e.a.to;
+   const exit=atA.to;
    const atStart=exit&&exit!==e&&max(this.s,this.odometer-this.sinceWarp)<min(e.w,exit.w)*.5-.35;
    if(atStart){
     e=exit;m=e.l;this.route[0]=e;
     const angle=wrap(e.dir-this.heading);
     if(abs(angle)>.2)this.instr={m:0,angle,name:e.r[0],node:e.a,w:e.w}
-   }else if(e.rev&&(e.b.to===e.rev||this.s+e.a.cost+9<m+e.b.cost)){
+   }else if(e.rev&&(atB.to===e.rev||this.s+atA.cost+9<m+atB.cost)){
     if(this.move&&!this.wrong&&cos(this.heading-e.dir)>.15){
      if(this.routeEdge!==e){
-      this.routeEdge=e;this.link=forwardLink(e,dest)
+      this.routeEdge=e;this.link=forwardLink(e,dest,paths)
      }
      prefix=this.link
     }
@@ -287,10 +314,10 @@ export class Ride{
    let j=0;
    while(this.route.length<3500){
     let f=prefix&&k<prefix.length?prefix[k++]:
-     j||e.b===this.waypoint?this.trail[j++]:e.b.to;
+     j||e.b===this.waypoint?this.trail[j++]:paths[e.b.i].to;
     if(!f)break;
     const angle=wrap(f.dir-e.dir);
-    if(abs(angle)>.64||ahead(e)!==f){
+    if(abs(angle)>.64||ahead(e)!==(f.base||f)){
      if(!this.instr)this.instr={m,angle,name:f.r[0],node:e.b,w:min(e.w,f.w)};
      this.turns++
     }
@@ -407,13 +434,17 @@ export class Ride{
   const wasWrong=this.wrong,first=this.route[0];
   this.wrong=!edge.rev&&cos(this.heading-edge.dir)<-.65;
   this.range=this.goal?dist(this,this.goal):Infinity;
-  if(this.waypoint&&dist(this,this.waypoint)<14){this.via(null);this.emit('via')}
-  else if(changed||wasWrong!==this.wrong||first!==edge&&first!==edge.rev||
+  if(changed||wasWrong!==this.wrong||first!==edge&&first!==edge.rev||
     this.range<17||this.left<17||this.instr?.m===0||abs(ds)>3)this.distance();
   else{
    let step=this.route[0]===edge?ds:-ds;
    if(this.instr)this.instr.m=max(0,this.instr.m-step);
    this.left-=step
+  }
+  // A parallel street can pass within the arrival circle while still a
+  // long ride away. Honour the directed approach to a free-ride marker.
+  if(this.waypoint&&(!this.tourPlan||this.left<14)&&dist(this,this.waypoint)<14){
+   this.via(null);this.emit('via')
   }
   if(abs(input)>.18&&speed>3)this.lastSteer=this.seconds;
   // A clean bend needs a real change of street direction and a steady exit.
@@ -955,6 +986,9 @@ export class Ride{
     if(same||this.v<1.3)speed=min(speed,max(0,(same?this.v:0)+(gap-l-.54)*1.8));
     if(!same&&this.v<1.3)target=(side+c.lane>0?-1:1)*min(1.8,room)
    }
+   // If both vehicles have actually stopped, treat the green light as
+   // a queue restart. Approaching at speed is still a rear-end impact.
+   if(c.atRed&&same&&!c.contact&&abs(side)<w&&gap<=-l&&gap> -8&&this.v<.5&&c.speed<1.3){c.follow=true;c.restartLimit=0}
    if(!same||abs(side)>w+.74||gap< -12||gap>0)c.follow=false;
    const queued=c.follow&&gap> -6&&abs(side)<w&&this.v>1&&speed<10;
    c.queue=queued?(c.queue||0)+dt:0;
@@ -978,7 +1012,13 @@ export class Ride{
      if(blocked>0)speed=min(speed,max(0,(blocked-length-3.1)*1.35))
     }
    }else c.shift=0;
-   if(c.follow&&abs(side)<w)this.v=min(this.v,max(0,speed-(gap+l+.32)*1.5));
+   if(c.follow&&abs(side)<w){
+    // A clean launch needs room to initiate a pass (0.8 m in precision).
+    const restart=c.restartLimit!=null,pace=restart?min(speed,c.speed):speed;
+    const limit=max(0,pace-(gap+l+(restart?.95:.32))*1.5);
+    this.v=min(this.v,limit);
+    if(restart)c.restartLimit=limit
+   }else c.restartLimit=null;
    if(abs(gap)<l&&abs(side)<w){
     if(!c.contact&&this.v>1.3&&(!same||this.v>speed+.2)){
      this.impact(c.type==='scooter'?11:c.type==='van'?19:16,'bump');c.spent=true;c.follow=same&&gap<0
@@ -1022,6 +1062,9 @@ export class Ride{
   if(this.v>top)accel=min(accel,-6.8);
   const priorSpeed=this.v;
   if(!this.stun||brake)this.v=clamp(this.v+dt*(accel-.003*this.v*this.v-this.slope*5),0,max(this.v,top));
+  // Match a stopped queue before integrating: otherwise repeated
+  // taps of gas creep through the bumper one physics step at a time.
+  for(const c of this.cars)if(c.restartLimit!=null)this.v=min(this.v,c.restartLimit);
   this.drive(dt,steer,brake,!brake&&(gas||this.boost>0),priorSpeed);
   if(this.maxi&&this.move)strain(this,dt);
   // Briefly crossing the mouth of a one-way street is harmless. Only

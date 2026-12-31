@@ -108,3 +108,8 @@ body.lookMode #hud{display:none}
  #speech span{font-size:.96rem}
  #speech small{font-size:.78rem}
 }
+
+.tourResults button{gap:9px}
+.tourResults svg{flex-shrink:0;color:var(--aqua)}
+.tourResults small{margin-left:auto;white-space:nowrap;color:#c5ddea}
+#explore{white-space:nowrap}

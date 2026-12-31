@@ -33,6 +33,30 @@ export function flipPin(pin){
  return pin?.e.rev?pinOn(pin.e.rev,pin.e.l-pin.s,pin.distance):pin
 }
 
+export function validPin(net,pin){
+ const e=pin?.e
+ return !!e?.a&&net.nodes[e.a.i]===e.a&&e.a.out.includes(e)&&
+  Number.isFinite(pin.s)&&pin.s>=0&&pin.s<=e.l
+}
+
+// A routing-only destination. The final legs use the same road, width
+// and direction as their physical counterparts, ending at the marker.
+// Neither the marker nor its legs enter the traffic or asphalt graph.
+export function tourWaypoint(net,{e,s}){
+ if(s<1e-6)s=0
+ else if(e.l-s<1e-6)s=e.l
+ const p=pinOn(e,s)
+ p.i=net.nodes.length
+ p.out=[e]
+ if(s===0||s===e.l)p.endpoint=p.node
+ else{
+  const leg=(base,l)=>({...base,base,l,b:p,rev:null})
+  p.inc=[leg(e,s)]
+  if(e.rev)p.inc.push(leg(e.rev,e.l-s))
+ }
+ return p
+}
+
 // A text index over the *connected* streets. Do not select decorative OSM
 // ways, private approaches or roads outside Salerno. Built on first search.
 function normal(s){

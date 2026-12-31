@@ -15,7 +15,7 @@ class Node{
  frequency=new Param();gain=new Param();Q=new Param();pan=new Param();playbackRate=new Param()
  connect(output){this.output=output}
  disconnect(){this.output=null}
- start(){this.started=true}
+ start(at,offset){this.started=true;this.offset=offset}
  stop(time){this.end=time??0}
 }
 class Context{
@@ -64,6 +64,9 @@ const idle=a.out.gain.value
 listen({...coast,v:23},25)
 assert(a.out.gain.value<idle*.15)
 assert.equal(ac.sources.length,2,'Nessun nuovo richiamo ad alta velocità')
+const west={...coast,x:-627.9,z:-900.8,e:{w:6.8,r:['Lungomare Trieste']}}
+listen(west,.25)
+assert(surf.value>0&&a.sea<.3,'Risacca più lontana al capo ovest del Lungomare')
 
 // Pastena, beside a park at low altitude. Then an exposed hillside at
 // Casa Manzo, far from the shore and from any mapped park.
@@ -119,7 +122,8 @@ assert(!a.out.output&&!a.noise.output&&a.noise.end===0)
 // A long shoreline and a point deep inside a green polygon. Test mono
 // routing as well, for contexts without StereoPannerNode.
 ac.createStereoPanner=undefined
-const b=new Ambiente(ac,bus,{coast:[-900,0,900,0],land:[[1,[-300,200,300,200,300,800,-300,800]]]})
+const b=new Ambiente(ac,bus,{coast:[-900,0,900,0],land:[[1,[-300,200,300,200,300,800,-300,800]]]},a.noise.buffer)
+assert(b.noise.buffer===a.noise.buffer&&b.noise.offset>0)
 b.update({x:0,z:30},null,.2)
 assert.equal(b.sea,1)
 b.update({x:0,z:500},null,.2)

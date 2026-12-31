@@ -36,6 +36,132 @@ export const INCONTRI=[
   'Da qui conto tre navi nel golfo.','Quattro! Guarda dietro il molo.']
 ].map(([id,x,z,yaw,nome,luogo,battuta,replica])=>({id,x,z,yaw,nome,luogo,battuta,replica}))
 
+// In ordine di passaparola, dalla Villa alla curva e poi di nuovo alla Villa.
+// In ordine: ritorno, passaparola, seguito, pioggia e sera.
+const storie={
+ scopa:[
+  ['Tu c’eri, ho fatto scopa col sette?','Adesso interroga pure i passanti!'],
+  ['Chi ci ha preso il gesso per i punti?','Quei due col pallone sul Lungomare!'],
+  ['Hai portato il gesso per i punti?','Fa niente. Ha vinto lei, come sempre.'],
+  ['Copri le carte, si bagnano!','Ecco perché avevi l’asso in tasca.'],
+  ['Sotto il lampione le carte si vedono.','Anche di dietro. Gira la sedia!']
+ ],
+ palleggi:[
+  ['Ti ricordi i diciannove palleggi?','Oggi ho portato i soldi per la pizza.'],
+  ['Chi lo fa girare meglio di noi?','Lello in Via Roma. Però usa la pasta!'],
+  ['Stavolta sei tu che conti, va bene?','Parti da meno tre, ci fai un favore.'],
+  ['La pozzanghera vale come traversa?','Solo se lavi tu i calzini.'],
+  ['Ultimo palleggio prima di cena!','Lo dici da quando si è acceso il faro.']
+ ],
+ impasto:[
+  ['Ti ho riconosciuto dal casco!','La tua misura è una margherita doppia.'],
+  ['Mi hanno fatto il ritratto con la pala.','Cerca la pittrice al Sedile del Campo.'],
+  ['Adesso tocca all’apprendista!','Lello, togli la salsa da sotto!'],
+  ['Sotto la tenda si lancia piano.','Troppo tardi. Ora abbiamo un oblò.'],
+  ['È uscita la luna sopra Via Roma!','Quella è la mia pizza. Prendila!']
+ ],
+ tela:[
+  ['Di nuovo qui? Mi serviva il tuo profilo.','Il mio naso è ancora in bozza!'],
+  ['Mi manca un bel marrone da caffè.','Chiedi alle due del bar in Via Roma.'],
+  ['Ho dipinto la scia del tuo scooter.','Per il resto andavi troppo forte.'],
+  ['La pioggia mi scioglie il ritratto!','Finalmente ho il naso dritto.'],
+  ['La piazza è diventata tutta arancio.','Luce, stai ferma almeno tu!']
+ ],
+ caffe:[
+  ['Eccoti! Stavolta il terzo è per te.','Senza zucchero, giusto?'],
+  ['Chi ci dà una scorzetta per il caffè?','Carmela, al banco di Via Piave.'],
+  ['Hai visto la pittrice del Sedile?','Ci ha dipinte col caffè. Letteralmente!'],
+  ['Tieni la tazzina sotto il tendone.','Altrimenti diventa un americano.'],
+  ['Un decaffeinato, domani si parte.','Sono le tazzine che tremano o sono io?']
+ ],
+ limoni:[
+  ['È tornato il mio assaggiatore!','Quella faccia… era un po’ aspro?'],
+  ['Indovina chi mi ha preso dieci limoni.','Quello delle alici in Via Robertelli!'],
+  ['Ti ho tenuto il limone col bernoccolo.','È il gemello del tuo casco!'],
+  ['La pioggia mi ha lavato tutti i limoni.','Ora manca solo chi li spreme.'],
+  ['Ultima cassetta di Via Piave!','Se ne avanza uno, ci faccio il gelo.']
+ ],
+ alici:[
+  ['Ti ricordi quel cartoccio per nonna?','Non ci è arrivata nemmeno un’alice!'],
+  ['Ho proposto un sorbetto alle alici.','Chiedi al gelataio di Via Irno com’è.'],
+  ['Un altro cartoccio per nonna?','Stavolta bisogna metterci il lucchetto.'],
+  ['Tieni il cartoccio sotto la giacca.','O mi tornano a nuoto a Torrione!'],
+  ['Sono d’argento anche al buio.','Nonna le vuole d’oro. Fritte!']
+ ],
+ gelati:[
+  ['Ti ricordi il suo onomastico?','Ce l’ho anche oggi, ho due nomi!'],
+  ['Chi è che ci spia da lassù?','Quello col binocolo a Casa Manzo!'],
+  ['Ti ho inventato il gusto pizza.','Senza acciughe, vero?'],
+  ['Senti i chicchi sulla tenda?','Granella! No, è solo acqua.'],
+  ['Un cono piccolo, è già ora di cena.','Piccolo il cono. Le palline normali.']
+ ],
+ panorama:[
+  ['Ti ho visto già al primo tornante!','Ormai riconosce pure il tuo casco.'],
+  ['Due sorelle stanno perdendo la nave!','Cercale in Piazza della Concordia.'],
+  ['Hai risolto il conto delle navi?','La quarta era una nuvola.'],
+  ['Il golfo è sparito dal binocolo.','Prova col panno per gli occhiali.'],
+  ['C’è un’altra fila di luci in mare.','Il riflesso di Salerno. Conta doppio!']
+ ],
+ traghetto:[
+  ['Eccoti! Hai visto la mia valigia?','È in mano tua, come l’altra volta.'],
+  ['I nostri amici hanno i biglietti.','Sono ancora davanti alla stazione!'],
+  ['Eccoti! Ci porti ad Amalfi tu?','Sulla valigia ci salgo io.'],
+  ['Ci bagniamo prima di salpare!','Avevi detto di portare il costume.'],
+  ['Quale luce è quella del traghetto?','Quella che parte senza di noi!']
+ ],
+ stazione:[
+  ['Sei già di ritorno? Noi sempre qui.','Ormai il capotreno ci chiama per nome.'],
+  ['Abbiamo perso la foto di classe.','I ragazzi sul Tafuri ne fanno un’altra!'],
+  ['Lo senti? Finalmente fischia!','È il barista. Le pizzette sono pronte.'],
+  ['Due gocce e tutti sotto la pensilina.','La nostra valigia ha un posto a sedere.'],
+  ['Ultimo treno e ultima pizzetta.','Corri tu. Io tengo il posto in fila.']
+ ],
+ foto:[
+  ['Ti ricordi la foto di gruppo?','Sei venuto meglio di tutti noi!'],
+  ['Un fiocco rosso attraversa la foto.','È l’aquilone di Nina, a Pastena!'],
+  ['La rifacciamo col tuo lato migliore?','Quello col bauletto pieno.'],
+  ['Chi ha messo il filtro a goccioline?','Asciuga il vetro col polsino.'],
+  ['Al tre accendiamo tutti i telefoni.','Tre! E chi la scatta, adesso?']
+ ],
+ aquilone:[
+  ['Papà, è tornato il mio pilota!','Hai visto? Ti saluta con la coda.'],
+  ['Chi mi presta un nastro granata?','Cerca il bimbo in Viale Bandiera.'],
+  ['Ho dato il tuo nome all’aquilone.','Per adesso lo chiama Pizza.'],
+  ['Papà, oggi è troppo pesante.','Ha bevuto mezza nuvola!'],
+  ['Papà, ho agganciato una stella!','Lasciale filo, deve tornare su.']
+ ],
+ bandiere:[
+  ['Nonno, è di nuovo quel motorino!','Ci mancava il basso per il tamburo.'],
+  ['Dove finisce il nastro granata?','Segui le sciarpe alla curva dell’Arechi.'],
+  ['Ti ricordi quando tenevo la bandiera?','Hai tenuto pure il biglietto, vero?'],
+  ['Nonno, mi si è incollata addosso!','Una bandiera e un mantello insieme.'],
+  ['Nonno, da qui si vede già lo stadio!','Io lo sento da quando siamo partiti.']
+ ],
+ curva:[
+  ['Ti riconosco dal rombo, forza Salerno!','Rifallo, che partiamo col tamburo.'],
+  ['Chi tiene il conto delle vittorie?','I nonni a scopa davanti alla Villa.'],
+  ['Torna sotto la sciarpa per la foto!','L’altra volta si vedeva solo il casco.'],
+  ['La sciarpa pesa il doppio!','Allora tienila su anche per me.'],
+  ['Le luci dell’Arechi si vedono da casa.','E mia madre mi sente fino a Fratte!']
+ ]
+}
+
+const catena=Object.keys(storie)
+export function passaparola(post){
+ const i=catena.indexOf(post?.id)
+ if(i<0)return null
+ const next=catena[(i+1)%catena.length]
+ return INCONTRI.find(group=>group.id===next)??null
+}
+
+// Il contatore è quello precedente all'apertura. Cambiare interlocutore
+// non avanza la storia. A parità di contesto le due voci restano abbinate.
+export function dialogo(post,{visite=0,pioggia=false,sera=false}={}){
+ const storia=storie[post.id],turno=visite%4
+ const index=turno?turno-1:pioggia?3:sera?4:-1
+ return storia?.[index]?.slice()??[post.battuta,post.replica]
+}
+
 const {sin,cos,PI,max,min,sqrt,floor,abs,atan2}=Math
 const granata=0x9e2544,sole=0xffbd30,panna=0xfff0d7,mare=0x148b9c,blu=0x194677,
  corallo=0xeb553d,legno=0x985230,cuoio=0xc4834d,nero=0x24212c,grigio=0xe0d5c1
@@ -58,6 +184,10 @@ function ground(Y,x,z){
  return h+(u+v<1?Y(a,b)*(1-u-v):Y(a+4,b+4)*(u+v-1))
 }
 
+// Il primo a voltarsi è chi ha le mani libere o sta guardando la scena.
+const observer={scopa:2,impasto:1,tela:1,caffe:1,traghetto:1,stazione:1,foto:2,
+ aquilone:1,gelati:2,curva:1,panorama:1}
+
 class Quadro extends Group{
  constructor(post,city,shade){
   super()
@@ -68,6 +198,8 @@ class Quadro extends Group{
   this.rotation.y=post.yaw
   this.animations=[]
   this.actors=[]
+  this.observer=observer[post.id]??0
+  this.resetPass()
   this.shadows=new Part()
   this.next=0
   scenes[post.id](this)
@@ -99,14 +231,59 @@ class Quadro extends Group{
   return g
  }
  move(fn){this.animations.push(fn)}
- greet(t,r){
+ resetPass(){
+  this.passAt=this.stopAt=this.speed=null
+ }
+ notice(t,r,d2,braking){
+  const dt=t-this.time
+  const wasMoving=this.speed>.35
+  const slowing=braking||(this.speed!==null&&dt>0&&dt<.5&&this.speed-r.v>dt*7)
+  this.speed=r.v
+  if(this.passAt===null){
+   if((r.v<.35&&!wasMoving)||d2>(10+.81*r.v)**2)return
+   if(Number.isFinite(r.heading)&&!slowing){
+    const along=(this.position.x-r.x)*sin(r.heading)-(this.position.z-r.z)*cos(r.heading)
+    if(along< -1)return
+   }
+   this.passAt=t
+  }
+  // Un solo richiamo per avvicinamento, anche nel traffico a singhiozzo.
+  if(this.stopAt===null&&d2<14**2&&(slowing||r.v<1.6))this.stopAt=t
+ }
+ animate(t,r,reduced){
+  const g=this.greeting,pass=t-this.passAt,stop=t-this.stopAt
+  const glance=this.passAt===null?0:ease(pass/.25)*ease((1.83-pass)/.64)
+  const welcome=this.stopAt===null?0:ease(stop/.42)*ease((2.84-stop)/.71)
+  const talk=g&&!reduced?ease((t-g.first)/.38)*ease((3.93-t+g.line)/.58):0
+  const attention=max(glance*.69,welcome,talk)
+  const pose=reduced?.42:t
+  for(const fn of this.animations)fn(pose,attention,r)
+  // Ripristinare anche le braccia di chi resta fermo dopo il saluto.
+  if(g||attention||this.reacting)this.greet(t,r,glance,welcome,reduced)
+  this.reacting=attention>0
+  if(g&&(reduced||t>=g.line+4))this.greeting=null
+ }
+ greet(t,r,glance,welcome,reduced){
   // Direzione del motorino nel riferimento della scena. Limitare la
   // torsione del collo se il guidatore oltrepassa il gruppo di lato.
   const c=cos(this.rotation.y),s=sin(this.rotation.y)
   const dx=r.x-this.position.x,dz=r.z-this.position.z
   const x=dx*c-dz*s,z=dx*s+dz*c
-  const {first,line,nods}=this.greeting
-  for(let i=0;i<this.actors.length;i++)this.actors[i](t-first,t-line,t-nods[i],x,z)
+  const g=this.greeting
+  for(let i=0;i<this.actors.length;i++){
+   const delay=i===0?0:i===1?.57:.27
+   const watch=i===this.observer
+   let look=max(watch?.83*glance:0,welcome*(watch?.94:.68))
+   let age=this.stopAt===null?0:t-this.stopAt,hand=welcome,nod=age
+   if(g&&!reduced){
+    const time=t-g.first-delay
+    look=max(look,ease(time/.39)*ease((3.93-t+g.line)/.58))
+    hand=max(hand,ease(time/.404)*ease((2.29-time)/.413))
+    age=g.waveAt===null?time:t-g.waveAt
+    nod=t-g.nods[i]
+   }
+   this.actors[i](x,z,look,nod,age,hand)
+  }
  }
  dispose(){
   // Il materiale Lambert di Part è condiviso con i passanti della città.
@@ -260,28 +437,25 @@ function person(q,x,z,yaw,shirt,style={}){
   head.rotation.y=.126*sin(t*1.72+phase)
   head.rotation.x=(seat?.25:.02)+.054*sin(t*2.7-phase)
  })
- const delay=[0,.57,.27][q.actors.length]
- q.actors.push((age,sinceLine,sinceNod,u,v)=>{
-  const t=age-delay
-  const a=ease(t/.39)*ease((3.93-sinceLine)/.58)
+ q.actors.push((u,v,a,sinceNod,age,lift)=>{
   if(a&&!style.binoculars){
-   const angle=atan2(u-x,max(2.4,v-z))-yaw
-   const look=max(-1.27,min(1.27,atan2(sin(angle),cos(angle))))
+   const angle=atan2(u-x,max(3.35,v-z))-yaw
+   const look=max(-1.27,min(1.27,angle))
    const nod=sinceNod<1.57?.158*sin(8*sinceNod)*(1-ease((sinceNod-.72)/.85)):0
    head.rotation.y+=(look-head.rotation.y)*a
    head.rotation.x+=(nod-.079-head.rotation.x)*a
   }
-  if(hello)arms[+(hello>0)].hello(t,ease(t/.404)*ease((2.29-t)/.413))
+  if(hello)arms[+(hello>0)].hello(age,lift)
  })
  return {root,head,body,foot,hand,reach,open:s=>arms[+(s>0)].open(1)}
 }
 
 function wave(q,p,s,phase=0){
  p.open(s)
- q.move((t,near)=>{
-  const a=sin(7*t+phase)
-  p.reach(s,s*(.49+.085*a),1.65+.127*near+.044*cos(5*t),.223)
-  p.hand(s).rotation.z=s*.51*a
+ q.move((t,attention)=>{
+  const a=sin(7*t+phase),lift=max(attention,ease((sin(t*1.13+phase)-.23)*1.65))
+  p.reach(s,s*(.31+(.18+.085*a)*lift),.838+(.93+.044*cos(5*t))*lift,.193+.242*sin(PI*lift))
+  p.hand(s).rotation.z=s*(.51*a*lift-PI*(1-lift))
  })
 }
 
@@ -307,7 +481,6 @@ function scopa(q){
  for(const s of sides){
   const p=person(q,s*.808,.021,-s*1.436,s<0?blu:corallo,
    {seat:true,hair:grigio,beard:s<0,bun:s>0,glasses:s>0,accent:sole})
-  p.reach(s,.196*s,1.365,.359)
   part(p.hand(s),b=>{
    for(let j=-1;j<2;j++){
     b.box(j*.061,.01,.031*abs(j),.091,.139,.014,panna,-j*.41)
@@ -315,7 +488,10 @@ function scopa(q){
    }
   })
   part(p.hand(-s),b=>b.box(0,-.06,.082,.096,.011,.158,panna))
-  q.move(t=>{
+  q.move((t,attention)=>{
+   // Appena qualcuno si affaccia al tavolo, le carte tornano al petto.
+   p.reach(s,s*(.196-.113*attention),1.365-.11*attention,.359-.116*attention)
+   p.hand(s).rotation.y=s*.72*attention
    const play=((1+s*cos(t*2.7))*.5)**4
    p.reach(-s,-s*.174,1.377-.201*play,.328+.248*play)
    p.hand(-s).rotation.x=.94*(play-1)
@@ -348,7 +524,7 @@ function palleggi(q){
  const players=sides.map(s=>person(q,s*1.19,0,-s*1.39,s<0?mare:corallo,
   {kick:s,size:.904,cap:s<0?sole:0,curls:s>0,skin:s>0?0xac6848:0xe9a276,accent:s<0?panna:sole,hello:s<0?1:0}))
  const ball=part(q,football)
- q.move(t=>{
+ q.move((t,attention)=>{
   const phase=t/.9,u=phase-floor(phase),dir=floor(phase)%2? -1:1
   const flight=4*u*(1-u),dx=dir*(2*u-1)
   const base=(players[0].root.position.y*(1-dx)+players[1].root.position.y*(1+dx))/2
@@ -361,7 +537,8 @@ function palleggi(q){
    p.foot.rotation.x=.082-.676*kick
    p.head.rotation.x=.59-.431*flight
    p.reach(-s,-s*(.372+.203*kick),.854+.275*kick,.133)
-   p.reach(s,s*.357,.831,.174+.115*kick)
+   const cheer=s>0?attention:0
+   p.reach(s,s*(.357+.285*cheer),.831+.62*cheer,.174+.115*kick)
   }
  })
 }
@@ -377,7 +554,7 @@ function impasto(q){
   b.pole(.413,.863,-.071,.127,.167,0x99a9b5)
   b.oval(.413,1.027,-.071,.129,.027,.129,corallo)
  })
- q.move(t=>{
+ q.move((t,attention)=>{
   const u=t%1.53,a=min(1,u/1.065),rise=4*a*(1-a)
   const h=1.136+.283*sin(PI*a)**.63-.081*sin(max(0,u-1.065)*PI/.465)
   for(const s of sides)cook.reach(s,s*.149,h,.366)
@@ -385,7 +562,7 @@ function impasto(q){
   pizza.rotation.set(.144*rise,PI*4*a,.19*rise)
   cook.head.rotation.x=.232-.834*rise
   student.head.rotation.x=.154-.669*rise
-  student.reach(-1,-.101,1.449,.246)
+  student.reach(-1,-.101-.237*attention,1.449+.243*attention*rise,.246+.173*attention)
  })
 }
 
@@ -416,9 +593,11 @@ function tela(q){
   b.box(0,-.011,.019,.022,.022,.258,legno)
   b.box(0,-.021,.265,.033,.042,.044,sole)
  })
- q.move(t=>{
-  painter.reach(1,.091,1.226+.168*sin(t*4),.422+.068*cos(t*2))
-  painter.head.rotation.x=.143*sin(t*4)
+ q.move((t,attention)=>{
+  const painting=1-attention
+  painter.reach(1,.091,1.226+.168*sin(t*4)*painting+.24*attention,.281+.141*painting+.068*cos(t*2)*painting)
+  painter.hand(1).rotation.x=-.8*attention
+  painter.head.rotation.x=.143*sin(t*4)*painting
  })
 }
 
@@ -439,9 +618,9 @@ function caffe(q){
    b.oval(-s*.076,.132,.041,.064,.008,.064,legno)
    b.box(-s*.076,.061,.041,.124,.021,.036,corallo)
   })
-  q.move(t=>{
-   const sip=((1+s*sin(2*t))*.5)**3
-   p.reach(s,s*(.168-.089*sip),1.096+.264*sip,.337-.133*sip)
+  q.move((t,attention)=>{
+   const sip=((1+s*sin(2*t))*.5)**3*(1-attention)
+   p.reach(s,s*(.168-.089*sip+.102*attention),1.096+.264*sip+.19*attention,.337-.133*sip+.103*attention)
    p.hand(s).rotation.x=-.26*sip
    p.head.rotation.x=.138-.247*sip
   })
@@ -501,9 +680,9 @@ function mercato(q){
   for(const s of sides)b.pole(0,-.186,s*.13,.018,.213,legno,.018,0,0)
  })
  seller.reach(-1,-.299,1.079,.407)
- q.move(t=>{
+ q.move((t,attention)=>{
   const show=.5+.5*sin(t*2.83)
-  seller.reach(1,.402,1.117+.28*show,.441)
+  seller.reach(1,.402-.15*attention,1.117+.28*show*(1-attention)+.352*attention,.441+.12*attention)
   buyer.reach(1,.227,1.228+.088*sin(3*t),.424)
   buyer.head.rotation.x=.12+.107*sin(3*t)
  })
@@ -536,7 +715,7 @@ function viaggio(q){
    a.head.rotation.x=.137+.597*high
   })
  }
- b.reach(-1,-.241,1.146,.23)
+ q.move((t,attention)=>b.reach(-1,-.241,1.146+.282*attention,.23+.151*attention))
  part(b.hand(-1),m=>{
   m.box(0,0,0,.156,.096,.017,panna)
   m.box(-.045,0,.011,.039,.096,.017,corallo)
@@ -569,9 +748,10 @@ function gelati(q){
   b.oval(0,.182,0,.089,.092,.091,legno)
   b.oval(.017,.277,0,.078,.073,.078,0xffc777)
  })
- q.move(t=>{
+ q.move((t,attention)=>{
   const offer=.5+.5*sin(t*2.7)
   vendor.reach(1,.376+.171*offer,1.169-.164*offer,.311+.061*offer)
+  child.reach(-1,-.129-.227*attention,1.322+.322*attention,.38)
   vendor.head.rotation.x=.249
   child.reach(1,.261,1.337+.326*offer,.497)
   child.head.rotation.x=-.283
@@ -591,8 +771,10 @@ function foto(q){
   m.box(0,.051,.016,.104,.186,.008,corallo)
   m.box(.034,.191,.021,.027,.039,.008,nero)
  })
- q.move(t=>{
-  const pan=.21*sin(t*1.643)
+ q.move((t,attention,r)=>{
+  // Il telefono segue il passaggio da un lato all'altro dell'inquadratura.
+  const side=(r.x-q.position.x)*cos(q.rotation.y)-(r.z-q.position.z)*sin(q.rotation.y)
+  const pan=.21*sin(t*1.643)*(1-attention)+attention*max(-.31,min(.192,side*.039))
   p.reach(1,.274+pan,1.53+.081*cos(t*2.35),.508)
   p.hand(1).rotation.y=.221+pan
   p.head.rotation.y=.243+pan
@@ -623,12 +805,13 @@ function aquilone(q){
    for(const s of sides)b.tri([x,h,0],[x+s*.117,h+.07,0],[x+s*.122,h-.061,0],i%2?sole:corallo)
   }
  })
- q.move(t=>{
+ q.move((t,attention)=>{
   const drift=sin(t*1.12)
   father.reach(1,.235,1.732,.16)
   father.head.rotation.x=-.58
   kid.head.rotation.x=-.653
   kid.reach(1,.348,1.57+.119*drift,.317)
+  kid.reach(-1,-.143-.219*attention,1.273+.339*attention,.322)
   string.rotation.z=-.242-.29*drift
   string.scale.y=3.719
   kite.position.set(0,string.scale.y,0).applyQuaternion(string.quaternion)
@@ -651,12 +834,12 @@ function drum(q,x,z,size){
    })
   }
  })
- q.move(t=>{
+ q.move((t,attention)=>{
   const beat=sin(t*10)
   for(const s of sides){
    const up=.5+.5*s*beat
-   p.reach(s,s*.194,1.119+.192*up,.186)
-   p.hand(s).rotation.x=.125-.775*up
+   p.reach(s,s*.194,1.119+(.192+.153*attention)*up,.186)
+   p.hand(s).rotation.x=.125-(.775+.279*attention)*up
   }
   p.head.rotation.x=.104+.166*beat
  })
@@ -675,9 +858,9 @@ function bandiere(q){
     b.quad([x,a,z],[x,d,z],[X,d,Z],[X,a,Z],c)
   }
  })
- q.move(t=>{
-  child.reach(1,.028,1.51+.067*sin(4*t),.331)
-  pole.rotation.z=.026+.308*sin(3.83*t)
+ q.move((t,attention)=>{
+  child.reach(1,.028,1.51+.067*sin(4*t)+.112*attention,.331)
+  pole.rotation.z=.026+(.22+.092*attention)*sin(3.83*t)
   pole.rotation.y=-.24+.187*cos(3.83*t)
  })
 }
@@ -701,10 +884,10 @@ function curva(q){
   b.box(0,-.055,0,.267,.098,.064,panna)
   b.box(0,-.096,0,.105,.177,.067,panna)
  })
- q.move(t=>{
+ q.move((t,attention)=>{
   const cheer=sin(t*5)
-  scarf.position.set(0,1.832+.046*cheer,.105)
-  scarf.rotation.z=.132*sin(t*2.82)
+  scarf.position.set(0,1.832+.033*cheer+.025*attention,.105)
+  scarf.rotation.z=.105*sin(t*2.82)
   for(const s of sides){
    leader.reach(s,s*.422,scarf.position.y+.422*s*sin(scarf.rotation.z),.105)
    leader.hand(s).rotation.z=scarf.rotation.z
@@ -723,16 +906,17 @@ function panorama(q){
   }
   b.box(0,.122,.21,.172,.037,.086,nero)
  })
- for(const s of sides)friend.reach(s,.269*s,1.125,.348)
- part(friend.body,b=>{
+ const map=part(friend.body,b=>{
   b.box(0,1.061,.355,.532,.332,.027,panna)
   b.box(0,1.262,.375,.511,.048,.011,mare)
   for(const s of sides)b.box(s*.115,1.076,.373,.035,.275,.014,corallo)
  })
- q.move(t=>{
+ q.move((t,attention)=>{
   const a=.43*sin(t*1.34)
   lookout.head.rotation.y=a
   for(const s of sides)lookout.reach(s,.143*s*cos(a)+.246*sin(a),1.558,.246*cos(a)-.143*s*sin(a))
+  map.position.y=-.183*attention
+  for(const s of sides)friend.reach(s,.269*s,1.125+map.position.y,.348)
   friend.head.rotation.set(.205+.326*cos(t*2),-.17+.28*sin(t*2),0)
  })
 }
@@ -751,26 +935,38 @@ export class Incontri{
   this.active=new Map()
   city.scene.add(this.group)
  }
- set enabled(value){this.group.visible=!!value}
+ set enabled(value){
+  if(this.enabled===!!value)return
+  this.group.visible=!!value
+  if(!value)for(const q of this.active.values()){
+   q.greeting=null
+   q.resetPass()
+   q.next=0
+  }
+ }
  get enabled(){return this.group.visible}
  saluta(post,time,replica=false){
   const q=this.active.get(post)
   if(!this.enabled||!q?.visible||q.reduced||!Number.isFinite(time))return false
   // Un secondo tocco cambia chi annuisce, senza azzerare il movimento
   // del braccio in corso né riportare gli sguardi di scatto al centro.
-  const greeting=q.greeting??={first:time,nods:[-Infinity,-Infinity,-Infinity]}
+  const waveAt=q.stopAt!==null&&time-q.stopAt<2.84?q.stopAt:null
+  const greeting=q.greeting??={first:time,waveAt,nods:[-Infinity,-Infinity,-Infinity]}
   greeting.line=time
   greeting.nods[replica?1:0]=time
   q.next=time
   return true
  }
- update(t,r,focus=null,home=false,reduced=false){
+ update(t,r,focus=null,home=false,reduced=false,braking=false){
   if(!this.enabled)return null
   const {cpu}=this.city,range=cpu?54:92
+  const driving=!home&&!focus&&!r.hold&&!r.encounter&&!r.finished&&!r.boundary?.turning
+  const moving=driving&&!reduced&&r.move!==false&&Number.isFinite(r.v)
   let nearest=null,best=21**2
   for(const post of INCONTRI){
    const dx=post.x-r.x,dz=post.z-r.z,d2=dx*dx+dz*dz
    let q=this.active.get(post)
+   if(q&&(!moving||d2>29**2))q.resetPass()
    if(d2>range**2){
     if(q){
      q.visible=false
@@ -786,7 +982,7 @@ export class Incontri{
    }
    q.visible=!focus||(focus.x-post.x)**2+(focus.z-post.z)**2>13**2
    if(!q.visible)continue
-   if(!home&&!focus&&!r.hold&&!r.encounter&&d2<best){
+   if(driving&&d2<best){
     const d=sqrt(d2)
     if(d<1||!this.city.clearance||this.city.clearance(r.x,r.z,dx/d,dz/d,d)>=d){
      nearest=post
@@ -794,16 +990,11 @@ export class Incontri{
     }
    }
    if(q.reduced===reduced&&(reduced||t>=q.time&&t<q.next))continue
+   if(moving&&nearest===post&&!q.greeting)q.notice(t,r,d2,braking)
    q.reduced=reduced
    q.time=t
    q.next=t+(d2>32**2?(cpu?.15:.083):(cpu?.0625:1/30))
-   const pose=reduced?.42:t,near=reduced?0:max(0,1-sqrt(d2)/29)
-   for(const fn of q.animations)fn(pose,near)
-   if(q.greeting){
-    const finished=reduced||t>=q.greeting.line+4
-    q.greet(finished?q.greeting.line+4:t,r)
-    if(finished)q.greeting=null
-   }
+   q.animate(t,r,reduced)
   }
   return nearest
  }

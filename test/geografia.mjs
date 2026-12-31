@@ -102,7 +102,7 @@ for(const [name,scale] of [['color',255],['normal',32767]]){
 // A job under the scooter must respect the same frame budget as any
 // other job. Force two yields independently of the test machine's speed.
 const city=Object.assign(Object.create(City.prototype),{
- scene:new Scene(),tiles:new Map(),live:new Map(),offshore:new Group(),landmarks:[],
+ scene:new Scene(),tiles:new Map(),live:new Map(),offshore:new Group(),landmarks:[],frontages:{update(){}},
  *buildTile(cell,q,job){
   if(job){yield;yield}
   const mesh=job?.group||new Group();

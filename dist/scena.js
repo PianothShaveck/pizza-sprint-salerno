@@ -238,10 +238,10 @@ export class Stage{
   const people=!r.free||r.tourPeople!==false;
   for(const crowd of this.city.crowds){
    crowd.mesh.visible=people;
-   if(people)crowd.animate(t,r,focus,-cam.rotation.y)
+   if(people)crowd.animate(t,r,focus,-cam.rotation.y,this.effects?.reduced)
   }
   this.incontri.enabled=people;
-  this.nearGroup=this.incontri.update(t,r,this.lookMode?null:focus,home,this.effects?.reduced);
+  this.nearGroup=this.incontri.update(t,r,this.lookMode?null:focus,home,this.effects?.reduced,braking);
   this.signals.update(r);
   this.renderGhost(r,home);
   if(this.lookMode)this.effects.stream.mesh.visible=false;

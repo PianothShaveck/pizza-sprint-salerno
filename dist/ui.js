@@ -134,7 +134,7 @@ export function drawMap(canvas,d,r,opt={}){
  if(r.goal&&!atlas){
   ctx.beginPath();ctx.arc(r.goal.x,r.goal.z,m*11,0,7);ctx.lineWidth=m*4;ctx.strokeStyle='#fff9dc';ctx.stroke();ctx.fillStyle='#ff5a37';ctx.fill()
  }
- if(!mini&&(!atlas||opt.tour))labelMap(ctx,d,r,x,z,w,h,m);
+ if(!mini&&(!atlas||opt.tour))labelMap(ctx,d,r,x,z,w,h,m,opt);
  if(atlas){
   const pins=opt.points;
   pins.forEach((p,i)=>{
@@ -175,11 +175,17 @@ export function drawMap(canvas,d,r,opt={}){
 }
 // Sparse, screen-sized labels on the paused map. Avoid covering junction
 // markers or adding street names to the much smaller driving radar.
-function labelMap(ctx,d,r,x,z,w,h,m){
+function labelMap(ctx,d,r,x,z,w,h,m,opt){
  if(m>3.1)return;
  let used=[],names=new Set;
  const spot=(p)=>[(p.x-x)/m+w/2,(p.z-z)/m+h/2];
- for(let p of [r,r.goal,r.waypoint,r.duo?.alt])if(p)used.push([...spot(p),34,34]);
+ if(opt.tour){
+  used.push([w-104,104,104,104])
+  for(const p of opt.posts){
+   const [u,v]=spot(p);used.push([u,v-32,26,22])
+  }
+ }
+ for(let p of [r,r.goal,r.waypoint,r.duo?.alt,opt.pin])if(p)used.push([...spot(p),34,34]);
  ctx.save();ctx.resetTransform();ctx.textAlign='center';ctx.textBaseline='middle';
  ctx.font='20px Nun, sans-serif';ctx.lineWidth=6;ctx.strokeStyle='#132a3c';
  const mark=(a,b,t,angle=0,monument=false)=>{

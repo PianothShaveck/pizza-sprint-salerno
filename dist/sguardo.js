@@ -1,5 +1,6 @@
 import {Vector3} from './three.module.js'
 import {clamp} from './corsa.js'
+import {dialogo,passaparola} from './incontri.js'
 import {icon} from './ui.js'
 
 const {sin,cos,min,max,atan,PI}=Math
@@ -10,7 +11,8 @@ const key=(name,label,mark)=>'<button data-look="'+name+'" class="disc" aria-lab
 // Pan and zoom around real geometry. The simulation remains paused. In an
 // encounter the camera stands on the street and looks towards the pavement.
 export class Look{
- constructor(stage,exit){
+ constructor(stage,exit,showGroup){
+  this.showGroup=showGroup
   this.stage=stage;this.exit=exit
   this.button=$('#voice')
   const root=this.root=$('#panorama')
@@ -58,15 +60,16 @@ export class Look{
   // Keep the tap target on the correct side as the rider goes past.
   const side=Math.sign((p.x-r.x)*cos(r.heading)+(p.z-r.z)*sin(r.heading))||1
   const x=point.z>1?side:point.x
-  const left=clamp((x+1)*innerWidth/2,36,innerWidth-36)
+  const margin=innerHeight<480?max(102,innerWidth*.22):36
+  const left=clamp((x+1)*innerWidth/2,margin,innerWidth-margin)
   const top=clamp((1-point.y)*innerHeight/2-12,innerHeight*.34,innerHeight*.55)
   el.style.transform='translate('+Math.round(left-24)+'px,'+Math.round(top-24)+'px)'
   if(this.last!==p){
    el.setAttribute('aria-label','Saluta · '+p.nome);this.last=p
   }
  }
- open(post){
-  this.post=post;this.drag=null;this.a=this.b=0;this.zoom=1;this.bike=!post;this.second=false
+ open(post,visite=0){
+  this.post=post;this.drag=null;this.a=this.b=0;this.zoom=1;this.bike=!post;this.line=0
   this.stage.lookMode=this
   this.root.hidden=false
   this.root.classList.remove('clear')
@@ -77,14 +80,28 @@ export class Look{
   if(post){
    this.stage.incontri.saluta?.(post,this.stage.t)
    $('#speech small').textContent=post.nome
-   $('#speech span').textContent=post.battuta
+   this.lines=dialogo(post,{visite,pioggia:this.stage.r.wet,sera:this.stage.dusk})
+   // A local tip is optional. Following it opens a preview and leaves
+   // the current route untouched until the rider chooses an action.
+   this.next=passaparola(post)
+   if(this.next&&visite%4!==2)this.lines.push(...dialogo(post,{visite:2}))
+   $('#speech span').textContent=this.lines[0]
+   $('#speech svg').outerHTML=icon('right')
   }
  }
  reply(){
   if(!this.post)return
-  this.second=!this.second
-  $('#speech span').textContent=this.second?this.post.replica:this.post.battuta
-  this.stage.incontri.saluta?.(this.post,this.stage.t,this.second)
+  if(this.next&&this.line===this.lines.length-1){
+   this.showGroup(this.next)
+   return
+  }
+  this.line=(this.line+1)%this.lines.length
+  $('#speech span').textContent=this.lines[this.line]
+  if(this.next&&this.line===this.lines.length-1){
+   $('#speech small').textContent='Mappa · '+this.next.nome
+   $('#speech svg').outerHTML=icon('map')
+  }
+  this.stage.incontri.saluta?.(this.post,this.stage.t,this.line%2===1)
  }
  close(){
   this.stage.lookMode=null;this.drag=null;this.root.hidden=true;this.post=null

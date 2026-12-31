@@ -1,4 +1,5 @@
-import {drawMap,icon} from './ui.js'
+import {INCONTRI} from './incontri.js'
+import {drawMap,icon,metric} from './ui.js'
 import {mapGestures,mapScale} from './mappa.js'
 import {roadPin,flipPin,streetIndex,streetMatches} from './giro.js'
 import {zones,dist,clamp} from './corsa.js'
@@ -43,14 +44,14 @@ export class TourMap{
   this.net=ride.net
  }
  open(root,live,pin){
-  this.root=root;this.live=live;this.pin=live?null:pin
+  this.root=root;this.live=live;this.post=null;this.pin=live?null:pin
   const p=live?this.ride:pin
   this.view={x:p.x,z:p.z,scale:live?1.08:.83}
   root.innerHTML='<div class="tourMap"><canvas id="atlas" aria-label="Mappa di Salerno"></canvas>'+
    '<div class="tourZoom">'+tools+'</div></div>'+
    '<div class="tourInfo"><div class="tourSearch">'+button('search','search','','Cerca via o luogo')+
     '<div class="tourScroll"></div></div>'+
-    '<div class="tourLookup" hidden><label>'+icon('search')+'<input autocomplete="off" type="search" placeholder="Via o luogo" aria-label="Via o luogo" maxlength="64"></label>'+
+    '<div class="tourLookup" hidden><label>'+icon('search')+'<input autocomplete="off" type="search" placeholder="Via, luogo o persona" aria-label="Via o luogo" maxlength="64"></label>'+
     button('cancel','close','','Chiudi ricerca')+'<div class="tourResults"></div></div>'+
     '<div class="tourStreet">'+icon('pin')+'<span aria-live="polite"></span>'+button('flip','swap','','Inverti direzione')+'</div>'+
     tourToggles()+'<div class="tourActions"></div></div>'
@@ -85,33 +86,43 @@ export class TourMap{
  search(query){
   const list=this.root.querySelector('.tourResults')
   const s=query.toLowerCase().trim()
+  const reference=this.live?this.ride:this.pin
+  const contacts=this.config.tourPeople?INCONTRI.filter(p=>(p.nome+' '+p.luogo).toLowerCase().includes(s))
+   .map(p=>({name:p.nome,pin:roadPin(this.net,p.x,p.z),post:p})):[]
   const entries=this.sights.filter(p=>p.name.toLowerCase().includes(s))
    .map(p=>({name:p.name,pin:roadPin(this.net,p.x,p.z)}))
   if(s.length>=2){
    this.streets??=streetIndex(this.net)
    entries.push(...streetMatches(this.streets,s,8))
   }
+  if(!s){
+   entries.push(...contacts)
+   entries.sort((a,b)=>dist(reference,a.pin)-dist(reference,b.pin))
+  }else entries.push(...contacts)
   this.results=entries
   list.replaceChildren();list.scrollTop=0
   if(!entries.length)list.textContent=s.length<2?'Scrivi almeno due lettere':'Nessuna via trovata'
   for(const [i,p] of entries.entries()){
    const b=document.createElement('button')
-   b.textContent=p.name;b.dataset.tour='match';b.dataset.id=i
+   b.innerHTML=icon(p.post?'chat':p.words?'pin':'picture')+'<span></span><small></small>'
+   b.querySelector('span').textContent=p.name
+   b.querySelector('small').textContent=metric(dist(reference,p.pin))
+   b.dataset.tour='match';b.dataset.id=i
    list.appendChild(b)
   }
  }
  render(){
   const {root,live,pin,ride:r}=this
   updateToggles(root,this.config)
-  const name=pin?pin.name:r.waypoint?'Tappa · '+(r.waypoint.out[0]?.r[0]||'Salerno'):'Tocca la mappa per spostarti'
-  root.querySelector('.tourStreet span').textContent=name
+  const name=pin?pin.name:r.waypoint?'Tappa · '+(r.waypoint.name||r.waypoint.out[0]?.r[0]||'Salerno'):'Tocca la mappa per spostarti'
+  root.querySelector('.tourStreet span').textContent=this.post?.nome||name
   root.querySelector('[data-tour=flip]').hidden=!pin?.e.rev
   const actions=root.querySelector('.tourActions')
   if(!live){
    actions.innerHTML=button('start','play','Parti')
   }else if(pin){
    actions.innerHTML=button('waypoint','gps','Tappa GPS')+button('jump','teleport','Teletrasporto')
-   actions.querySelector('[data-tour=waypoint]').disabled=dist(r,pin.node)<14
+   actions.querySelector('[data-tour=waypoint]').disabled=dist(r,pin)<14
   }else{
    actions.innerHTML=(r.waypoint?button('remove','close','Tappa')+button('guide',null,'GPS'):'')+button('resume','play','Riprendi')
    updateToggles(root,this.config)
@@ -129,10 +140,15 @@ export class TourMap{
   },e=>{
    const b=c.getBoundingClientRect()
    const [x,z]=c.project((e.clientX-b.left)/b.width,(e.clientY-b.top)/b.height)
-   let pin=roadPin(this.net,x,z)
+   const hit=this.bubbles.find(p=>Math.hypot((x-p.x)*c.view.scale,(z-p.z)*c.view.scale+34)<35)
+   if(hit){
+    this.select(roadPin(this.net,hit.x,hit.z),Math.max(c.view.scale,1.35),hit)
+    return
+   }
+   const pin=roadPin(this.net,x,z)
    if(!pin||pin.distance>Math.min(500,Math.max(28,53/c.view.scale))){
-    if(this.live)this.select(null);
-    this.root.querySelector('.tourStreet span').textContent='Scegli una strada di Salerno'
+    if(this.live)this.select(null)
+    this.root.querySelector('.tourStreet span').textContent=this.pin?'Partenza · '+this.pin.name:'Scegli una strada di Salerno'
     return
    }
    this.select(pin,c.view.scale<.34?1:0)
@@ -140,11 +156,35 @@ export class TourMap{
  }
  paint(){
   const c=this.canvas
-  drawMap(c,this.data,this.ride,{atlas:!this.live,full:true,points:[],tour:true,
+  const {x,z,scale}=this.view
+  const hits=this.bubbles=[]
+  if(this.config.tourPeople&&scale>.33){
+   for(const p of INCONTRI){
+    const u=(p.x-x)*scale+c.width/2,v=(p.z-z)*scale+c.height/2-34
+    if(u<20||u>c.width-20||v<18||v>c.height-18||u>c.width-210&&v<210)continue
+    if(hits.some(q=>dist(p,q)*scale<60))continue
+    if(this.pin&&Math.hypot((this.pin.x-p.x)*scale,(this.pin.z-p.z)*scale+34)<46)continue
+    hits.push(p)
+   }
+  }
+  drawMap(c,this.data,this.ride,{atlas:!this.live,full:true,points:[],tour:true,posts:hits,pin:this.pin,
    sights:this.view.scale>.24?this.sights:[],found:this.config.found,view:this.view,gps:this.config.tourGuide})
+  const ctx=c.getContext('2d')
+  for(const p of hits){
+   ctx.save();ctx.resetTransform()
+   ctx.translate((p.x-x)*scale+c.width/2,(p.z-z)*scale+c.height/2-34)
+   ctx.fillStyle=this.config.visits[p.id]?'#77f1d8':'#ffe49e'
+   ctx.strokeStyle='#112843';ctx.lineWidth=4
+   ctx.beginPath();ctx.roundRect(-22,-17,44,34,11);ctx.fill();ctx.stroke()
+   ctx.beginPath();ctx.moveTo(-10,14);ctx.lineTo(-10,26);ctx.lineTo(3,14);ctx.fill()
+   ctx.fillStyle='#112843'
+   for(let j=-1;j<2;j++){ctx.beginPath();ctx.arc(10*j,0,3.2,0,7);ctx.fill()}
+   ctx.restore()
+  }
   if(this.pin)drawSpot(c,this.pin)
  }
- select(pin,scale){
+ select(pin,scale,post=null){
+  this.post=post
   this.pin=pin
   if(scale)this.view={x:pin.x,z:pin.z,scale}
   this.render();this.resize()
@@ -160,8 +200,8 @@ export class TourMap{
    const [x,z]=labels[i][1]
    this.select(roadPin(this.net,x,z),.89)
   }else if(a==='match'){
-   const p=this.results[i];this.lookup(false);this.select(p.pin,1.56)
-  }else if(a==='flip')this.select(flipPin(this.pin))
+   const p=this.results[i];this.lookup(false);this.select(p.pin,1.56,p.post)
+  }else if(a==='flip')this.select(flipPin(this.pin),0,this.post)
   else if(a==='search'||a==='cancel')this.lookup(a==='search')
   else if(a==='plus'||a==='minus')this.zoom(a==='plus'?1.72:1/1.72)
   else if(a==='centre'){
@@ -171,7 +211,7 @@ export class TourMap{
    this.view={x:3726,z:-703,scale:Math.min(this.canvas.width/12400,this.canvas.height/11800)}
    this.resize()
   }else if(a==='guide'||a==='traffic'||a==='people'){
-   this.toggle(a);this.render();this.paint()
+   this.toggle(a);if(!this.config.tourPeople)this.post=null;this.render();this.paint()
   }else this.choose(a,this.pin)
  }
 }

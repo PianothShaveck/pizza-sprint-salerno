@@ -24,25 +24,26 @@ function bounds(p){
  return {p,left:left-48,right:right+48,top:top-48,bottom:bottom+48}
 }
 
-// Short, nonverbal sounds. Render each texture on first use, then vary its
-// playback speed and spacing. No per-sample JavaScript runs during playback.
-function sound(ac,kind){
+// Build each sound once in small blocks as its habitat comes into range.
+// Playback uses the resulting PCM with no audio callbacks or extra timers.
+function* sound(ac,kind){
  const rate=22050,buffer=ac.createBuffer(1,rate,rate),pcm=buffer.getChannelData(0)
  const draw=random(920),tau=2*PI
- function pulse(at,len,level,shape){
+ function* pulse(at,len,level,shape){
   const start=Math.floor(rate*at),n=Math.floor(rate*len)
   let low=0
   for(let i=0;i<n;i++){
    const noise=2*draw()-1
    low+=.16*(noise-low)
    pcm[start+i]+=level*min(1,i/55,(n-i-1)/90)*shape(i/n,i/rate,noise,low)
+   if((i&511)===511)yield
   }
  }
  if(kind==='gull'||kind==='bird'){
   const gull=kind==='gull'
-  function call(at,len,scale,level){
+  function* call(at,len,scale,level){
    let phase=0
-   pulse(at,len,level,(u,t,noise,low)=>{
+   yield* pulse(at,len,level,(u,t,noise,low)=>{
     // Hoarse upward break and long falling tail at sea. In the trees,
     // shorter whistled calls with a much faster pitch sweep.
     const hz=gull?715+485*min(1,u*7)-550*u+33*sin(t*92)+84*low:
@@ -52,34 +53,37 @@ function sound(ac,kind){
     return sin(PI*u)**.65*body
    })
   }
-  if(gull){call(0,.51,1,1);call(.63,.28,.96,.59)}
-  else{call(0,.13,1,.95);call(.19,.084,1.09,.77);call(.54,.16,.9,.53)}
+  if(gull){yield* call(0,.51,1,1);yield* call(.63,.28,.96,.59)}
+  else{yield* call(0,.13,1,.95);yield* call(.19,.084,1.09,.77);yield* call(.54,.16,.9,.53)}
  }else if(kind==='cup'){
   const ceramic=(u,t)=>(.6*sin(tau*2137*t)+.28*sin(tau*3462*t))*exp(-6*u)
-  pulse(0,.23,.7,ceramic);pulse(.15,.31,1,ceramic)
+  yield* pulse(0,.23,.7,ceramic);yield* pulse(.15,.31,1,ceramic)
  }else if(kind==='ball'){
-  pulse(0,.21,1,(u,t,n)=>.69*sin(tau*t*(115+64*exp(-40*t)))*exp(-6*u)+.27*n*exp(-30*u))
+  yield* pulse(0,.21,1,(u,t,n)=>.69*sin(tau*t*(115+64*exp(-40*t)))*exp(-6*u)+.27*n*exp(-30*u))
  }else{
   // Heel and toe on paving stones, with a much softer second footfall.
   for(const [at,volume] of [[0,1],[.47,.74]]){
-   pulse(at,.17,volume,(u,t,n,low)=>(.74*low+.2*sin(tau*153*t))*exp(-6*u))
-   pulse(at+.095,.125,volume,(u,t,n,low)=>(.32*low+.065*n)*sin(PI*u))
+   yield* pulse(at,.17,volume,(u,t,n,low)=>(.74*low+.2*sin(tau*153*t))*exp(-6*u))
+   yield* pulse(at+.095,.125,volume,(u,t,n,low)=>(.32*low+.065*n)*sin(PI*u))
   }
  }
  return buffer
 }
 
 export class Ambiente{
- constructor(ac,bus,data){
+ constructor(ac,bus,data,noise=null){
   this.ac=ac;this.draw=random(1543);this.clips=new Map()
   this.coast=data.coast||[]
   this.parks=(data.land||[]).filter(([kind])=>kind===1).map(([,p])=>bounds(p))
   this.x=Infinity;this.z=Infinity
   this.out=ac.createGain();this.out.gain.value=0;this.out.connect(bus)
   const src=this.noise=ac.createBufferSource()
-  src.buffer=ac.createBuffer(1,2*ac.sampleRate,ac.sampleRate)
-  const pcm=src.buffer.getChannelData(0)
-  for(let i=0;i<pcm.length;i++)pcm[i]=this.draw()*2-1
+  src.buffer=noise||ac.createBuffer(1,2*ac.sampleRate,ac.sampleRate)
+  if(!noise){
+   const pcm=src.buffer.getChannelData(0)
+   let seed=8147
+   for(let i=0;i<pcm.length;i++)pcm[i]=(seed=Math.imul(seed,1664525)+1013904223|0)/2147483648
+  }
   // One continuous source. Independent bands for the body of the wave,
   // spray or leaves, and the nearest set of moving tyres.
   const band=(hz,q,output=this.out)=>{
@@ -97,12 +101,17 @@ export class Ambiente{
   this.pan=ac.createStereoPanner?.()
   this.pan?.connect(this.out)
   this.tyres=band(495,1.12,this.pan)
-  src.loop=true;src.start()
+  // When Sound supplies its noise buffer, start out of phase with the
+  // scooter to avoid reinforcing the same samples through both paths.
+  src.loop=true;src.start(0,noise?.73:0)
  }
- place(x,z){
-  if((x-this.x)**2+(z-this.z)**2<16)return
-  this.x=x;this.z=z
-  this.sea=unit((170-distance(x,z,this.coast))/130)
+ place(x,z,promenade){
+  if((x-this.x)**2+(z-this.z)**2<16&&promenade===this.promenade)return
+  this.x=x;this.z=z;this.promenade=promenade
+  // Sound carries across the open space at the western end of Lungomare
+  // Trieste. The mapped shoreline is 230 m from the road there.
+  const range=promenade?295:170
+  this.sea=unit((range-distance(x,z,this.coast))/(range-40))
   let d=48
   for(const park of this.parks){
    if(x<park.left||x>park.right||z<park.top||z>park.bottom)continue
@@ -111,10 +120,16 @@ export class Ambiente{
   }
   this.park=unit((48-d)/38)
  }
+ ready(kind){
+  if(this.clips.has(kind))return true
+  if(!this.render){
+   this.render=sound(this.ac,kind);this.kind=kind
+  }
+  return false
+ }
  play(channel,kind,level){
   this.stop(channel)
   const ac=this.ac,src=ac.createBufferSource(),amp=ac.createGain()
-  if(!this.clips.has(kind))this.clips.set(kind,sound(ac,kind))
   src.buffer=this.clips.get(kind);src.playbackRate.value=.93+.15*this.draw()
   amp.gain.value=level;src.connect(amp);amp.connect(this.out)
   this[channel]={src,amp}
@@ -134,6 +149,10 @@ export class Ambiente{
  update(r,group,delta=.12){
   if(!this.ac)return
   if(!r||r.hold||r.encounter||r.finished)return this.mute()
+  if(this.render){
+   const next=this.render.next()
+   if(next.done){this.clips.set(this.kind,next.value);this.render=null}
+  }
   const people=!r.free||r.tourPeople!==false,traffic=!r.free||r.tourTraffic!==false
   const id=people&&group?.id
   const t=this.ac.currentTime
@@ -145,7 +164,8 @@ export class Ambiente{
   if(id&&id!==this.id)this.nextStep=t+.32
   this.id=id;this.people=people;this.traffic=traffic
   const {x,z,v=0,y=0,heading=0}=r
-  this.place(x,z)
+  const street=r.e?.r?.[0]||''
+  this.place(x,z,street.startsWith('Lungomare'))
   const sea=this.sea,green=max(this.park,unit((y-35)/50))*(1-sea)
   const level=(r.free?1:.74)*(1-.9*unit(v/21))*(r.wet?.63:1)
   if(level!==this.level){
@@ -171,18 +191,21 @@ export class Ambiente{
   }else this.tyres(0,traffic?.11:.012)
 
   if(v>14)return
-  if(t>=this.nextBird&&max(sea,green)>.24&&!r.wet){
-   const gull=sea>=green
-   this.play('bird',gull?'gull':'bird',(gull?.033:.017)*max(sea,green))
-   this.nextBird=t+(gull?12:7)+this.draw()*10
+  if(max(sea,green)>.24&&!r.wet){
+   const gull=sea>=green,kind=gull?'gull':'bird'
+   if(this.ready(kind)&&t>=this.nextBird){
+    this.play('bird',kind,(gull?.033:.017)*max(sea,green))
+    this.nextBird=t+(gull?12:7)+this.draw()*10
+   }
   }
-  if(people&&t>=this.nextStep){
-   const street=r.e?.r?.[0]||''
+  if(people){
    if(id||/^(Piazza|Largo|Vicolo)/.test(street)||r.e?.w<5.4&&green<.5){
     const kind=id==='caffe'||id==='gelati'?'cup':id==='palleggi'||id==='impasto'?'ball':'steps'
-    const volume=kind==='cup'?.038:kind==='ball'?.074:.1
-    this.play('person',kind,volume*(id?1:.61))
-    this.nextStep=t+5+this.draw()*7
+    if(this.ready(kind)&&t>=this.nextStep){
+     const volume=kind==='cup'?.038:kind==='ball'?.074:.1
+     this.play('person',kind,volume*(id?1:.61))
+     this.nextStep=t+5+this.draw()*7
+    }
    }
   }
  }
@@ -195,6 +218,6 @@ export class Ambiente{
  dispose(){
   if(!this.ac)return
   this.mute();this.noise.stop();this.noise.disconnect()
-  this.out.disconnect();this.clips.clear();this.ac=null
+  this.out.disconnect();this.clips.clear();this.render=null;this.ac=null
  }
 }

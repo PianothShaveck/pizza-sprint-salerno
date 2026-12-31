@@ -75,3 +75,11 @@ g.config.bank+=90;g.config.deliveries++;assert(g.save())
 assert(h.save());assert.equal(damaged.data.bank,915)
 assert.equal(damaged.data.deliveries,2)
 console.log('Schede concorrenti, ricavi, acquisti condivisi, noleggi distinti e ripresa del salvataggio OK')
+
+const city=wallet(0),dawn=profile(city),night=profile(city)
+dawn.config.visits.scopa=1
+night.config.visits.scopa=2
+night.config.visits.gelati=1
+dawn.save();night.save();dawn.sync()
+assert.deepEqual(dawn.config.visits,{scopa:3,gelati:1})
+assert.deepEqual(restore('{"visits":{"scopa":-1,"__proto__":8,"valore!":1}}').visits,{})
