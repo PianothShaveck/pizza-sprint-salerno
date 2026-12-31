@@ -172,6 +172,7 @@ export class Ride{
   }
   this.time=this.limit;this.damage=0;this.park=0;this.move=false;this.bag=0;
   if(this.maxi)loadStack(this);
+  this.slide=this.kick=this.scrape=0;this.pulling=false;
   this.charge=min(1,this.charge+.48);this.boost=0;this.steer=0;this.hint=null;
   this.events=this.events.filter(q=>!q.hit&&dist(this,q)>26&&(!this.goal||dist(q,this.goal)>(q.kind==='incidente'?42:18)));
   this.cars=this.cars.filter(c=>dist(c,this)>25);
@@ -279,19 +280,24 @@ export class Ride{
  }
  // Integrate an independent body. Steering and kerb contacts use only local
  // asphalt and heading. They never consult the GPS path or the next stop.
- drive(dt,input){
+ drive(dt,input,brake=false){
   const speed=this.v;
   this.steer=mix(this.steer,input,1-Math.exp(-dt*(input?14:22)));
   const steering=this.steer*min(2.92,(.98+speed*.25),21.8/max(1,speed))*this.grip;
-  let yaw=steering;
+  // Briefly load the front wheel by braking *into* a turn. Fade the
+  // extra yaw out at low speed and when countersteering. No GPS snap.
+  const loading=brake&&!this.cool&&!this.stun?this.steer*clamp((speed-6)/5,0,1):0;
+  this.slide=mix(this.slide,loading,1-Math.exp(-dt*(loading?13:18)));
+  if(abs(this.slide)<.002)this.slide=0;
+  let yaw=steering*(1+max(0,this.slide*Math.sign(input))*(this.wet?.14:.23));
   const backward=cos(this.heading-this.e.dir)<0;
   const dir=this.e.dir+(backward?PI:0),delta=wrap(dir-this.heading);
   const remaining=backward?this.s:this.e.l-this.s;
   this.drift=0;
-  if(this.assist&&remaining>0&&abs(delta)<.89&&abs(input)<.12&&speed>.1){
+  if(this.assist&&remaining>0&&abs(delta)<1.17&&abs(input)<.12&&speed>.1){
    // Straighten a released handlebar, but make the rider take larger
    // bends. Never pull the bars back towards the end of a blind alley.
-   const damping=1-clamp((abs(delta)-.3)*1.5,0,.62);
+   const damping=(1-clamp((abs(delta)-.3)*1.5,0,.62))*clamp((1.17-abs(delta))/.37,0,1);
    yaw+=delta*min(9,4+speed*.4)*damping;
    this.drift=clamp(delta*.66,-.32,.32)
   }
@@ -321,13 +327,15 @@ export class Ride{
    const grade=(inside?min(d,lateral):d)+max(0,outside)*3+alignment;
    if(grade<best){best=grade;edge=oriented(q,this.heading);s=edge===q?t:q.l-t}
   }
+  this.scrape=clear>0&&speed>3?this.scrape+dt:0;
+  if(this.scrape>.18){this.chain=this.chainTime=0;this.kick=0}
   if(clear>0&&wall){
    let len=hypot(ox,oz),out=(sx*ox+sz*oz)/len;
    x-=ox/len*clear;z-=oz/len*clear;
    let back=cos(wall.dir-this.heading)<0,turn=wrap(wall.dir+(back?PI:0)-this.heading);
    if(out*speed>8.3&&speed>11)this.impact(6,'curb');
    if(out>0&&speed>.1){
-    this.v*=Math.exp(-dt*out*out*3.4);
+    this.v*=Math.exp(-dt*(out*out*3.4+(this.scrape>.18?.48:0)));
     // At a round end cap the street tangent points into the wall. Leave
     // the bars free and let a head-on stop enable the standing U-turn.
     if(abs(ox*wall.dx+oz*wall.dz)>.001){
@@ -358,15 +366,18 @@ export class Ride{
   let c=this.corner;
   if(this.cool||clear>0||speed<5||!this.move||(c&&this.odometer-c.at>32))this.corner=null;
   else if(!c){
-   if(abs(input)>.28&&abs(delta)<.42)this.corner={at:this.odometer,heading:this.heading,dir,settled:0}
+   if(abs(input)>.28&&abs(delta)<.42)this.corner={at:this.odometer,heading:this.heading,dir,settled:0,loaded:0}
   }else{
    const out=edge.dir+(cos(this.heading-edge.dir)<0?PI:0);
    const turn=abs(wrap(out-c.dir));
+   if(!c.node&&brake&&abs(input)>.33&&speed>7)
+    c.loaded+=Math.sign(input)*dt*min(1,abs(this.slide)*2.5);
    if(changed&&!c.node&&turn>.45)c.node=cos(this.heading-edge.dir)>0?edge.a:edge.b;
    c.settled=abs(wrap(out-this.heading))<.2&&abs(this.steer)<.27?c.settled+dt:0;
    if(c.settled>.14){
     if(c.node&&turn>.66&&turn<2.6&&abs(wrap(this.heading-c.heading))>.58&&!this.takenCorners.has(c.node)){
-     this.takenCorners.add(c.node);this.credit('curve')
+     const trail=c.loaded*Math.sign(wrap(out-c.dir))>=.082;
+     this.takenCorners.add(c.node);this.credit('curve',false,false,trail)
     }
     this.corner=null
    }
@@ -374,6 +385,7 @@ export class Ride{
  }
  reverse(){
   if(this.v>2||this.hold||this.encounter)return false;
+  this.slide=this.kick=0;this.pulling=false;
   this.heading=wrap(this.heading+PI);this.steer=0;this.v=0;this.drift=0;this.corner=null;
   if(this.e.rev){this.e=this.e.rev;this.s=this.e.l-this.s}
   this.wrong=!this.e.rev&&cos(this.heading-this.e.dir)<-.65;
@@ -381,6 +393,7 @@ export class Ride{
  }
  impact(value,kind){
   if(this.cool>0)return;
+  this.kick=this.slide=0;this.pulling=false;
   this.chainTime=0;this.corner=null;this.lastSteer=-Infinity;
   this.cool=1.05;this.damage+=value*(1-.2*this.tune[3])*(this.setup?.damage??1);this.crashes++;this.chain=0;this.boost=0;
   const loss=kind==='incidente'||kind==='bump'?.62:kind==='curb'?.24:.4;
@@ -396,7 +409,7 @@ export class Ride{
   if(!this.turboReady)return false;
   this.move=true;this.charge=0;this.boost=turboSeconds(this);this.emit('turbo');return true
  }
- credit(kind,close=false,drafted=false){
+ credit(kind,close=false,drafted=false,trail=false){
   let amount=kind==='bonus'?50:0,charge=kind==='turbo'?1:.27;
   if(kind==='yield'){amount=35;charge=.35}
   else if(!cash(kind)){
@@ -407,14 +420,17 @@ export class Ride{
    if(kind==='curve')this.curves++;
    this.chainTime=this.chainLimit;this.chain++;this.bestChain=max(this.chain,this.bestChain);
    const streak=min(6,this.chain-1);
-   const reward=drafted?90:kind==='pass'?35:close?45:15;
+   // A good exit opens a short acceleration window. It neither spends
+   // turbo nor drives the scooter if the player lifts off the throttle.
+   if(trail||drafted)this.kick=drafted?.8:.68;
+   const reward=drafted?90:trail?65:kind==='pass'?35:close?45:15;
    amount=reward+[0,5,15,25,40,55,70][streak];
    charge=.18+.035*min(4,streak)+(drafted?.36:close?.1:kind==='pass'?.06:0)
   }
   this.charge=min(1,this.charge+charge);
   if(!this.free)this.bag+=amount;
   const skill=creditSkill(this,kind,drafted);
-  this.emit('collect',{kind,amount:this.free?0:amount,chain:this.chain,close,drafted,skill})
+  this.emit('collect',{kind,amount:this.free?0:amount,chain:this.chain,close,drafted,trail,skill})
  }
  // Each neighbourhood has a different pace, spacing and mix. Choose it from
  // the current position, also for custom starts and cross-district rides.
@@ -618,7 +634,7 @@ export class Ride{
    if(clear&&behind&&!this.boost){
     if(!a.wake)a.wakeAt=this.seconds;
     if(!a.wake||abs(side)<a.alignment){a.wakeLane=lane;a.alignment=abs(side)}
-    a.wake=min(1,(a.wake||0)+dt/clamp(.49-closing*.008,.3,.46));
+    a.wake=min(1,(a.wake||0)+dt/clamp(.45-closing*.008,.29,.43));
     if(a.wake===1)a.readyUntil=this.seconds+2.6
    }else if(!clear||!(a.readyUntil>=this.seconds)){
     a.wake=0;a.readyUntil=0
@@ -668,7 +684,18 @@ export class Ride{
   const goal=clamp(o.lane+dir*(width+.04),-edge,edge);
   const shift=clamp(goal-o.lane-side,-dt*11,dt*11)*cos(this.heading-o.e.dir);
   // Resolve only across the rider, never push back into the previous street.
-  this.x+=cos(this.heading)*shift;this.z+=sin(this.heading)*shift
+  const x=this.x+cos(this.heading)*shift,z=this.z+sin(this.heading)*shift;
+  // At a junction the collider and rider can belong to different
+  // streets. Keep the correction inside the union of asphalt strips.
+  let distance=Infinity,cx=x,cz=z;
+  for(const q of this.local||[this.e]){
+   const dx=x-q.a.x,dz=z-q.a.z;
+   const t=clamp(dx*q.dx+dz*q.dz,0,q.l),rx=dx-q.dx*t,rz=dz-q.dz*t;
+   const len=hypot(rx,rz),outside=len-q.w*.5+.35;
+   if(outside<=0){cx=x;cz=z;break}
+   if(outside<distance){distance=outside;cx=x-rx*outside/len;cz=z-rz*outside/len}
+  }
+  this.x=cx;this.z=cz
  }
  // Keep a single priority order for a junction. The nearer arrival goes
  // first, then the lower stable id. A vehicle already across keeps priority
@@ -917,13 +944,16 @@ export class Ride{
    this.time-=elapsed;this.seconds+=elapsed;
    if(this.time<=0){this.finished=true;this.emit('timeout');return}
   }
-  if(brake)this.boost=0;
+  if(brake)this.kick=this.boost=0;
+  this.kick=max(0,this.kick-dt);
+  this.pulling=!!(gas&&this.kick&&!this.boost);
   this.boost=max(0,this.boost-dt);this.charge=min(1,this.charge+dt*this.v/460);
   let accel=brake?-this.brakes:this.boost?17:gas?(9.8+this.tune[0]*.85)*(this.setup?.launch??1)-this.v*.24:-3.9;
-  let top=this.maxSpeed+(this.boost?7:0);
+  if(this.pulling)accel+=7.8;
+  let top=this.maxSpeed+(this.boost?7:this.pulling?2.45:0);
   if(this.v>top)accel=min(accel,-6.8);
   if(!this.stun||brake)this.v=clamp(this.v+dt*(accel-.003*this.v*this.v-this.slope*5),0,max(this.v,top));
-  this.drive(dt,steer);
+  this.drive(dt,steer,brake);
   if(this.maxi&&this.move)strain(this,dt);
   // Briefly crossing the mouth of a one-way street is harmless. Only
   // sustained riding against its direction suspends precision bonuses.
@@ -943,7 +973,7 @@ export class Ride{
    this.park+=dt;
    if(this.park>.27){
     if(other)this.swapDoors(true);
-    this.v=0;this.boost=0;
+    this.v=0;this.kick=this.slide=this.boost=0;this.pulling=false;
     if(this.done===this.meet&&!inBay(this)){
      this.encounter=parking(this);this.emit('parking',this.encounter)
     }else this.deliver()

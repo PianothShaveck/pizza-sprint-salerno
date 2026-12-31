@@ -82,7 +82,7 @@ export class Effects{
   if(home||r.hold||r.encounter){this.reset();b.flush();return}
   const dx=sin(r.heading),dz=-cos(r.heading);
   if(!this.reduced){
-   const boost=r.boost>0&&r.v>5;
+   const boost=(r.boost>0||r.pulling)&&r.v>5;
    if(boost||braking&&r.v>9){
     this.next-=dt;
     if(this.next<=0){this.emitTrail(r,boost);this.next=stage.cpu?.07:boost?.021:.038}

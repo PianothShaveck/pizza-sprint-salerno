@@ -121,33 +121,39 @@ export class Stage{
   if(this.last===null||this.last!==r.zone||dist(this.prev||r,r)>70){this.theta=hd;this.city.update(r,true)}else this.city.update(r);
   this.prev={x:r.x,z:r.z};this.last=r.zone;
   this.orbit=mix(this.orbit,home||r.hold||r.encounter?0:this.freeLook,1-Math.exp(-dt*15));
-  let yaw=this.theta+this.orbit+l*((landscape?.385:.308)+sin(t*.22)*.078)+r.roll*.206*(1-l);
+  // Look through a bend using the bars, never the navigation route.
+  const aim=this.effects.reduced||home||r.hold||r.encounter||this.freeLook?0:
+   (r.steer*.118+r.slide*.07)*clamp((r.v-2)/7,0,1);
+  this.ahead=mix(this.ahead||0,aim,1-Math.exp(-dt*8.6));
+  let yaw=this.theta+this.ahead+this.orbit+l*((landscape?.385:.308)+sin(t*.22)*.078)+r.roll*.206*(1-l);
   this.pitch=mix(this.pitch||0,Math.atan(r.slope),min(1,dt*7));
   let h=this.pitch*cos(this.orbit),forward=sin(yaw),front=-cos(yaw),right=cos(yaw),side=sin(yaw);
   const rush=clamp(r.v/24,0,1);
-  this.surge=mix(this.surge||0,min(1,r.boost*2.7),1-Math.exp(-dt*8));
+  this.surge=mix(this.surge||0,this.effects.reduced?0:min(1,r.boost*2.7+(r.pulling?.64:0)+r.draft*.15),1-Math.exp(-dt*8));
   let distCam=mix((landscape?5.79:5.72)+(this.far?2.9:0)+rush*.27+this.surge*.16,landscape?4.48:4.99,l);
   let height=mix((landscape?3.24:3.55)+(this.far?2.48:0)-rush*.19,landscape?1.93:2.2,l);
   this.shake=max(0,this.shake-dt*1.5);
   let clear=this.city.clearance(r.x,r.z,-forward,-front,distCam+.6)-.55;
   let desired=max(1.25,min(distCam,clear));
   this.offset=home?distCam:this.offset===undefined?desired:min(desired,mix(this.offset,desired,min(1,dt*4)));
+  // Match framing to the *actual* distance through the slow return
+  // from a wall. Looking at clearance alone makes the horizon jump.
+  const tight=home?0:clamp((4.8-this.offset)/3.35,0,1);
   if(!home){
-   let ratio=this.offset/distCam;
-   height=height*(.73+.27*ratio);distCam=this.offset
+   height*=.86+.14*this.offset/distCam;distCam=this.offset
   }
   let X=r.x-forward*distCam,Z=r.z-front*distCam;
   let up=max(Y(X,Z)+1.03,r.y+height-h*distCam)+this.shake*Math.sin(t*42)*.107;
   let pan=l*(landscape?1.17:0);
-  cam.fov=mix((landscape?56:69)+r.v*.235+this.surge*5.4,landscape?44:56,l);cam.updateProjectionMatrix();
+  cam.fov=mix((landscape?56:69)+r.v*.235+this.surge*5.4+tight*(landscape?12:8),landscape?44:56,l);cam.updateProjectionMatrix();
   cam.position.set(X-right*pan,up,Z-side*pan);
   let pitch=mix((landscape?.289:.249)+(this.far?.135:0)-rush*.048,landscape?.165:.155,l)-h;
-  if(!home&&clear<4.8)pitch=mix(pitch,Math.atan((up-r.y-1)/distCam),clamp((4.8-clear)/3.35,0,1));
+  if(tight)pitch=mix(pitch,Math.atan((up-r.y-1.36)/distCam),tight);
   this.rise=mix(this.rise||0,home||r.encounter||r.hold?0:this.freePitch||0,1-Math.exp(-dt*12));
   pitch-=this.rise;
   cam.rotation.order='YXZ';cam.rotation.set(-pitch,-yaw,-r.roll*.078,'YXZ');
   bike.position.set(r.x,r.y+.026+Math.sin(t*11)*r.v*.00045,r.z);
-  bike.rotation.set(this.pitch,-hd-r.steer*.075,-r.roll*.87,'YXZ');
+  bike.rotation.set(this.pitch,-hd-r.steer*.075-r.slide*.137,-r.roll*.87,'YXZ');
   bike.children[0].rotation.z=r.roll*.87;
   bike.userData.animate(dt,r.v,clamp(r.roll*1.7,-1,1),braking,t);
   this.tray.visible=!!r.maxi&&!home;

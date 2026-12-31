@@ -197,7 +197,7 @@ function signal(k,value){
   if(!free&&!stock()&&(kind==='pass'||kind==='curve'||kind==='dodge'))save();
   stage.effects.burst(kind);
   audio.fx(kind==='turbo'||kind==='yield'?'bonus':kind,chain);
-  const title=({yield:'Precedenza',pass:value.drafted?'Scia!':'Sorpasso',dodge:value.close?'A pelo!':'Schivata',curve:'Piega',turbo:'Carico!',bonus:'Bonus'})[kind]||'Bonus';
+  const title=({yield:'Precedenza',pass:value.drafted?'Scia!':'Sorpasso',dodge:value.close?'A pelo!':'Schivata',curve:value.trail?'Staccata!':'Piega',turbo:'Carico!',bonus:'Bonus'})[kind]||'Bonus';
   reward((value.skill?value.skill+' · ':'')+(kind==='bonus'&&!free?'':title),amount,learned);return
  }
  if(k==='finish'||k==='timeout'){
@@ -290,7 +290,8 @@ function controlsHelp(touch){
    ['rain','Pioggia','Attivala prima del turno. Tutorial sul Lungomare e Sprint restano asciutti.']
   ]],
   ['bolt','Serie e sorpassi',[
-   ['engine','Scia','Segui un veicolo. Quando la scia diventa dorata, superalo sul lato libero.'],
+   ['engine','Scia','Scia dorata? Supera sul lato libero e dai gas per lo slancio.'],
+   ['brake','Staccata','Frena mentre entri in curva. Raddrizza e dai gas per una spinta in uscita.'],
    ['bolt','Serie','Concatena schivate, pieghe e sorpassi per ricaricare il turbo. Due secondi contromano interrompono la serie.'],
    ['brake','Semaforo rosso','Fermati 3–10 m prima delle strisce. Incassi il bonus e il tempo si ferma fino al verde.']
   ]]
@@ -745,7 +746,7 @@ function hud(t,brakeHeld){
  setText($('#speed strong'),Math.round(r.v*3.6));$('#speedbar').style.strokeDashoffset=100-min(100,r.v*100/(r.maxSpeed+7));
  $('#power').style.setProperty('--p',360*r.charge+'deg');
  $('#power').classList.toggle('charged',r.charge>=.99);$('#power').classList.toggle('burn',r.boost>0);
- $('#rush').classList.toggle('on',r.boost>0);
+ $('#rush').classList.toggle('on',r.boost>0||r.pulling);
  let turn=r.instr,a=turn?.angle||0,gps=config.guide&&(!free||r.waypoint),notify=gps&&turn&&turn.m<112&&turn.m<r.left-10&&r.range>15;
  let curve=notify&&abs(a)>.53&&abs(a)<2.6;
  const safe=curve?clamp(Math.sqrt(21.8*r.grip*(turn.w*.6+1)/Math.tan(abs(a)*.5)),5.4,16):0;
@@ -836,7 +837,7 @@ function frame(time){
   }
   if(!modal){
    if(sprint)sprint.track(ride);
-   audio.motor(ride.v,ctrl.gas,!ride.encounter&&!ride.hold,ctrl.brake,ride.boost>0);hud(time,ctrl.brake);
+   audio.motor(ride.v,ctrl.gas,!ride.encounter&&!ride.hold,ctrl.brake,ride.boost>0,ride.slide,ride.draft,ride.pulling,ride.wet);hud(time,ctrl.brake);
    avg+=min(delta,.25);frames++;
    if((frames>=34||stage.cpu&&frames>=6&&avg/frames>.10)&&time-lastResize>1700){
     let fps=frames/avg;avg=0;frames=0;
