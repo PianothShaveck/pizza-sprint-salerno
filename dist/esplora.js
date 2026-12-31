@@ -3,7 +3,7 @@ import {clock} from './sfida.js'
 import {INCONTRI} from './incontri.js'
 import {drawMap,icon,metric} from './ui.js'
 import {mapGestures,mapScale} from './mappa.js'
-import {roadPin,flipPin,streetIndex,streetMatches} from './giro.js'
+import {roadPin,flipPin,streetIndex,streetMatches,addressMatches} from './giro.js'
 import {zones,dist,clamp} from './corsa.js'
 
 // A selection is a preview until the rider explicitly chooses a route or
@@ -102,7 +102,7 @@ export class TourMap{
    .map(p=>({name:p.name,pin:roadPin(this.net,p.x,p.z)}))
   if(s.length>=2){
    this.streets??=streetIndex(this.net)
-   entries.push(...streetMatches(this.streets,s,8))
+   entries.push(...addressMatches(this.net,s),...streetMatches(this.streets,s,8))
   }
   if(!s){
    entries.push(...contacts)

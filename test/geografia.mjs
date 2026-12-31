@@ -3,6 +3,9 @@ import {readFileSync} from 'node:fs'
 import {field,streets} from '../dist/corsa.js'
 import {Group,Scene,Vector3} from '../dist/three.module.js'
 import {bespoke,Frontages} from '../dist/facciate.js'
+import {architecture} from '../dist/architetture.js'
+import {addresses} from '../dist/indirizzi.js'
+import {addressMatches,validPin} from '../dist/giro.js'
 import {City} from '../dist/citta.js'
 import {tree} from '../dist/quartieri.js'
 import {roadField} from '../dist/pendenza.js'
@@ -138,9 +141,24 @@ console.log('Geografia',drawn.size,'tratti,',Math.round(metres),'m,',scenery,'tr
 // Decorative sites stay off the collectible list. Check the real footprints,
 // including the long, irregular mall, without a WebGL context or image files.
 const fronts=new Frontages(),set=new Scene()
-for(const [id,,p] of map.buildings)if(bespoke(id))fronts.add(id,p,()=>0)
-assert.equal(fronts.places.length,4)
-fronts.update({x:-600,z:-910},set)
+for(const [id,,p] of map.buildings)if(bespoke(id))fronts.add(id,p,Y)
+assert.equal(fronts.places.length,4+architecture.size)
+fronts.addParks(Y)
+assert.equal(new Set(addresses.map(a=>a[1])).size,34)
+for(const [id,name,x,z,,,tx,tz] of addresses){
+ const result=addressMatches(net,name).find(p=>p.name===name)
+ assert(result&&validPin(net,result.pin),name)
+ const {pin}=result
+ assert(Math.hypot(pin.x-x,pin.z-z)<.15,name)
+ assert(Math.hypot(tx-x,tz-z)<95,name)
+ assert((tx-x)*pin.e.dx+(tz-z)*pin.e.dz>0,name)
+ const site=fronts.places.find(p=>id?p.id===id:p.draw&&Math.hypot(p.x-tx,p.z-tz)<200)
+ assert(site&&Math.hypot(site.x-tx,site.z-tz)<site.radius,name)
+}
+assert.equal(addressMatches(net,'parco mercatello')[0].name,'Parco del Mercatello')
+assert.equal(addressMatches(net,'cinema')[0].name,'The Space Cinema')
+const away={x:-2000,z:-4000}
+fronts.update(away,set)
 assert.equal(set.children.length,0)
 const context=new Proxy({canvas:{}},{get:(target,key)=>target[key]??(()=>{})})
 globalThis.document={createElement:()=>({getContext:()=>context})}
@@ -149,18 +167,26 @@ try{
   fronts.update(site,set)
   const {object}=site
   assert(object.visible)
-  assert.equal(object.children.length,2)
+  assert(object.children.length===1||object.children.length===2)
+  object.updateMatrixWorld()
   for(const {geometry} of object.children){
    const {position,uv}=geometry.attributes
-   assert(position.count<=3*4800)
+   assert(position.count<=3*(site.draw?7000:4800))
    assert(position.array.every(Number.isFinite))
    if(uv)assert(uv.count===position.count&&uv.array.every(v=>v>=0&&v<=1))
+   for(let i=0;i<position.count;i++)
+    checkClearance(vertex.fromBufferAttribute(position,i).applyMatrix4(object.matrixWorld),site.id||'Parco')
   }
-  fronts.update({x:-600,z:-910},set)
+  fronts.update({x:site.x+site.radius+10,z:site.z},set)
   assert(!object.visible)
   fronts.update(site,set)
   assert.equal(site.object,object)
+  fronts.update(away,set)
+  if(site.draw||architecture.has(site.id)){
+   assert.equal(site.object,null)
+   assert(!set.children.includes(object))
+  }
  }
  assert.equal(set.children.length,4)
 }finally{delete globalThis.document}
-console.log('Quattro facciate su pianta OSM, caricamento locale e riuso OK')
+console.log(fronts.places.length-2,'edifici e due parchi, ricerca, ingombri, riuso e rilascio OK')

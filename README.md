@@ -10,6 +10,8 @@ Tre consegne per turno su 419,6 km di strade di Salerno. Puoi cambiare strada, m
 
 Tocca **Giro libero**. Cerca una strada o scegli un punto della mappa, regola Traffico e Persone e premi **Parti**. Nessuna scadenza, nessuna buca. Puoi parlare con i gruppi, scattare foto e trovare cartoline. In corsa riapri la mappa e scegli fra **Tappa GPS** e **Teletrasporto**. Per sfidare il tuo fantasma tocca il cronometro accanto a una destinazione distante almeno 80 m.
 
+Nella ricerca di **Giro libero** puoi scrivere anche «cinema», «Arbostella», «fornace» o «Villa Carrara». [Vedi i 34 riferimenti urbani e le schermate](docs/luoghi.md). Li trovi anche durante le consegne. L'album resta di 14 cartoline.
+
 ## Il primo turno
 
 Tieni il pedale giallo per accelerare. Tocca brevemente una freccia per schivare, tienila per curvare. Alla casa rossa lascia il gas al preavviso e frena sul pedale rosso quando si illumina. Puoi anche scorrere dal gas al freno. La barra sull'asfalto stima dove finirà una frenata a fondo. Gli angoli verdi sulla P blu indicano una sosta gratuita. Fuori dalla P confronta compenso e qualità. Puoi pagare, salire al piano o segnalare il parcheggiatore quando una pattuglia è vicina. Incassi la base subito e le mance con la terza pizza. Durante lo scambio del cartone tocca il gas per saltare l’animazione o tienilo premuto per ripartire.

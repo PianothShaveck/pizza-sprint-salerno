@@ -119,6 +119,16 @@ export class Stage{
   const pitch=Math.atan((this.Y(p.x+x*2,p.z+z*2)-this.Y(p.x-x*2,p.z-z*2))*.25);
   ghost.rotation.set(pitch,-p.heading,-p.roll*.87,'YXZ')
  }
+ // A searched destination can sit to one side of the road. Frame it
+ // while parked, then yield to the normal camera as the rider sets off.
+ arrival(view){
+  const r=this.r
+  this.framing=false;this.orbit=this.rise=0
+  if(!view||!r.free||this.effects.reduced)return
+  this.framing=true
+  this.orbit=clamp(wrap(Math.atan2(view.x-r.x,r.z-view.z)-r.heading),-.99,.99)
+  this.rise=.134
+ }
  render(dt,home,braking=false){
   let r=this.r,cam=this.cam,bike=this.bike,Y=this.Y,t=this.t+=dt;
   let landscape=this.aspect>1.17;
@@ -126,7 +136,8 @@ export class Stage{
   let l=this.look,hd=r.heading;this.theta+=wrap(hd-this.theta)*(1-Math.exp(-dt*12.7));
   if(this.last===null||this.last!==r.zone||dist(this.prev||r,r)>70){this.theta=hd;this.city.update(r,true)}else this.city.update(r);
   this.prev={x:r.x,z:r.z};this.last=r.zone;
-  this.orbit=mix(this.orbit,home||r.hold||r.encounter?0:this.freeLook,1-Math.exp(-dt*15));
+  if(home||!r.free||r.v>.12||this.freeLook||this.freePitch||this.lookMode||this.effects.reduced||this.sprint)this.framing=false;
+  if(!this.framing)this.orbit=mix(this.orbit,home||r.hold||r.encounter?0:this.freeLook,1-Math.exp(-dt*15));
   // Look through a bend using the bars, never the navigation route.
   const aim=this.effects.reduced||home||r.hold||r.encounter||this.freeLook?0:
    (r.steer*.118+r.slide*.07)*clamp((r.v-2)/7,0,1);
@@ -155,7 +166,7 @@ export class Stage{
   cam.position.set(X-right*pan,up,Z-side*pan);
   let pitch=mix((landscape?.289:.249)+(this.far?.135:0)-rush*.048,landscape?.165:.155,l)-h;
   if(tight)pitch=mix(pitch,Math.atan((up-r.y-1.36)/distCam),tight);
-  this.rise=mix(this.rise||0,home||r.encounter||r.hold?0:this.freePitch||0,1-Math.exp(-dt*12));
+  if(!this.framing)this.rise=mix(this.rise||0,home||r.encounter||r.hold?0:this.freePitch||0,1-Math.exp(-dt*12));
   pitch-=this.rise;
   cam.rotation.order='YXZ';cam.rotation.set(-pitch,-yaw,-r.roll*.078,'YXZ');
   this.lookMode?.frame();
