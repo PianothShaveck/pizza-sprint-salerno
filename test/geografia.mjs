@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {streets} from '../dist/corsa.js'
+import {field,streets} from '../dist/corsa.js'
+import {Vector3} from '../dist/three.module.js'
 import {roadSections} from '../dist/viabilita.js'
 import {monumenti} from '../dist/monumenti.js'
 
@@ -8,8 +9,8 @@ const map=JSON.parse(readFileSync(new URL('../dist/salerno.json',import.meta.url
 // Use the original decimal coordinates, independently of the spatial index
 // used by the renderer. Both traffic directions share a strip of asphalt.
 const key=(a,b)=>a[0]<b[0]||a[0]===b[0]&&a[1]<=b[1]?a+'|'+b:b+'|'+a;
-const network=new Map();
-for(const node of streets(map).nodes)for(const e of node.out){
+const net=streets(map),network=new Map();
+for(const node of net.nodes)for(const e of node.out){
  const k=key([e.a.x,e.a.z],[e.b.x,e.b.z]);
  network.set(k,e.w)
 }
@@ -29,11 +30,28 @@ for(const list of [open,closed])for(const [,width,,,p] of list){
 }
 assert.equal(drawn.size,network.size,'Mancano strade percorribili nella scena');
 assert.equal(drawn.size+scenery,map.roads.reduce((n,r)=>n+r[4].length/2-1,0));
-const names=new Set();
+const names=new Set(),cells=new Map(),vertex=new Vector3();
+const Y=field(JSON.parse(readFileSync(new URL('../dist/relief.json',import.meta.url))));
+// Keep low vertices of custom buildings off the rideable strips. This
+// also catches rotated geometry and changes to a landmark's map anchor.
+function checkClearance({x,y,z},name){
+ if(y>Y(x,z)+4.5)return;
+ const cell=net.key(x,z);
+ if(!cells.has(cell))cells.set(cell,net.streetAt(x,z));
+ for(const e of cells.get(cell)){
+  const dx=x-e.a.x,dz=z-e.a.z;
+  const u=Math.max(0,Math.min(e.l,e.dx*dx+e.dz*dz));
+  if((dx-e.dx*u)**2+(dz-e.dz*u)**2<(e.w/2)**2)
+   assert.fail(`${name} invade ${e.r[0]} a ${x},${z}`)
+ }
+}
 for(const {name,object,lon,lat} of monumenti()){
  assert(!names.has(name),name);
  names.add(name);
  assert(Number.isFinite(lon)&&Number.isFinite(lat),name);
+ const x=(lon-14.76)*84450,z=(40.67-lat)*111050;
+ object.position.set(x,Y(x,z),z);
+ object.updateMatrixWorld();
  object.traverse(o=>{
   if(!o.isMesh)return;
   const g=o.geometry,{position,color,normal}=g.attributes;
@@ -41,7 +59,9 @@ for(const {name,object,lon,lat} of monumenti()){
   assert.equal(position.count%3,0,name);
   assert.equal(position.count,color.count,name);
   assert.equal(position.count,normal.count,name);
-  assert(position.array.every(Number.isFinite)&&normal.array.every(Number.isFinite),name)
+  assert(position.array.every(Number.isFinite)&&normal.array.every(Number.isFinite),name);
+  for(let i=0;i<position.count;i++)
+   checkClearance(vertex.fromBufferAttribute(position,i).applyMatrix4(o.matrixWorld),name)
  })
 }
 console.log('Geografia',drawn.size,'tratti,',Math.round(metres),'m,',scenery,'tratti di contesto,',names.size,'monumenti');

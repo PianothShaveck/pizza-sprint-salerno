@@ -5,7 +5,7 @@ import * as THREE from './three.module.js';
 export function monumenti(){
   const out=[], P=Math.PI, sin=Math.sin, cos=Math.cos;
   const colors=new Map(), mat=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
-  // The largest monument has fewer than 18k triangles. Reuse scratch
+  // The largest monument has fewer than 20k triangles. Reuse scratch
   // storage rather than growing arrays for each building on a phone.
   let xyz=new Float32Array(180000),rgb=new Float32Array(180000),count=0;
   let cx=0,cz=0,ca=1,sa=0;
@@ -291,7 +291,24 @@ export function monumenti(){
         for(const a of [-1,1])medallion(x+a*2.15,15.46,32.73);
         window(x,32.69);
         arch(x,.05,32.7,3.85,7.61,entry,trim,.19);
-        arch(x,.18,32.76,2.56,6.11,0x423e3e);
+        arch(x,.18,32.76,2.94,6.56,0x5d3633);
+        arch(x,.25,32.78,2.56,6.22,0x4c676d);
+        // Deep red theatre doors, fluted fanlights and brass pull handles.
+        for(const s of [-1,1]){
+          const X=x+s*.67;
+          rect(X,.37,32.801,1.31,4.49,0x752d2c);
+          rect(X,.64,32.81,1.02,1.91,0x542628);
+          rect(X,2.84,32.82,1.01,1.74,0x385361);
+          rect(X,4.16,32.83,1.01,.31,0x69818b);
+          rect(X,2.84,32.84,.06,1.74,0xd4a15b);
+          rect(x+s*.146,3.04,32.85,.074,.76,0xf2bc68);
+          rect(x+s*1.52,1.22,32.83,.069,3.68,0xf9cd7e)
+        }
+        rect(x,4.86,32.83,2.96,.14,0xf4ba76);
+        for(let l=0;l<=6;l++){
+          const pt=(a,r)=>[x+r*cos(a),4.98+r*sin(a),32.83];
+          quad(pt(l*P/6,.14),pt(l*P/6,1.24),pt(l*P/6+.038,1.24),pt(l*P/6+.038,.14),0xdca464)
+        }
         box(x,7.53,32.68,.56,.67,.38,trim);
         for(let l=0;l<3;l++)box(x+(l-1)*1.48,17.41,32.66,.25,.49,.32,trim)
       }
@@ -360,8 +377,16 @@ export function monumenti(){
         strip(i,i+1,77.7,95.45,.17,.28,roof);
         for(let k=0;k<2;k++){
           front(i+.07+.47*k,i+.47+.47*k,81.89,.65,4.87,k?glass:0x5b8590);
-          front(i+.07+.47*k,i+.47+.47*k,94.08,.65,4.9,k?glass:0x608390)
+          const u=i+.07+.47*k;
+          front(u,u+.4,94.08,.65,4.9,k?glass:0x608390);
+          front(u,u+.4,94.1,4.73,.65,0x87a9b5);
+          front(u+.13,u+.16,94.12,1.05,4.49,0x274659);
+          front(u+.32,u+.339,94.12,1.05,4.49,0x2d4d60);
+          front(u,u+.4,94.12,3.83,.12,0xc0ad8e);
+          front(u+.06,u+.125,94.135,2.44,1.29,0xeac292)
         }
+        front(i+.02,i+.98,94.17,5.51,.49,i%4===0?0x315965:0x655a54);
+        front(i+.07,i+.93,94.18,5.51,.067,0xffdb94);
         strip(i,i+1,77.74,95.32,6.03,.82,stone,true);
         strip(i,i+1,77.72,95.36,6.83,.23,shadow)
       }
@@ -498,6 +523,15 @@ export function monumenti(){
         for(let l=0;l<4;l++){
           const idx=9*j+8*i+l*5;
           rect(t*d+sin(idx)*.5,v-1.6-l*2.35+cos(idx)*.7,.03,.87+sin(idx)*.51,.44,idx%3===0?0x997b60:0xcdb194)
+        }
+        // The visitor's road is much lower than the top of the fort.
+        // The masonry needs to continue down to the actual approach.
+        if(z+Z>4||x+X>48){
+          for(let l=0;l<9;l++){
+            const id=j*77+l*17+i;
+            rect(t*d+sin(id)*.42,v-10-l*2.35+cos(id)*.38,.043,1.12+.4*cos(id),.58,l%2?0xa88867:0xc9a985)
+          }
+          if(j%4===2)rect(t*d,v-12.14,.058,.34,1.72,dark)
         }
       }
     }
@@ -660,6 +694,38 @@ export function monumenti(){
     for(let i=0;i<4;i++){
       local(0,0,i*P/2);
       if(i%2)stand(119,154,43,18,i===1);else stand(81,112,64,14,false)
+    }
+    // Outer gates and ticket kiosks along the western forecourt.
+    local(-94,0,P/2);
+    for(let i=-6;i<=6;i++){
+      const x=i*9.5,gate=i%3===0;
+      box(x,-1,0,9.34,1.42,.51,concrete);
+      box(x-4.65,-.42,0,.29,4.21,.38,steel);
+      box(x,3.47,0,9.55,.18,.28,steel);
+      for(let j=-7;j<=7;j++)rect(x+j*.599,.4,.13,.087,3.1,steel);
+      if(gate){
+        box(x,3.58,0,9.42,1.6,.48,garnet);
+        rect(x,4.91,.26,9.14,.11,light);
+        for(let j=-1;j<=1;j++){
+          box(x+j*2.69,.06,.24,.63,1.35,.76,steel);
+          box(x+j*2.69,1.42,.22,.69,.14,.82,red);
+          rect(x+j*2.69,3.97,.26,1.33,.54,light)
+        }
+      }
+    }
+    for(const s of [-1,1]){
+      const x=s*35.4;
+      box(x,-.95,4.3,6.4,4.1,3.2,garnet);
+      box(x,3.06,4.3,7.36,.41,4.24,light);
+      for(let j=-1;j<=1;j++){
+        rect(x+j*1.87,1.06,5.92,1.55,1.64,steel);
+        box(x+j*1.87,1.06,5.98,1.62,.12,.43,light)
+      }
+      tube(x,3.39,4.3,.085,.064,6.81,6,steel);
+      for(let j=0;j<7;j++){
+        const p=(u,v)=>[x+u*.44,10.17-.034*u+v,4.31+.24*sin(u*1.23)];
+        quad(p(j,0),p(j+1,0),p(j+1,-1.85),p(j,-1.85),j===3?light:garnet)
+      }
     }
     local(0,0);
     // Four tilted floodlight arrays.

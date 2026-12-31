@@ -5,7 +5,8 @@ import {monumenti} from './monumenti.js'
 import {roadSections,pointKey} from './viabilita.js'
 import {Illuminations} from './luci.js'
 import {Pedestrians} from './passeggio.js'
-import {water,mainland} from './golfo.js'
+import {water,mainland,panoramaPlan,planUV} from './golfo.js'
+import {detailDistrict,beachHut,forecourt} from './quartieri.js'
 const tile=128,F=Math.floor,K=(i,j)=>i+j*400;
 const skip=new Set([93219444,104213919,398179921,670934102,274364814,274913998,1483059609,672183803,124048428,51014450,619260920,619260921,619260922]);
 // Keep the cathedral's surveyed walls for camera clearance, but replace
@@ -258,7 +259,7 @@ export class City{
   this.markings.color.set(dusk?0xe8beb2:0xffffff);
   if(this.pending)this.pending.g.material.color.set(dusk?0xd89ba4:0xffffff);
   this.offshore.userData.light(dusk);
-  this.mainland.material.color.set(dusk?0xc09494:0x9abdb9);
+  this.mainland.material.color.set(this.cpu?(dusk?0xc09494:0x9abdb9):(dusk?0xffbec4:0xffffff));
   this.distant.color.set(dusk?0xffbeac:0xffffff);
   for(let m of this.live.values()){
    m.children[0].material.color.set(dusk?0xd89ba4:0xffffff);
@@ -275,11 +276,12 @@ export class City{
    [-256,-907,-.03,'Lungomare Trieste',0],[-45,-844,.395,'Embarcadero',1],
    [251,-720,.4,'Lungomare Trieste',0],[628,-561,.405,'Piazza della Concordia',0],
    [755,-494,.66,'Terminal traghetti',1],[-404,-881,2.7,'Piazza della Libertà',1],
-   [-538,-833,3.27,'Crescent',1],[-625,-1026,3.22,'Teatro Verdi',1],
+   [-564.2,-835.5,1.67,'Crescent',1],[-625,-1026,3.22,'Teatro Verdi',1],
    [-381,-993,3.25,'Via Roma',0],[-483,-1007,3.26,'SS. Annunziata',1],
    [-170,-940,3.51,'Centro storico',1],[121,-824,3.53,'Via Roma',0],
    [1609,-107,.58,'Forte La Carnale',1],[1840,53,.607,'Lungomare Marconi',0],
-   [2733,684,.61,'Pastena',0],[1308,-1446,-1.16,'Fratte',0]
+   [2733,684,.61,'Pastena',0],[1308,-1446,-1.16,'Fratte',0],
+   [-400.9,-1560.7,-2.36,'Castello di Arechi',1]
   ];
   const c=tela(384,sites.length*80),b=new Batch(),face=new Batch();
   sites.forEach(([x,z,a,name,tour],i)=>{
@@ -292,28 +294,30 @@ export class City{
    c.restore();
    b.box(x,y+2.42,z,w,h,.064,0x405254,a+PI/2);
    for(let s of [-1,1]){
-    let [X,H,Z]=pt(s*w*.34,-.2,.053);
-    b.pole(X,H,Z,.054,3.17,0x667878)
+    let [X,,Z]=pt(s*w*.34,0),H=this.Y(X,Z)-.2;
+    b.pole(X,H,Z,.054,y+2.42-H,0x667878)
    }
-   face.quad(pt(-w/2,2.42,-.038),pt(w/2,2.42,-.038),pt(w/2,2.42+h,-.038),pt(-w/2,2.42+h,-.038),0xffffff,1,.985/sites.length,0,1-(i+1)/sites.length+.007/sites.length)
+   for(const s of [-1,1])face.quad(pt(-s*w/2,2.42,-s*.038),pt(s*w/2,2.42,-s*.038),pt(s*w/2,2.42+h,-s*.038),pt(-s*w/2,2.42+h,-s*.038),0xffffff,1,.985/sites.length,0,1-(i+1)/sites.length+.007/sites.length)
   });
   this.scene.add(b.mesh(),face.mesh(new T.MeshBasicMaterial({map:texture(c)})))
  }
  backdrop(){
   let hills=new Map,Y=this.Y,grid=this.cpu?168:126,seed=rng(528);
+  const plan=this.cpu?null:panoramaPlan(this.map),uv=planUV(0,0),du=planUV(grid,0)[0]-uv[0];
   for(let x=-9200;x<13400;x+=grid)for(let z=-10500;z<8200;z+=grid){
    let a=Y(x,z),d=Y(x+grid,z),e=Y(x+grid,z+grid),f=Y(x,z+grid);
    if(max(a,d,e,f)<6)continue;
    let key=K(F(x/3024),F(z/3024));
    if(!hills.has(key))hills.set(key,new Batch());
    let b=hills.get(key);
-   let col=new T.Color(0x6da591).lerp(new T.Color(0x6d93b0),clamp((a+e)/1100,0,1)).multiplyScalar(.92+seed()*.13+clamp((f-a)/440,-.12,.12));
-   b.quad([x,a-18,z],[x,f-18,z+grid],[x+grid,e-18,z+grid],[x+grid,d-18,z],col)
+   let col=new T.Color(plan?0xd4e6cc:0x6da591).lerp(new T.Color(plan?0x9ec4fa:0x6d93b0),clamp((a+e)/1100,0,1)).multiplyScalar(.92+seed()*.13+clamp((f-a)/440,-.12,.12));
+   const [u,v]=planUV(x,z);
+   b.quad([x,a-18,z],[x+grid,d-18,z],[x+grid,e-18,z+grid],[x,f-18,z+grid],col,plan?du:0,-du,u,v)
   }
-  let terrain=this.mountains=new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true,fog:false});
+  let terrain=this.mountains=new T.MeshBasicMaterial({side:T.DoubleSide,map:plan,vertexColors:true,fog:false});
   for(let b of hills.values())this.scene.add(b.mesh(terrain));
   this.offshore=water();this.scene.add(this.offshore);
-  this.mainland=mainland(this.map.coast);this.scene.add(this.mainland);
+  this.mainland=mainland(this.map.coast,plan);this.scene.add(this.mainland);
   let boats=new Batch();
   for(let i=0;i<55;i++){
    let x=-620+seed()*4500,z=-836+max(0,x+130)*.425+max(0,x-1250)*.35+seed()*200+80;
@@ -360,7 +364,7 @@ export class City{
    const pos=(j,v)=>[x*.16+p[j]*.84,v,z*.16+p[j+1]*.84];
    for(let j=0;j<p.length;j+=2){
     const k=(j+2)%p.length;
-    const col=[0xa6c0cb,0xc0d2cf,0xc2cac3,0xd7d5c8][(id+j/2)%4];
+    const col=(y>36?[0x91aaa8,0x93afad,0x96afa4,0xa7bab3]:[0xa6c0cb,0xc0d2cf,0xc2cac3,0xd7d5c8])[(id+j/2)%4];
     const repeat=max(1,Math.round(hypot(p[k]-p[j],p[k+1]-p[j+1])*.212))*.25;
     b.quad(pos(j,bottom),pos(k,bottom),pos(k,top),pos(j,top),col,repeat,(top-bottom)/26.8,0,(bottom-top+3.35*h)/26.8);
     b.tri(pos(j,top),pos(k,top),[x,top,z],0xbea798,[0,0,0,0,0,0]);
@@ -379,6 +383,7 @@ export class City{
   const stones=quality===2?c.createPattern(this.paving,'repeat'):null;
   c.scale(scale,scale);c.translate(-x,-z);c.fillStyle=this.Y(x+64,z+64)>47?'#91b377':'#dac8a6';c.fillRect(x,z,tile,tile);
   for(let [i,p] of t.areas){linea(p,c);c.fillStyle=['','#82b964','#ffda9d','#55b2cd','#c4b8ac'][i];c.fill()}
+  if(x+tile>5230&&x<5340&&z+tile>2680&&z<2830)forecourt(c);
   const centro=x<890&&x>-950&&z<-310&&z>-1450;
   let stroke=(p,w,col)=>{linea(p,c);c.strokeStyle=col;c.lineWidth=w;c.stroke()};
   if(centro){
@@ -423,7 +428,7 @@ export class City{
   for(let r of roads)stroke(r[4],r[1]+.76,'#fff0d6');
   for(let r of roads)stroke(r[4],r[1]+.31,'#45404c');
   for(let r of roads){
-   let slow=r[1]<=4.65,old=slow&&r[4][0]<1050,lungo=r[0].startsWith('Lungomare'),roma=r[0]==='Via Roma';
+   let slow=r[1]<=4.65,old=slow&&centro,lungo=r[0].startsWith('Lungomare'),roma=r[0]==='Via Roma';
    const col=old?'#938379':slow?'#807d78':lungo?'#646b79':roma?'#686676':r[3]?'#636672':'#76767e';
    stroke(r[4],r[1],col);
    if(slow&&quality===2){
@@ -560,11 +565,11 @@ export class City{
     let x=p[i],z=p[i+1],y=Y(x,z);area+=x*p[(i+3)%p.length]-z*p[(i+2)%p.length];base+=y;low=min(low,y);high=max(high,y);poly.push(new T.Vector2(x,z))
    }
    base=base*2/p.length;let top=max(base+h*3.35,high+2.6);
-   const awn=[0xe05340,0x178477,0xe68c37,0x367f9c,0xa64032][F(random()*5)];
+   const awn=(beach?[0x177ca4,0x1d8f8b,0xf5a333,0x28598b,0xe75742]:[0xe05340,0x178477,0xe68c37,0x367f9c,0xa64032])[F(random()*5)];
    let dir=area>0?1:-1,urban=h>=3&&base<65;
    let kind=civic?civic[1]:industry?7:classic?(id%5===1?2:id%4===0?1:id%11===2?3:0):h>=5?4+id%2:h===1?6:id%4===1?1:id%3===0?0:4;
    if(!q)col=new T.Color(col).multiplyScalar(.69);
-   const commercial=urban&&!civic&&(id%4!==0||seafront);
+   const commercial=urban&&!civic&&(id%4!==0||seafront||beach);
    for(let i=0;i<p.length;i+=2){
     let x=p[i],z=p[i+1],X=p[(i+2)%p.length],Z=p[(i+3)%p.length],dx=X-x,dz=Z-z,l=hypot(dx,dz),a=atan2(dz,dx),nx=sin(a)*dir,nz=-cos(a)*dir;
     if(l<.05)continue;
@@ -747,6 +752,9 @@ export class City{
    }
    if(type===12){
     const color=[0xf05a4d,0x219ca6,0xf5a62c,0x3773bf][side],h=2.24+r()*.37;
+    if(x>1700&&x<4400&&seed%8===0&&nearWay(x,z,t.roads)[0]>2){
+     beachHut(b,x,y,z,color);continue
+    }
     b.pole(x,y-.24,z,.038,h+.28,0xffe6bb);
     for(let j=0;j<10;j++){
      const pt=k=>[x+1.62*cos(k*.628),y+h-.41,z+1.62*sin(k*.628)];
@@ -803,6 +811,7 @@ export class City{
     b.tri([X-.072*cos(a),y+2.87,Z-.072*sin(a)],[X-.072*cos(a)+.21*sin(a),y+2.44,Z-.072*sin(a)-.21*cos(a)],[X-.072*cos(a)-.21*sin(a),y+2.44,Z-.072*sin(a)+.21*cos(a)],0xf7fbf9)
    }
   }
+  if(q===2)detailDistrict(b,t,this,nearWay,tile);
   if(ready&&performance.now()>=until-.6)yield;
   if(b.p.length)group.add(b.mesh());
   if(walls.p.length)group.add(walls.mesh(this.wall));
