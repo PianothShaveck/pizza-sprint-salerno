@@ -94,7 +94,12 @@ export class Crossings{
   q.color=color(t)
   q.m=m
   q.left=(t<green?green:t<green+amber?green+amber:period)-t
-  q.window=q.color==='red'&&m>=3&&m<=10
+  // A queue can occupy the whole stop zone. A real standstill behind a
+  // stopped vehicle counts too, without extending it on an empty road.
+  const queue=m>10&&m<=21&&r.cars?.some(c=>c.atRed&&c.restartLimit!=null)
+  q.window=q.color==='red'&&m>=3&&(m<=10||!!queue)
+  if(q.color==='red'&&r.v<1.4&&(q.window||q.won))q.stoppedAt=now
+  q.go=q.color==='green'&&now-q.stoppedAt<1.35&&r.v<4
   if(r.v>3)q.approached=true
   const stopped=q.window&&r.v<1.4&&!r.cool
   if(!q.won){
@@ -236,7 +241,7 @@ export class Signals{
    }
    const actor=item.person
    if(!actor)continue
-   actor.visible=d<48**2
+   actor.visible=(!r.free||r.tourPeople!==false)&&d<48**2
    if(!actor.visible)continue
    const age=r.light?.p===p?trafficSeconds(r)-r.light.at:Infinity
    const wave=age>=0&&age<2.1?min(1,age*4,(2.1-age)*3):0

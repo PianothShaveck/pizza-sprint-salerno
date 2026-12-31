@@ -27,10 +27,13 @@ export class Album{
   this.queue.push(place);
   this.onDiscovery(place)
  }
- notify(ride,time,clear){
+ notify(ride,time,clear,compact){
   if(!clear||time>this.until)this.toast.hidden=true;
   if(!clear||!this.toast.hidden||!this.queue.length)return;
   const place=this.queue.shift();
+  // In a shift the road, clock and live customer request take priority.
+  // Share the manoeuvre reward slot and keep the full print in the album.
+  if(compact){compact('Cartolina · '+this.progress,0);return}
   this.toast.innerHTML=postcard(place)+'<b>+1 · '+this.progress+'</b>';
   this.toast.hidden=false;this.until=time+(ride.free?2100:1500)
  }

@@ -1,4 +1,4 @@
-import {skills} from './specialita.js';
+import {skills,slalomAction} from './specialita.js';
 export {skills};
 
 // Save v1 is kept so the original wallet, stars and upgrades survive.
@@ -31,8 +31,8 @@ export function unlocked(cfg,bike){
  return !!bike&&(!bike.stars||totalStars(cfg)>=bike.stars)&&(!bike.cards||cardCount(cfg)>=bike.cards)
 }
 // Keep entry upgrades affordable on the first drop. A second tier
-// costs roughly as much as a specialist kit, the last about two shifts.
-export const tierPrices=[1,3.5,8];
+// costs roughly as much as a specialist kit, the last two to three shifts.
+export const tierPrices=[1,3.5,10];
 export const price=(cfg,id)=>parts[id]?.[3]*tierPrices[cfg.tune[id]];
 export function buy(cfg,id){
  const cost=price(cfg,id);
@@ -68,7 +68,7 @@ export function train(cfg,r,k,value){
   if(s.key==='assetto')earned=r.damage===0;
   if(s.key==='recupero')earned=r.range<=bikes[cfg.bike].stopTarget
  }else if(k==='collect'){
-  if(s.key==='slalom')earned=value.kind==='dodge';
+  if(s.key==='slalom')earned=slalomAction(value.kind);
   if(s.key==='scia')earned=value.kind==='pass';
   // Reward each pair. A six-action streak is worth as much progress
   // as three short ones, so breaking a streak on purpose never helps.
@@ -89,9 +89,9 @@ export function earnStars(cfg,id,ride){
 }
 const int=(n,cap=1e9)=>Number.isSafeInteger(n)&&n>=0?Math.min(n,cap):0;
 export function restore(raw){
- const cfg={sound:true,music:true,oneHand:false,dusk:false,rain:false,assist:true,far:false,stars:{},best:{},wins:{},played:false,
-  mastery:{},kits:{},
-  bank:0,tune:[0,0,0,0],guide:true,ghost:true,school:0,found:{},bike:0,deliveries:0,bestChain:0,perfect:0,requests:0};
+ const cfg={sound:true,music:true,oneHand:false,leftHand:false,bigKeys:false,dusk:false,rain:false,assist:true,far:false,stars:{},best:{},wins:{},played:false,
+  mastery:{},kits:{},entries:0,crowns:0,cupTimes:{},livery:false,
+  bank:0,tune:[0,0,0,0],guide:true,tourTraffic:true,tourPeople:true,tourGuide:true,ghost:true,school:0,found:{},foto:{},visits:{},bike:0,deliveries:0,bestChain:0,perfect:0,requests:0};
  let old;
  try{old=JSON.parse(raw)}catch{return cfg}
  if(!old||typeof old!=='object')return cfg;
@@ -102,8 +102,14 @@ export function restore(raw){
  cfg.tune=cfg.tune.map((_,i)=>int(old.tune?.[i],3));
  for(const key of ['best','wins','stars']){
   for(const [id,n] of Object.entries(old[key]||{})){
-   if(/^(?:[0-6]|p\d{1,3})$/.test(id))cfg[key][id]=int(n,key==='stars'?3:1e9)
+   if(/^(?:notte|t?[0-6]|p\d{1,3})$/.test(id))cfg[key][id]=int(n,key==='stars'?3:1e9)
   }
+ }
+ for(const id of ['marittima','crescent','municipio','caduti','carnale','stadio']){
+  if(old.foto?.[id]===true)cfg.foto[id]=true
+ }
+ for(const [id,n] of Object.entries(old.visits||{})){
+  if(/^[a-z]{2,20}$/.test(id)&&int(n))cfg.visits[id]=int(n)
  }
  for(const [id,seen] of Object.entries(old.found||{})){
   if(seen===true&&/^[a-z0-9-]{1,40}$/i.test(id))cfg.found[id]=true
@@ -114,6 +120,13 @@ export function restore(raw){
   if(count)cfg.mastery[s.key]=count;
   if(count===s.target&&old.kits?.[s.key]===true)cfg.kits[s.key]=true
  }
+ cfg.entries=cfg.entries<=127?cfg.entries:0;
+ cfg.crowns=cfg.crowns<=127?cfg.crowns&cfg.entries:0;
+ for(let i=0;i<7;i++){
+  const t=int(old.cupTimes?.[i]);
+  if(t>0&&t<=864000&&(cfg.crowns&(1<<i)))cfg.cupTimes[i]=t
+ }
+ cfg.livery=cfg.livery&&cfg.crowns===127;
  if(!unlocked(cfg,bikes[cfg.bike]))cfg.bike=0;
  return cfg
 }

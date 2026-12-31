@@ -1,4 +1,13 @@
 const lines={
+ trophy:'M6 3H18V8C18 17 6 17 6 8ZM6 5H2Q2 12 7 11M18 5H22Q22 12 17 11M12 15V19M7 21H17M10 19H14',
+ eye:'M2 12Q12 -3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+ chat:'M20 17H10l-6 4v-5q-2-1-2-3V7q0-4 4-4h12q4 0 4 4v7q0 2-2 3ZM7 10h.2M12 10h.2M17 10h.2',
+ minus:'M5 12h14',plus:'M5 12h14M12 5v14',
+ compass:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM17 7l-3 7-7 3 3-7ZM10 10l4 4',
+ teleport:'M6 17c-5 1-5 4 6 4s11-3 6-4M12 17V2m-5 5 5-5 5 5M4 13V9m16 4V9',
+ crowd:'M14 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM4 20v-2a7 5 0 0 1 14 0v2H4M18 5a3 3 0 0 1 0 6m1 3q4 1 3 6',
+ car:'M3 17V11L6 5H18L21 11V17H3ZM3 11H21M6 14H8M16 14H18M5 18V20M19 18V20',
+ search:'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0ZM16 16l6 6',
  slice:'M3 6Q12 0 21 6L12 22ZM5 9Q12 5 19 9M10 11h.5M14 13h.5',
  picture:'M3 4h18v16H3ZM3 16l5-5 4 4 4-6 5 7M7 8h.1',
  lock:'M5 10h14v11H5ZM8 10V7a4 4 0 0 1 8 0v3M12 14v3',
@@ -46,9 +55,12 @@ export function drawMap(canvas,d,r,opt={}){
  if(!mini&&!atlas&&!r.goal)scale=Math.min(w,h)/690;
  let x=atlas?2860:r.x,z=atlas?-120:r.z,angle=mini?-r.heading:0;
  if(atlas&&opt.full){x=3726.5;z=-703;scale=Math.min(w/12400,h/11800)}else if(atlas){x=2120;z=-250;scale=Math.min(w/7400,h/7200)}
+ if(atlas&&opt.view){
+  ({x,z,scale}=opt.view);canvas.view={x,z,scale}
+ }
  if(!mini&&!atlas){
   let x0=r.x,x1=r.x,z0=r.z,z1=r.z;
-  if(r.goal||r.waypoint)for(let {b} of r.route){x0=Math.min(x0,b.x);x1=Math.max(x1,b.x);z0=Math.min(z0,b.z);z1=Math.max(z1,b.z)}
+  if(!opt.view&&(r.goal||r.waypoint))for(let {b} of r.route){x0=Math.min(x0,b.x);x1=Math.max(x1,b.x);z0=Math.min(z0,b.z);z1=Math.max(z1,b.z)}
   const other=r.duo?.alt;
   if(other){x0=Math.min(x0,other.x);x1=Math.max(x1,other.x);z0=Math.min(z0,other.z);z1=Math.max(z1,other.z)}
   x=(x0+x1)/2;z=(z0+z1)/2;
@@ -102,7 +114,7 @@ export function drawMap(canvas,d,r,opt={}){
   if(!mini)for(let c of r.cars)dot(c,4.2,'#eff3fc');
   if(r.waypoint)dot(r.waypoint,11,'#e9a1ff')
  }
- if(opt.sights&&!atlas){
+ if(opt.sights&&(!atlas||opt.tour)){
   for(const p of opt.sights){
    if(opt.found?.[p.id]||Math.abs(p.x-x)>w*m||Math.abs(p.z-z)>h*m)continue;
    ctx.save();ctx.translate(p.x,p.z);ctx.rotate(-angle);ctx.scale(m,m);
@@ -123,7 +135,7 @@ export function drawMap(canvas,d,r,opt={}){
  if(r.goal&&!atlas){
   ctx.beginPath();ctx.arc(r.goal.x,r.goal.z,m*11,0,7);ctx.lineWidth=m*4;ctx.strokeStyle='#fff9dc';ctx.stroke();ctx.fillStyle='#ff5a37';ctx.fill()
  }
- if(!mini&&!atlas)labelMap(ctx,d,r,x,z,w,h,m);
+ if(!mini&&(!atlas||opt.tour))labelMap(ctx,d,r,x,z,w,h,m,opt);
  if(atlas){
   const pins=opt.points;
   pins.forEach((p,i)=>{
@@ -146,7 +158,7 @@ export function drawMap(canvas,d,r,opt={}){
     ctx.beginPath();ctx.arc(p.x,p.z,m*6.25,0,7);ctx.fill();ctx.stroke()
    }
   }
-  if(opt.origin){
+  if(opt.origin&&!opt.tour){
    ctx.beginPath();ctx.arc(opt.origin.x,opt.origin.z,m*14,0,7);ctx.fillStyle='#37f4da';ctx.fill();ctx.lineWidth=4*m;ctx.stroke()
   }
   canvas.project=(u,v)=>[x+(u-.5)*w*m,z+(v-.5)*h*m]
@@ -164,11 +176,17 @@ export function drawMap(canvas,d,r,opt={}){
 }
 // Sparse, screen-sized labels on the paused map. Avoid covering junction
 // markers or adding street names to the much smaller driving radar.
-function labelMap(ctx,d,r,x,z,w,h,m){
+function labelMap(ctx,d,r,x,z,w,h,m,opt){
  if(m>3.1)return;
  let used=[],names=new Set;
  const spot=(p)=>[(p.x-x)/m+w/2,(p.z-z)/m+h/2];
- for(let p of [r,r.goal,r.waypoint,r.duo?.alt])if(p)used.push([...spot(p),34,34]);
+ if(opt.tour){
+  used.push([w-104,104,104,104])
+  for(const p of opt.posts){
+   const [u,v]=spot(p);used.push([u,v-32,26,22])
+  }
+ }
+ for(let p of [r,r.goal,r.waypoint,r.duo?.alt,opt.pin])if(p)used.push([...spot(p),34,34]);
  ctx.save();ctx.resetTransform();ctx.textAlign='center';ctx.textBaseline='middle';
  ctx.font='20px Nun, sans-serif';ctx.lineWidth=6;ctx.strokeStyle='#132a3c';
  const mark=(a,b,t,angle=0,monument=false)=>{

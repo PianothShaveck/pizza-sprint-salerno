@@ -1,3 +1,5 @@
+import {ospite} from './ospite.js'
+import {Urgenza} from './urgenza.js'
 import {Imprevisti} from './imprevisti.js'
 import * as T from './three.module.js'
 import {creaScooter} from './veicoli.js'
@@ -19,6 +21,8 @@ function target(){
  let m=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:texture(c),alphaTest:.47,side:T.DoubleSide,depthTest:false,depthWrite:false,fog:false}));
  m.renderOrder=50;return m
 }
+import {Incontri} from './incontri.js'
+
 export class Stage{
  async init(canvas,r,map,Y){
   this.canvas=canvas;this.r=r;this.Y=Y;this.t=0;this.theta=r.heading;this.last=null;this.shake=0;this.look=0;this.far=false;this.orbit=0;this.freeLook=0;
@@ -35,7 +39,9 @@ export class Stage{
   let sun=new T.DirectionalLight(0xffefd9,2.04);sun.position.set(-5.3,9,6.5);
   this.sun=sun;this.hem=new T.HemisphereLight(0xfafaff,0xf6e3de,2.1);scene.add(this.hem,sun);
   this.signals=new Signals(scene,Y,r.net.lights);
+  this.urgenza=new Urgenza(scene);
   this.city=new City(scene,map,Y,this.cpu,r.net.lights);this.city.update(r,true);
+  this.incontri=new Incontri(this.city);
   this.bike=creaScooter();scene.add(this.bike);
   this.carCache=new Map;this.cars=new Map;this.obstacles=new Imprevisti(scene,Y,this.cpu);
   this.sign=target();scene.add(this.sign);
@@ -152,6 +158,7 @@ export class Stage{
   this.rise=mix(this.rise||0,home||r.encounter||r.hold?0:this.freePitch||0,1-Math.exp(-dt*12));
   pitch-=this.rise;
   cam.rotation.order='YXZ';cam.rotation.set(-pitch,-yaw,-r.roll*.078,'YXZ');
+  this.lookMode?.frame();
   bike.position.set(r.x,r.y+.026+Math.sin(t*11)*r.v*.00045,r.z);
   bike.rotation.set(this.pitch,-hd-r.steer*.075-r.slide*.137,-r.roll*.87,'YXZ');
   bike.children[0].rotation.z=r.roll*.87;
@@ -173,7 +180,7 @@ export class Stage{
   for(let c of r.cars){
    let car=this.cars.get(c);
 
-   const distance=dist(c,r),visible=(!(r.encounter||r.hold>0)||distance>8)&&distance<(this.cpu?83:168);
+   const distance=dist(c,r),visible=(!this.lookMode?.post||dist(c,this.lookMode.post)>9)&&(!(r.encounter||r.hold>0)||distance>8)&&distance<(this.cpu?83:168);
    if(!visible){if(car)car.visible=false;continue}
    if(!car){
     const type=c.type||'auto',pool=type+c.color;
@@ -191,7 +198,7 @@ export class Stage{
   this.zoneMark.update(r,this.sign.visible&&r.range<83,t);
   if(this.client)this.client.visible=false;
   this.pizza.visible=!!(g&&!home&&r.hold>0);
-  bike.visible=!this.pizza.visible;
+  bike.visible=!this.pizza.visible&&(!this.lookMode||this.lookMode.bike);
   if(!this.pizza.visible)for(const h of this.hands)h.visible=false;
   const exchange=this.pizza.visible||r.encounter;
   if(exchange&&!this.spot)this.spot=meetingSpot(r,this.city);
@@ -204,11 +211,12 @@ export class Stage{
    frameExchange(cam,r,Y,mesh.position,side,landscape,this.city)
   };
   if(g&&!home&&r.range<80&&!r.encounter){
-   const variant=r.customer?.variant??0;
-   if(!this.customers[variant]){this.customers[variant]=customer(variant);this.scene.add(this.customers[variant])}
+   const guest=r.customer?.guest;
+   const variant=guest?'guest':r.customer?.variant??0;
+   if(!this.customers[variant]){this.customers[variant]=guest?ospite():customer(variant);this.scene.add(this.customers[variant])}
    const client=this.client=this.customers[variant];client.visible=true;
    const receive=this.pizza.visible?clamp(1-r.hold/HANDOFF,0,1):0;
-   client.userData.animate(t,receive,r.bill?.quality??100);
+   client.userData.animate(t,receive,r.bill?.quality??100,guest&&r.hold>HANDOFF&&!this.effects.reduced);
    if(this.pizza.visible){
     const approach=(1-clamp(receive*2.25,0,1))**2;
     actor(client,approach,.041*sin(approach*PI*2));
@@ -224,17 +232,55 @@ export class Stage{
    this.sign.position.set(g.x,Y(g.x,g.z)+1.87+sz*.6+sin(t*3)*.17,g.z);
    this.sign.quaternion.copy(cam.quaternion);this.sign.scale.setScalar(sz);
   }
+  r.patrol=null;
   this.man.visible=!!(r.encounter&&!home);
   if(this.man.visible){
    const {age}=r.encounter,approach=1-clamp(age*1.7,0,1);
    actor(this.man,approach,Math.sin(approach*PI*3)*.035);
-   this.man.userData.animate(t);
+   const m=this.man,call=r.encounter.called;
+   this.man.userData.animate(t,call);
+   if(r.encounter.report){
+    const p=m.position,side=this.spot.side,dx=sin(hd),dz=-cos(hd);
+    // The agent faces the parking attendant from the rear of the car.
+    // Both stay in the stopped scene, never in the collision simulation.
+    const d=call==null?7:7-1.6*clamp(call*1.25,0,1);
+    const off=side*Math.min(1.7,this.spot.shift-.12);
+    r.patrol={x:p.x+d*dx+off*dz,z:p.z+d*dz-off*dx,dir:hd,side};
+    if(call!=null){
+     const u=clamp((call-.12)/1.32,0,1),walk=this.effects.reduced?0:u*u;
+     m.rotation.y+=side*2.7*clamp(call*2.4,0,1);
+     m.position.x+=dx*walk*2.3-dz*side*walk*1.65;
+     m.position.z+=dz*walk*2.3+dx*side*walk*1.65;
+     m.position.y+=Math.abs(sin(call*14))*.07;
+     // Keep both faces in the same shot. The rider's helmet would
+     // otherwise occlude the officer on tall phone displays.
+     bike.visible=false;
+     const a=cam.position,c=r.patrol;
+     const ax=c.x-2.478*dx+.12*side*dz,az=c.z-2.478*dz-.12*side*dx;
+     const officer=Math.atan2(ax-a.x,a.z-az),man=Math.atan2(p.x-a.x,a.z-p.z);
+     const between=wrap(man-officer);
+     const span=max(.34,Math.abs(between)*.5+.142);
+     const tanV=max(.34,Math.tan(span)/cam.aspect);
+     const yaw=officer+between*.5-(landscape?Math.atan(.28*tanV*cam.aspect):0);
+     const pitch=Math.atan2(a.y-(p.y+Y(ax,az))*.5-.98,Math.hypot(ax-p.x,az-p.z)*.36+3.4);
+     cam.fov=Math.atan(tanV)*360/PI;cam.updateProjectionMatrix();
+     cam.rotation.set(-pitch-(landscape?0:.10),-yaw,0,'YXZ');
+    }
+   }
   }
-  const focus=this.man.visible?this.man.position:this.pizza.visible?this.client.position:null;
-  for(const crowd of this.city.crowds)crowd.animate(t,r,focus,-cam.rotation.y);
+  const focus=this.lookMode?.post?this.lookMode.post:this.man.visible?this.man.position:this.pizza.visible?this.client.position:null;
+  const people=!r.free||r.tourPeople!==false;
+  for(const crowd of this.city.crowds){
+   crowd.mesh.visible=people;
+   if(people)crowd.animate(t,r,focus,-cam.rotation.y,this.effects?.reduced)
+  }
+  this.incontri.enabled=people;
+  this.nearGroup=this.incontri.update(t,r,this.lookMode?null:focus,home,this.effects?.reduced,braking);
   this.signals.update(r);
+  this.urgenza.update(r,t,home,this.effects.reduced);
   this.renderGhost(r,home);
-  this.effects?.update(dt,home,braking);
+  if(this.lookMode)this.effects.stream.mesh.visible=false;
+  else this.effects?.update(dt,home,braking);
   const background=this.scene.background,vertical=cam.fov*PI/180;
   const horizontal=Math.atan(Math.tan(vertical*.5)*cam.aspect)/PI;
   background.repeat.set(horizontal,vertical/(.75*PI));

@@ -30,16 +30,21 @@ function layout(r,ahead,start,spacing,side,lesson){
  return marks
 }
 
+// Preserve the familiar first choice. If all three lines are blocked,
+// try other cadences between those same obstacles on ordinary rides.
+const standard=[[50,32],[73,32],[95,32]]
+const varied=[...standard,[42,40],[61,37],[38,31],[82,41],[54,46],[67,29],[46,35],[35,43],[57,33],[78,36],[40,29]]
 export function prepareLine(r,ahead,first,lesson){
  if(first){r.line=null;r.lineAfter=r.odometer}
  if(r.line||r.odometer<r.lineAfter||r.wrong||r.e.w<5.4||cos(r.heading-r.e.dir)<.9)return
  if(lesson&&!first||!lesson&&r.range<141)return
  const side=(r.e.a.i+r.done+r.roundIndex)%2?-1:1
- for(const start of [50,73,95]){
-  const marks=layout(r,ahead,start,32,side,lesson)
+ const fixed=lesson||r.intro!==false||r.cup||r.daily
+ for(const [start,spacing] of fixed?standard:varied){
+  const marks=layout(r,ahead,start,spacing,side,lesson)
   if(!marks)continue
   for(const p of marks)p.id=++r.serial
-  r.line={marks,next:0,at:r.odometer,limit:lesson?199:start+90}
+  r.line={marks,next:0,at:r.odometer,limit:lesson?199:start+2*spacing+26}
   return
  }
 }
@@ -57,9 +62,9 @@ export function rideLine(r){
  if(x*x+z*z<1.46){
   p.hit=true
   const count=++line.next,full=count===3
-  const amount=full&&!r.free?100:0
+  const amount=full?r.stash(100):0
   if(full){
-   r.bag+=amount;r.charge=1;r.trios++;
+   r.charge=1;r.trios++;
    if(!r.cool&&r.chain)r.chainTime=Math.max(r.chainTime,r.chainLimit)
   }else r.charge=Math.min(1,r.charge+.12)
   r.emit('collect',{kind:'slice',count,amount,chain:r.chain})

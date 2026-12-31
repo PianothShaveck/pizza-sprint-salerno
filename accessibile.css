@@ -1,0 +1,89 @@
+/* Keep left and right in screen order. The gas stays under the outside
+   thumb, and the separate boost button remains above the steering hand. */
+#hud.leftHand #steer{left:auto;right:var(--edge)}
+#hud.leftHand #pedals{right:auto;left:var(--edge);flex-direction:row-reverse}
+#hud.leftHand #power,#hud.leftHand #combo{left:auto;right:var(--edge)}
+@media(orientation:landscape){
+ #hud.leftHand #combo{right:calc(var(--edge) + 66px)}
+ #hud.leftHand #notice{right:auto;left:var(--edge)}
+}
+@media(orientation:landscape) and (max-height:550px){
+ #hud.leftHand #combo{right:calc(var(--edge) + 57px)}
+}
+@media(orientation:landscape) and (min-width:810px){
+ #hud.leftHand #notice{left:calc(50% + 51px)}
+}
+
+/* Each half of the screen holds two keys, an 8px gap and at least 7px
+   of clearance from the speed dial. Gain height on narrow phones. */
+#hud.bigKeys{
+ --dial-half:clamp(28px,9vw,42px);
+ --key-limit:clamp(58px,17.5vw,92px);
+ --key-w:min(var(--key-limit),(50vw - var(--edge) - var(--dial-half) - 15px)/2);
+ --key-h:clamp(82px,21vw,98px);
+ --gas-h:clamp(108px,27vw,132px);
+ --key-bottom:calc(var(--bottom) + 7px);
+ --power-size:clamp(56px,15vw,62px);
+ --power-bottom:calc(var(--key-bottom) + var(--key-h) + 12px)
+}
+#hud.bigKeys #steer,#hud.bigKeys #pedals{gap:8px;bottom:var(--key-bottom)}
+#hud.bigKeys:not(.drop) .key{width:var(--key-w);height:var(--key-h)}
+#hud.bigKeys:not(.drop) #gas{height:var(--gas-h)}
+#hud.bigKeys #steer svg{width:36px;height:36px}
+#hud.bigKeys #brake svg{max-width:45px}
+#hud.bigKeys #speed{width:calc(2 * var(--dial-half))}
+#hud.bigKeys #power{bottom:var(--power-bottom);width:var(--power-size);height:var(--power-size)}
+#hud.bigKeys:not(.leftHand) #power{left:var(--edge)}
+#hud.bigKeys #power svg{width:28px;height:28px}
+@media(orientation:portrait){
+ #hud.bigKeys #combo{bottom:calc(var(--power-bottom) + var(--power-size) + 6px)}
+ #hud.bigKeys:not(.leftHand) #combo:not([hidden]) + #kick{
+  bottom:max(37%,calc(var(--power-bottom) + var(--power-size) + 52px))
+ }
+ #hud.bigKeys #notice{
+  max-width:calc(100vw - 2 * var(--edge) - 2 * max(var(--power-size),var(--key-w)) - 16px);
+  bottom:calc(var(--key-bottom) + var(--key-h) + 11px)
+ }
+}
+/* A short portrait display also matches the base landscape button sizes. */
+@media(orientation:portrait) and (max-height:550px) and (max-width:430px){
+ #hud:not(.bigKeys):not(.drop) .key{width:max(48px,14vw)}
+ #hud:not(.bigKeys) #speed{width:18vw}
+ #hud #speed strong{font-size:1.55rem}
+}
+@media(orientation:landscape) and (max-height:550px){
+ #hud.bigKeys{
+  --key-limit:clamp(72px,23vh,86px);
+  --key-h:clamp(70px,22vh,80px);
+  --gas-h:clamp(93px,29vh,104px);
+  --key-bottom:calc(var(--bottom) + 8px);
+  --power-size:48px
+ }
+}
+@media(orientation:landscape){
+ #hud.bigKeys #combo{bottom:calc(var(--power-bottom) + (var(--power-size) - 34px)/2)}
+ #hud.bigKeys:not(.leftHand) #combo{left:calc(var(--edge) + var(--power-size) + 9px)}
+ #hud.bigKeys.leftHand #combo{right:calc(var(--edge) + var(--power-size) + 9px)}
+}
+@media(orientation:landscape) and (max-width:809px){
+ #hud.bigKeys #notice{bottom:calc(var(--key-bottom) + var(--gas-h) + 10px)}
+}
+@media(orientation:landscape) and (min-width:810px){
+ #hud.bigKeys #notice{max-width:calc(50vw - var(--edge) - 2 * var(--key-w) - 72px)}
+ #hud.bigKeys #lesson{min-width:0;overflow-wrap:anywhere}
+}
+@media(orientation:landscape) and (max-height:350px){
+ #hud.bigKeys:not(.leftHand) #notice{right:calc(var(--edge) + var(--d) + 8px)}
+}
+
+/* Gesture cues live inside the gas pedal. Keep the special launch and
+   handoff icons intact, with no extra touch targets or animations. */
+body:not(.keyboard) #hud:not(.drop) #power.charged ~ #keys #gas:not(.kickReady)::before{
+ content:"";position:absolute;pointer-events:none;top:6%;width:clamp(18px,36%,25px);height:clamp(11px,13.5%,16px);
+ background:#5a3109;
+ clip-path:polygon(0 26%,50% 0,100% 26%,100% 46%,50% 21%,0 46%,0 100%,50% 75%,100% 100%,100% 80%,50% 54%,0 80%)
+}
+body:not(.keyboard) #hud.oneHand:not(.drop) #gas:not(.kickReady)::after{
+ content:"";position:absolute;pointer-events:none;inset:0;
+ background:center/100% 100% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 46 84' preserveAspectRatio='none'%3E%3Cpath d='M9 37l-5 5 5 5M37 37l5 5-5 5' stroke='%235a3109' stroke-width='2.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M17 72l6 6 6-6' stroke='%23932116' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+}

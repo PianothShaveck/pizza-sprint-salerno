@@ -1,0 +1,124 @@
+#card .trip{background:linear-gradient(115deg,#314677,#573867);border-color:#e3b1ff5c;color:#fff4d8}
+#card .trip small{display:block;color:#ffdea4;font:1rem Bar}
+#card.planner{width:min(420px,100%);padding:14px 16px 16px}
+#card.planner .title{margin-bottom:4px}
+.pickArea,.tripGoal{display:flex;align-items:center;justify-content:space-between}
+.pickArea{font:1.28rem Bar;margin-bottom:5px}
+.pickArea b{font:1.02rem Bar;color:var(--yellow);margin-left:7px;white-space:nowrap}
+.pickArea button{display:grid;place-items:center;min-height:44px;width:44px;background:#ffffff13;border-radius:14px}
+.pickArea svg{width:20px;height:20px}
+#tripCanvas{width:100%;height:clamp(120px,100dvh - 493px,295px);display:block;border-radius:16px;background:#123957;cursor:pointer}
+.tripGoal{padding:9px 5px 5px}
+.tripGoal b{color:#fff3cb;font:1.92rem Race;display:flex;align-items:center;gap:6px}
+.tripGoal svg{width:27px;color:var(--yellow)}
+.tripGoal span{text-align:right;font-size:.92rem;font-weight:750;line-height:1.15}
+#estimates{font:1.1rem Bar;text-align:center;margin:3px 0 7px;color:var(--aqua)}
+#estimates.over{color:#ffb69e}
+.pickOrder{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.pickOrder button{display:flex;align-items:center;justify-content:center;gap:4px;color:#b9c9e6;font:1.08rem Bar;min-height:44px;border-radius:13px;border:1px solid #ffffff24;background:#071e39aa}
+.pickOrder em{font:1.1rem Bar;margin-left:4px;color:#e4e9f4}
+.pickOrder button[aria-pressed=true]{background:#176265;box-shadow:inset 0 0 0 2px var(--aqua);border-color:transparent}
+.pickOrder span{font:1.2rem Race}
+#express{margin:8px 0 2px;text-align:center;font-weight:750;color:#cbd9ed;line-height:1.16}
+#express.eligible{color:var(--yellow)}
+#express.eligible:before{content:'✓ ';color:var(--aqua)}
+#card.planner .primary{display:flex;margin-inline:auto;width:100%;padding-block:11px}
+@media (max-height:685px){
+ #card.planner{padding:8px 11px 9px}
+ #card.planner .title{margin-bottom:0}
+ #card.planner .title h1{font-size:1.55rem}
+ .pickArea{margin-bottom:3px;font-size:1.17rem}
+ .pickOrder button{min-height:40px}
+ .tripGoal{padding:5px 3px 0}
+ .tripGoal span{font-size:.82rem}
+ #card.planner .primary{padding-block:7px;margin:6px 0 8px;min-height:43px}
+ #express{margin-top:5px;font-size:.9rem}
+ #tripCanvas{height:clamp(106px,100dvh - 440px,215px)}
+}
+@media (min-width:520px) and (max-height:545px){
+ #card.planner{width:min(760px,100%);padding:6px 11px 8px}
+ #card.planner #body{display:grid;grid-template-columns:1fr minmax(238px,44%);gap:10px}
+ #card.planner .title{position:absolute;width:calc(56% - 25px);left:11px;top:7px}
+ #card.planner{position:relative}
+ #card.planner .tripMap{padding-top:43px}
+ .tripControls{align-self:center}
+ #tripCanvas{height:clamp(122px,100dvh - 148px,273px)}
+}
+@media (min-width:520px) and (max-height:350px){
+ #card.planner .primary{min-height:39px;margin-top:3px;padding-block:4px;font-size:1.23rem}
+ #card.planner .pickOrder{gap:3px}
+ #card.planner .pickOrder button{min-height:38px}
+ #card.planner .tripGoal{padding-top:1px}
+ #card.planner #estimates{margin-bottom:4px}
+}
+
+.tempReport{display:flex;justify-content:center;gap:6px;margin-top:8px}
+.tempReport b{font:1.04rem Bar;padding:5px 10px;border-radius:12px;background:#0d243c;color:#ffb691}
+.tempReport .hot{color:var(--aqua)}
+#card .tempReport+.starTip{margin-top:5px}
+
+.pickOrder:not(.expanded) button:nth-child(n+3){display:none}
+.pickOrder button:has(strong){flex-wrap:wrap;row-gap:0;padding:5px 1px 7px}
+.pickOrder strong{font:1.04rem/1.25 Bar;color:#e3edff;flex-basis:100%}
+.pickOrder button[aria-pressed=true] strong{color:var(--aqua)}
+#card.planner button.more{display:block;color:#ceebff;font-size:.92rem;margin:0 auto;width:75%;min-height:39px}
+#express{margin-top:0}
+@media(min-height:600px){
+ #card.planner:not(:has(.expanded)) #tripCanvas{height:clamp(128px,100dvh - 459px,320px)}
+}
+@media(max-height:350px) and (min-width:520px){
+ .pickOrder button:has(strong){padding:3px 1px 5px}
+ #card.planner:has(.expanded) .title{position:static;width:auto}
+ #card.planner:has(.expanded) .tripMap{padding-top:0}
+}
+
+.podium,.history>div{display:flex;justify-content:space-between;align-items:center;gap:6px;color:#c5e0ec}
+.podium>b{font:1.13rem Bar;text-align:center;flex:1;background:#0a1e35aa;border-radius:13px;border:1px solid #fff3;padding:6px 0}
+.podium small{display:block;color:white;font:1rem Bar}
+.history summary{font:1.08rem Bar;cursor:pointer;padding:13px 0;text-align:center}
+.history>div{font:1rem Bar;border-top:1px solid #fff2;padding:6px}
+[data-medal="3"],[data-medal="3"] b{color:#ffda5c}
+[data-medal="2"],[data-medal="2"] b{color:#cfdff3}
+[data-medal="1"],[data-medal="1"] b{color:#ffac76}
+
+.shelf,.eventTarget{display:flex;align-items:center;justify-content:center;gap:8px;color:#ffe188}
+.shelf{font:1.13rem Bar}
+.shelf b{color:#fff;margin-left:auto;white-space:nowrap}
+.eventTarget{flex-direction:column;text-align:center;padding:11px 6px;border-radius:20px;background:linear-gradient(125deg,#70452d60,#07203d);font:1.55rem Race}
+.eventTarget svg{width:37px;height:37px}
+#card .cup{background:linear-gradient(125deg,#694539,#563951);color:#ffebbb}
+#card .event{align-items:center}
+.event small{display:block;color:#ceebff;font-size:.84rem;line-height:1.13}
+#card .event.gold{border-color:var(--yellow);color:#ffdf88}
+#card .event.lock{color:#ccd6e5}
+#card .event.lock b{color:#d7e8ff;font:1rem Bar}
+#card .primary:disabled{opacity:.52}
+#request.cupGoal{color:var(--yellow);background:#172a48}
+#request.cupGoal b{color:#fff}
+#request.cupGoal[data-result=won]{color:var(--aqua)}
+
+#cameo{position:absolute;z-index:3;left:50%;transform:translateX(-50%);bottom:calc(var(--bottom) + 10px);width:min(360px,92vw);text-align:center;background:#0d233df2;border:1px solid #fff6;box-shadow:0 6px 24px #051b3666;border-radius:20px;padding:12px}
+#cameo small{display:block;color:#ffdd7c;font:1rem Bar}
+#cameo strong{display:block;margin:7px 0 11px;font-size:1.04rem;line-height:1.23}
+#cameo>div{display:flex;gap:8px;justify-content:center}
+#cameo button{background:#ffcf42;color:#0c1c38;flex:1;min-height:44px;border-radius:16px;line-height:1.1}
+#cameo button+button{background:#75ead9}
+#cameo:not([hidden])+#gain{display:none}
+@media(min-aspect-ratio:117/100){#cameo{width:min(43%,350px);left:var(--edge);bottom:var(--bottom);transform:none}}
+@media(max-height:400px){#cameo{padding:9px}#cameo strong{font-size:.92rem}#cameo button{font-size:.85rem}}
+
+#card .row[data-act=night]{background:linear-gradient(125deg,#253a67,#1f4060);color:#eaf1ff}
+#card .row[data-act=night] small{display:block;color:#aacdee;font:1rem Bar}
+#card .row[data-act=night] b{font-size:.92rem}
+
+/* Allow the longest parking choice to fit above the home indicator.
+   Centring with a fixed offset clipped the heading at 568 × 320. */
+@media(min-aspect-ratio:117/100) and (max-height:460px){
+ #parking{bottom:auto;top:50%;transform:translateY(-50%);animation:none}
+ #parking .bargain{width:min(42vw,340px);padding:8px;max-height:calc(100dvh - var(--top) - var(--bottom));overflow:auto}
+ #parking #line{font-size:clamp(.93rem,2.7vw,1.14rem);margin:5px 0}
+ #parking .choiceLabel{font-size:.74rem;line-height:1.13}
+ #parking .decide{gap:5px}
+ #parking .decide button{padding:7px 3px;line-height:1.12;font-size:.81rem}
+ #parking .decide em{font-size:.9rem}
+}

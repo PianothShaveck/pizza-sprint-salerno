@@ -1,3 +1,5 @@
+import {Ambiente} from './ambiente.js'
+
 // A single user-activated context. Download and decode the optional track
 // only after a gesture. Effects and music share the master mute switch.
 export class Sound{
@@ -50,10 +52,20 @@ export class Sound{
    this.mix()
   }catch{this.ctx?.close().catch(()=>{});this.ctx=null}
  }
+ surroundings(data,r,group,dt){
+  if(!this.ctx||!this.active||!this.on||!this.ride||this.noAmbience)return;
+  try{
+   this.ambient??=new Ambiente(this.ctx,this.bus,data,this.noise);
+   this.ambient.update(r,group,dt)
+  }catch{
+   // A missing audio node must not stop input or animation on older phones.
+   this.noAmbience=true;this.ambient?.dispose();this.ambient=null
+  }
+ }
  mix(){
   const ac=this.ctx;if(!ac)return;
   const audible=this.active&&this.on;
-  if(!audible||!this.ride)this.quiet();
+  if(!audible||!this.ride){this.quiet();this.ambient?.mute()}
   this.rain(ac.currentTime,this.wet&&this.ride&&audible ? .045 : 0);
   this.bus.gain.setTargetAtTime(audible?.55:0,ac.currentTime,.028);
   this.musicBus.gain.setTargetAtTime(this.music?(this.ride?.68:.34):0,ac.currentTime,.18);
@@ -142,6 +154,11 @@ export class Sound{
    v.gain.setValueAtTime(.0001,t);v.gain.exponentialRampToValueAtTime(gain,t+.007);
    v.gain.exponentialRampToValueAtTime(.0001,t+length);o.start(t);o.stop(t+length+.01)
   };
+  if(k==='sirena'||k==='pattuglia'){
+   const n=k==='sirena'?4:2;
+   for(let i=0;i<n;i++){const f=i%2?606:771;ping(f,f,.235,.085,.23*i,'triangle')}
+   return
+  }
   if(k==='bump'){this.burst(.31,720,.74);ping(145,30,.32,.55,0,'triangle');return}
   if(k==='turbo'){this.burst(.76,1630,.31);ping(98,480,.59,.22);return}
   if(k==='pass'||k==='dodge'||k==='curve'){

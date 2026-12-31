@@ -43,7 +43,7 @@ export class Effects{
  constructor(stage,config){
   this.stage=stage;this.config=config;
   this.particles=Array.from({length:stage.cpu?15:44},()=>({age:0}));
-  this.stream=new Stream(stage.scene,this.particles.length+80);
+  this.stream=new Stream(stage.scene,this.particles.length+105);
   this.random=rng(276);this.reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   this.reset()
  }
@@ -173,10 +173,49 @@ export class Effects{
     }
    }
   }
+  // Paint a return only on the last piece of a blind street. Unlike
+  // a barrier it doesn't cover a junction or obscure the waterfront.
+  const limit=r.boundary;
+  if(limit?.dead&&!limit.turning&&limit.m>1&&limit.m<52&&limit.exit.l>5.8&&(!r.goal||r.range>25)){
+   const e=limit.exit,side=limit.side;
+   const opacity=clamp(Math.min((52-limit.m)/10,(limit.m-1)/2),0,1);
+   const dot=(u,v,c)=>{
+    const x=e.a.x+e.dx*u-e.dz*v*side,z=e.a.z+e.dz*u+e.dx*v*side;
+    b.point(x,stage.Y(x,z)+.085,z,c,opacity)
+   };
+   for(const outline of [true,false]){
+    const c=outline?ink:gold,width=outline?.25:.14;
+    const arc=(a,w)=>dot(2.2-1.6*sin(a)*w,cos(a)*w,c);
+    for(let i=0;i<10;i++){
+     const a=i*Math.PI/10,n=(i+1)*Math.PI/10;
+     arc(a,.83+width);arc(n,.83+width);arc(n,.83-width);arc(a,.83-width)
+    }
+    for(const k of [-1,1]){
+     const l=.83*k;
+     dot(2.2,l-width,c);dot(2.2,l+width,c);dot(4.5,l+width,c);dot(4.5,l-width,c)
+    }
+    const w=outline?.76:.53;
+    dot(outline?5.76:5.48,-.83,c);dot(4.04,-.83+w,c);dot(4.04,-.83-w,c);dot(4.04,-.83-w,c)
+   }
+  }
+  // The stopwatch is optional and its line is independent of the GPS.
+  // Anyone approaching along the other legal lane can finish there too.
+  if(r.free&&r.waypoint?.finish&&r.left<100){
+   const {x,z,e}=r.waypoint;
+   const flag=(u,v,c)=>{
+    const X=x+e.dx*u-e.dz*v,Z=z+e.dz*u+e.dx*v;
+    b.point(X,stage.Y(X,Z)+.088,Z,c,.98)
+   };
+   const n=Math.min(14,Math.max(6,Math.round(e.w/.75))),w=e.w/n;
+   for(let j=0;j<n;j++)for(let row=0;row<2;row++){
+    const u=(row-1)*w,v=(j-n/2)*w,c=(j+row)%2?ink:light;
+    flag(u,v,c);flag(u+w,v,c);flag(u+w,v+w,c);flag(u,v+w,c)
+   }
+  }
   const turn=r.instr;
   // A short mark at the chosen junction only. It has no physical effect,
   // never fills an entire street and disappears with the GPS switch.
-  if(this.config.guide&&(r.goal||r.waypoint)&&turn&&turn.m<51&&
+  if((r.free?this.config.tourGuide:this.config.guide)&&(r.goal||r.waypoint)&&turn&&turn.m<51&&
      turn.m<r.left-10&&Math.abs(turn.angle)>.48&&Math.abs(turn.angle)<2.57){
    const exit=r.route.find(e=>e.a===turn.node);
    if(exit){

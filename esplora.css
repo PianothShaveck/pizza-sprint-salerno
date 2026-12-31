@@ -1,0 +1,148 @@
+/* Both rides are available from the first screen. */
+#launch{display:grid;grid-template-columns:auto auto auto;gap:14px 12px;bottom:calc(var(--bottom) + 10px)}
+#launch [data-act=options]{grid-area:1/3}
+#start,#explore{grid-column:2;min-width:clamp(170px,50vw,212px);padding-inline:13px;font-size:clamp(1.35rem,6.1vw,1.66rem)}
+#explore{grid-row:2;border-radius:40px;background:linear-gradient(#89fff0,#38e9d8);border:2px solid #ccfff2;color:#0c334b;font:1.28rem/1 Race;box-shadow:0 4px #0e928e,0 6px 0 2px #122342,0 10px 24px #08163552;height:46px}
+#explore svg{width:24px;height:24px}
+#place{top:auto;bottom:calc(100% + 6px);padding:4px 10px;background:#0b203ad9;border-radius:24px;font-size:.86rem}
+.disc.mini{width:44px;height:44px}
+[data-state=ride] #attrib{pointer-events:none}
+#hud.free #nav{cursor:pointer;pointer-events:auto}
+@media(min-aspect-ratio:117/100){
+ #launch{bottom:max(calc(var(--bottom) + 10px),7vh)}
+}
+@media(max-height:460px){
+ #launch{bottom:calc(var(--bottom) + 13px);row-gap:12px}
+ #launch .disc.large{width:45px;height:45px}
+ #start,#explore{min-width:158px;font-size:1.19rem;min-height:44px;padding:7px 12px}
+ #place{left:100%;bottom:0;transform:none;margin-left:10px}
+ #place span{max-width:23vw}
+ .brand{top:12%;font-size:min(9vw,15vh)}
+}
+@media(max-height:380px){
+ .brand{top:16%;font-size:13vh}
+ #launch{column-gap:9px}
+}
+@media(max-width:350px){#launch{column-gap:9px}#start,#explore{min-width:158px}}
+/* The map scrolls separately from its controls. Search results are native
+   buttons, usable with the on-screen keyboard as well as a mouse. */
+#card.tour{width:min(490px,100%);height:min(100%,800px);padding:12px;display:flex;flex-direction:column;overflow:hidden}
+#card.tour .title{margin:0 0 10px 5px}
+#card.tour h1{font-size:1.68rem}
+.tour #body{display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0;flex:1;gap:10px;position:relative}
+.tourMap{position:relative;min-height:0;min-width:0}
+#card.tour #atlas{width:100%;height:100%;touch-action:none;border-radius:17px}
+.tourZoom{position:absolute;inset:8px 8px auto auto;display:grid;grid-template-columns:repeat(2,42px);gap:4px}
+.tourZoom button,.tourSearch>button,.tourLookup>button,.tourStreet button{width:42px;height:42px;background:#0d243ff2;border:1px solid #ffffff5e;border-radius:13px;box-shadow:0 2px 6px #08203450;font:1.45rem/1 Nun}
+.tourZoom svg,.tourInfo svg,.tourToggles svg{width:21px;height:21px}
+.tourInfo{display:grid;min-width:0;gap:7px;grid-template-columns:minmax(0,1fr)}
+.tourSearch,.tourLookup,.tourStreet,.tourScroll,.tourActions,.tourToggles{display:flex;align-items:center;gap:7px;min-width:0}
+#card .tourScroll,#card .tourScroll button{touch-action:pan-x}
+.tourScroll{overflow:auto;scrollbar-width:none;mask-image:linear-gradient(to left,transparent,#000 5%);padding-right:14px}
+.tourScroll button{border:1px solid #7899ac59;border-radius:22px;background:#fff1;min-height:42px;padding:0 13px;white-space:nowrap;font-size:.89rem}
+.tourStreet{min-height:42px;padding-left:4px;line-height:1.12}
+.tourStreet span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.tourStreet svg{color:var(--yellow)}
+.tourToggles button,.tourActions button{flex:1;min-width:0;min-height:44px;padding:5px 8px;border-radius:14px;gap:6px;border:1px solid #ffffff47;background:#ffffff0b;font-size:.93rem}
+.tourToggles button{color:#bdced9}
+.tourToggles button:after{content:'';width:14px;height:14px;border:1px solid #899eb4;border-radius:50%}
+.tourToggles button[aria-pressed=true],.tourActions button[aria-pressed=true]{border-color:#6bf3d4;color:#96ffea;background:#184851}
+.tourToggles button[aria-pressed=true]:after{content:'✓';font:bold 12px/14px sans-serif;background:var(--aqua);border-color:transparent;color:var(--ink)}
+.pauseCard .tourToggles{margin:10px 0}
+.tourActions{padding:2px 0 5px}
+.tourActions button{min-height:47px;font:1.06rem/1.1 Race;border-radius:26px}
+.tourActions button:disabled{opacity:.55}
+.tourActions button:last-child{flex:1.32;color:var(--ink);background:linear-gradient(#ffe97a,#ffbe27);border:2px solid #fff4bb;box-shadow:0 4px #d97416;font-size:1.15rem}
+.tourActions button:only-child{font-size:1.38rem;text-transform:uppercase}
+.tourLookup{position:absolute;inset:0;background:#112940;z-index:3;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr);align-items:stretch}
+.tourLookup label{background:#fffe;color:#173146;display:flex;align-items:center;gap:8px;padding:4px 10px;border-radius:12px}
+#card .tourLookup input{user-select:text;touch-action:manipulation;min-width:0;color:#10243a;background:none;border:none;font:bold 16px Nun;width:100%;outline:0}
+.tourResults{overflow:auto;overscroll-behavior:contain;grid-column:1/3;min-height:0;padding:5px}
+.tourResults button{min-height:46px;width:100%;border-bottom:1px solid #fff2;justify-content:flex-start;text-align:left}
+@media(max-width:374px),(max-height:465px){
+ #card.tour{padding:9px}
+ .tourInfo,.tour #body{gap:4px}
+ #card.tour .title{margin-bottom:5px}
+ .tourActions button,.tourToggles button{padding-inline:4px;gap:4px;font-size:.88rem}
+ .tourActions button:last-child{font-size:1rem}
+ .tourActions button:only-child{font-size:1.25rem}
+ .tourStreet{font-size:.89rem}
+ .tourToggles svg,.tourActions svg{width:18px;height:18px}
+}
+@media(min-aspect-ratio:117/100){
+ #card.tour{width:min(880px,100%);height:min(100%,520px)}
+ .tour #body{grid-template-columns:minmax(0,1.24fr) minmax(240px,1fr);grid-template-rows:minmax(0,1fr);gap:11px}
+ .tourInfo{align-content:center;overflow:auto}
+}
+@media(max-height:320px){
+ #card.tour h1{font-size:1.31rem}
+ .tourZoom{grid-template-columns:repeat(2,39px)}
+ .tourZoom button{width:39px;height:39px}
+}
+@media(max-height:330px) and (max-width:510px){.tourInfo{align-content:start}}
+
+#explore{white-space:nowrap;gap:6px;padding-inline:9px}
+@media(max-width:350px){#explore{font-size:1.13rem}}
+#voice{position:absolute;top:0;left:0;z-index:1;width:48px;height:48px;background:var(--ink);border:2px solid #fff4bb;color:var(--yellow);will-change:transform}
+#voice svg{width:26px;height:26px}
+#voice:after{content:'';position:absolute;bottom:-6px;left:18px;border:6px solid transparent;border-top:7px solid #fff4bb;border-bottom:0}
+body.lookMode #hud{display:none}
+#panorama{position:absolute;inset:0;touch-action:none;cursor:grab}
+#panorama:active{cursor:grabbing}
+.lookTop,.lookBottom{position:absolute;display:flex;align-items:center;gap:10px}
+.lookTop{top:var(--top);left:var(--edge);right:var(--edge);justify-content:space-between}
+.lookBottom{bottom:calc(var(--bottom) + 10px);left:50%;transform:translateX(-50%)}
+#lookPlace,#printStatus{background:var(--glass);padding:8px 14px;border:1px solid #fff5;border-radius:22px;text-align:center;line-height:1.15;font-size:.95rem;text-wrap:balance}
+#panorama .disc{width:46px;height:46px}
+#panorama [data-look=photo]{width:61px;height:61px;border:4px solid #fff8cc;background:var(--yellow);color:var(--ink)}
+#panorama [data-look=photo] svg{width:31px;height:31px}
+#printStatus{position:absolute;top:26%;left:50%;transform:translateX(-50%);pointer-events:none}
+#printStatus:empty,#panorama.clear>*{display:none}
+#speech{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--bottom) + 90px);display:grid;grid-template-columns:1fr auto;gap:3px 14px;min-height:74px;width:min(360px,92vw);text-align:left;background:#102842f5;border:1px solid #fff9;border-radius:22px;box-shadow:0 6px 12px #11264144;padding:11px 15px;line-height:1.18}
+#speech small{color:var(--aqua);font-size:.84rem}
+#speech span{font-size:1.06rem}
+#speech svg{grid-row:1/3;grid-column:2;width:20px;color:var(--yellow)}
+@media(min-aspect-ratio:117/100){
+ .lookBottom{bottom:var(--bottom);left:auto;right:var(--edge);transform:none}
+ #speech{bottom:calc(var(--bottom) + 6px);left:var(--edge);transform:none;width:min(380px,100vw - 245px);min-height:60px;padding:8px 12px}
+ #speech span{font-size:.96rem}
+ #speech small{font-size:.78rem}
+}
+
+.tourResults button{gap:9px}
+.tourResults svg{flex-shrink:0;color:var(--aqua)}
+.tourResults small{margin-left:auto;white-space:nowrap;color:#c5ddea}
+#explore{white-space:nowrap}
+
+#hud.free #nav.streetOnly{min-height:38px;min-width:0;padding:7px 11px;gap:6px;border-radius:22px}
+#nav.streetOnly #meters{display:none}
+#nav.streetOnly #road{margin:0;font-size:.88rem;line-height:1.15}
+#nav.streetOnly #routeArrow svg{width:20px;height:20px}
+@media(max-width:360px),(max-height:450px){
+ #nav.streetOnly #road{font-size:.77rem}
+ #hud.free #nav.streetOnly{padding-inline:7px;gap:3px}
+}
+
+.tourStreet [data-tour=timed] svg{color:#b0d1f6}
+.tourStreet [data-tour=timed][aria-pressed=true]{background:var(--aqua)}
+.tourStreet [data-tour=timed][aria-pressed=true] svg{color:var(--ink)}
+.tourScroll [data-tour=personal]{color:var(--aqua);border-color:#65efd5;gap:7px}
+#hud.free #time{left:var(--edge);right:auto;transform:none;font-size:1.28rem}
+#hud.free #time svg{color:var(--aqua)}
+
+.trackInfo{display:grid;place-items:center;min-height:44px;background:#0823389e;border-radius:12px;padding:4px 6px;text-align:center;color:#c7fff6;font:1rem Bar}
+#again{position:absolute;top:var(--top);left:50%;transform:translateX(-50%);z-index:2;min-height:44px;border:2px solid #ffe3a3;border-radius:24px;padding:0 12px;color:var(--ink);background:var(--yellow);font:1.13rem Bar;gap:6px;box-shadow:0 3px #93511c}
+#again:after{content:"Riprova"}
+#again svg{width:20px;height:20px}
+@media(max-width:365px){#again{left:54%;padding-inline:9px}}
+
+.vedute{margin-top:8px;background:#d9f9ff0e;border-radius:16px;padding:0 10px}
+.vedute summary{display:flex;align-items:center;gap:8px;min-height:48px;cursor:pointer;font:1.04rem Bar}
+.vedute summary::after{content:'＋';color:#fff}
+.vedute[open] summary::after{content:'−'}
+.vedute summary svg{width:24px;height:24px;color:var(--aqua)}
+.vedute summary b{margin-left:auto;color:var(--yellow)}
+.vedute p,.vedute button small{display:block;color:#ceebff;font-size:.85rem;line-height:1.13}
+.vedute button small{margin-top:4px}
+.vedute[open]{padding-bottom:8px}
+#panorama [data-look=photo].framed,#hud.free #right .viewpoint{color:#152741;background:var(--aqua);box-shadow:0 0 0 3px #fff}
