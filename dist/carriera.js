@@ -1,4 +1,4 @@
-import {skills} from './specialita.js';
+import {skills,slalomAction} from './specialita.js';
 export {skills};
 
 // Save v1 is kept so the original wallet, stars and upgrades survive.
@@ -68,7 +68,7 @@ export function train(cfg,r,k,value){
   if(s.key==='assetto')earned=r.damage===0;
   if(s.key==='recupero')earned=r.range<=bikes[cfg.bike].stopTarget
  }else if(k==='collect'){
-  if(s.key==='slalom')earned=value.kind==='dodge';
+  if(s.key==='slalom')earned=slalomAction(value.kind);
   if(s.key==='scia')earned=value.kind==='pass';
   // Reward each pair. A six-action streak is worth as much progress
   // as three short ones, so breaking a streak on purpose never helps.
@@ -102,7 +102,7 @@ export function restore(raw){
  cfg.tune=cfg.tune.map((_,i)=>int(old.tune?.[i],3));
  for(const key of ['best','wins','stars']){
   for(const [id,n] of Object.entries(old[key]||{})){
-   if(/^(?:[0-6]|p\d{1,3})$/.test(id))cfg[key][id]=int(n,key==='stars'?3:1e9)
+   if(/^(?:t?[0-6]|p\d{1,3})$/.test(id))cfg[key][id]=int(n,key==='stars'?3:1e9)
   }
  }
  for(const [id,n] of Object.entries(old.visits||{})){

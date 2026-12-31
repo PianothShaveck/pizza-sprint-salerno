@@ -22,7 +22,7 @@ function start(id,installed,zone=0){
 
 // Drive the same opening stretch with and without each kit. The controlled
 // obstacle sequence gives reproducible inputs at the two lane changes.
-function seafront(id,installed,stop=18,earlyBoost=false){
+function seafront(id,installed,stop=18,earlyBoost=false,saveCharge=false){
  start(id,installed)
  const controls=new Controls(),taps=[[55,'left'],[110,'right']]
  let turbo=0,window=0,loss=0,boosted=0
@@ -46,7 +46,7 @@ function seafront(id,installed,stop=18,earlyBoost=false){
    controls.up(1)
   }
   const ready=id===5&&(earlyBoost?r.odometer>=105:r.chain>=2)||id===4&&r.range<90
-  if(!turbo&&ready&&r.turbo())turbo=r.boost
+  if(!turbo&&ready&&!saveCharge&&r.turbo())turbo=r.boost
   if(r.boost)boosted++
   const brake=r.range<stop||id===0&&i>0&&i<21*60
   const prior=r.crashes,speed=r.v
@@ -71,6 +71,32 @@ assert.equal(seafront(1,false).window,7)
 assert.equal(seafront(1,true).window,12)
 assert.equal(events.filter(x=>x.skill==='Slalom').length,2)
 assert.equal(r.chainWindow,7)
+
+// Resume a save stuck at three dodges. At Casa Manzo a real bend, even
+// without a roadside obstacle, can finish training on the same chassis.
+const lemon=restore('{"stars":{"0":3},"bike":1,"mastery":{"slalom":3},"bank":1350}')
+for(const kind of ['bonus','pass','yield','turbo'])train(lemon,{},'collect',{kind})
+for(const state of [{free:true},{stock:true}])train(lemon,state,'collect',{kind:'curve'})
+assert.equal(lemon.mastery.slalom,3)
+function bend(){
+ const driver=new Driver()
+ let action,learned
+ const ride=new Ride(net,ground,(kind,value)=>{
+  if(kind!=='collect')return
+  learned=train(lemon,ride,kind,value)
+  if(value.kind==='curve')action=value
+ })
+ ride.setup=bikes[1];ride.skill=activeSkill(lemon)
+ ride.random=rng(2346);ride.intro=false;ride.reset(6)
+ for(let i=0;i<45*10&&!action;i++)ride.step(1/45,driver.input(ride))
+ assert(action&&ride.curves===1&&!ride.dodges&&!ride.crashes)
+ assert.equal(ride.chainLimit,7)
+ return {learned,window:ride.chainWindow,skill:action.skill}
+}
+assert.deepEqual(bend(),{learned:'Slalom',window:7,skill:null})
+assert(buySkill(lemon))
+assert.deepEqual(restore(JSON.stringify(lemon)),lemon)
+assert.deepEqual(bend(),{learned:null,window:12,skill:'Slalom'})
 const hit=seafront(3,false),protectedHit=seafront(3,true)
 assert(hit.loss>0&&Math.abs(protectedHit.loss-hit.loss*.5)<.01)
 assert.equal(hit.grade,protectedHit.grade)
@@ -83,6 +109,27 @@ assert(perfect.stop<=6&&early.stop>6)
 assert.equal(perfect.skill,'Recupero')
 assert.equal(perfect.next,1)
 assert(early.next<.8&&ordinary.next<.8)
+// At full charge the regular departure bonus is wasted. A precise stop
+// still leaves one reserve, available only on the next leg's first boost.
+const full=seafront(4,true,14,false,true)
+assert.equal(full.skill,'Recupero')
+assert(r.turbo())
+assert.equal(r.charge,.25)
+r.step(1/60,{brake:true})
+r.credit('turbo')
+assert(r.turbo())
+assert.equal(r.charge,0)
+seafront(4,true,14)
+start(4,true)
+assert(r.turbo())
+assert.equal(r.charge,0)
+const missed={skill:'recupero',setup:bikes[4],done:1,range:6,charge:1}
+assert.equal(dropSkill(missed),'Recupero')
+missed.done=2;missed.range=6.01
+assert.equal(dropSkill(missed),null)
+missed.charge=0
+turboSeconds(missed)
+assert.equal(missed.charge,0)
 assert.equal(seafront(5,false).turbo,2.55)
 assert.equal(seafront(5,true).turbo,3.8)
 const rolling=seafront(5,true,18,true)

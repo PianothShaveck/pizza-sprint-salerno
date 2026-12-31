@@ -144,7 +144,8 @@ export class Ride{
  constructor(net,ground,emit=()=>{}){
   this.net=net;this.ground=ground;this.emit=emit;this.assist=true;this.tune=[0,0,0,0];this.serial=0;this.reset(0)
  }
- reset(id,free=false,origin=null,order=null){
+ reset(id,free=false,origin=null,order=null,bundle=null){
+  this.bundle=!free&&bundle?{...bundle,hot:0}:null;
   Object.assign(this,{finished:false,maxi:null,zone:id,free,done:0,money:0,pts:0,odometer:0,seconds:0,signalWait:0,move:false,cool:0,stun:0,park:0,hold:0,roll:0,v:0,steer:0,lean:0,cars:[],crashes:0,fares:0,tips:0,fees:0,encounter:null,bill:null,bonus:0,bag:0,chain:0,passes:0,charge:1,boost:0,events:[],cell:null,prevWorld:null,waypoint:null,trail:[],hint:null,expired:0,bruises:0,drift:0});
   this.sinceWarp=0;
   this.trios=0;this.chainLimit=7;this.chainTime=this.bestChain=this.dodges=this.curves=0;
@@ -171,7 +172,7 @@ export class Ride{
  begin(p){
   this.boundary=null;
   this.tourPlan=null;
-  if(this.done===1&&this.offerDouble&&!this.free){
+  if(this.done===1&&this.offerDouble&&!this.free&&!this.bundle){
    this.duo=twoDoors(this.net,this.stops);
    if(this.duo)this.duo.start=this.seconds
   }else if(this.done===2&&this.duo)this.duo.alt=null;
@@ -184,11 +185,12 @@ export class Ride{
    Object.assign(this,along(this.e,this.s,this.e.lane));this.pose(0)
   }
   this.distance();this.initial=this.left;
-  this.limit=deliveryLimit(this);
+  this.limit=this.bundle?.limit??deliveryLimit(this);
   if(this.duo?.alt){
    this.initial=this.duo.fareMetres
   }
-  this.time=this.limit;this.damage=0;this.park=0;this.move=false;this.bag=0;
+  if(!this.bundle||!this.done){this.time=this.limit;this.damage=0}
+  this.park=0;this.move=false;this.bag=0;
   if(this.maxi)loadStack(this);
   this.slide=this.kick=this.scrape=0;this.pulling=false;
   this.charge=min(1,this.charge+.48);this.boost=0;this.steer=0;this.hint=null;
@@ -197,6 +199,15 @@ export class Ride{
   this.populate(true);
   Object.assign(this,newOrder(this));
   if(this.duo)this.job=doubleJob(this);
+  if(this.bundle){
+   const b=this.bundle;
+   if(!this.done&&b.order[0]===b.urgent){
+    this.job={kind:'express',label:'Calda ≥85%',prize:400,help:'Porta la prima pizza con almeno 85% di qualità.'};
+    this.customer.order='Diavola'
+   }else{
+    this.job.startTime=this.time;this.job.startDamage=this.damage
+   }
+  }
   if(this.job)this.assigned.push(this.job.kind);
   this.bay=parkingBay(this);
   // Pin both kerbside bays to the physical streets before any change
@@ -1119,13 +1130,17 @@ export class Ride{
   if(this.maxi)bill.maxi=!this.maxi.lost;
   this.bill=bill;this.bonus+=bill.bonus;
   this.fares+=bill.fare;this.tips+=bill.tip;this.fees+=bill.fee;this.money+=bill.net;
+  if(this.bundle&&bill.hot)this.bundle.hot++;
   if(bill.extra)this.jobsWon++;
   this.pts+=bill.quality;this.done++;this.hold=HANDOFF;
   const skill=dropSkill(this);if(skill)bill.skill=skill;
   this.emit('drop',bill);return true
  }
  // Parking alternatives and the final scoreboard use the same thresholds.
- rating(points,request){return points>=273&&this.crashes<=1&&request?3:points>=216?2:1}
+ rating(points,request,hot=this.bundle?.hot){
+  if(this.bundle)return hot===3?3:hot>=2?2:1;
+  return points>=273&&this.crashes<=1&&request?3:points>=216&&this.crashes<=4?2:1
+ }
  get stars(){return this.done<3?0:this.rating(this.pts,this.jobsWon)}
 }
 

@@ -111,8 +111,9 @@ function achieved(r,time){
  const j=r.job;
  switch(j?.kind){
   case 'double':return r.done===2&&bonusTime(r,time)>=0;
-  case 'clean':return r.damage===0;
-  case 'time':return r.limit-time<=j.deadline+1e-8;
+  case 'express':return quality(r,time)>=HOT_QUALITY;
+  case 'clean':return r.damage===(j.startDamage??0);
+  case 'time':return (j.startTime??r.limit)-time<=j.deadline+1e-8;
   case 'pass':return r.passes-j.start>=j.target;
   case 'dodge':return r.dodges-j.start>=j.target;
   case 'precision':return r.range<=j.target;
@@ -132,10 +133,10 @@ export function objective(r){
  if(r.bill)return {state:r.bill.extra?'won':'lost',text:j.label};
  const ok=achieved(r,r.time);
  let state='active',text=j.label;
- if(j.kind==='time')text='Sprint '+Math.max(0,Math.ceil(j.deadline-(r.limit-r.time)))+' s';
+ if(j.kind==='time')text='Sprint '+Math.max(0,Math.ceil(j.deadline-((j.startTime??r.limit)-r.time)))+' s';
  if(j.kind==='turbo'&&j.progress>0&&!ok)text='Turbo '+Math.floor(j.progress)+'/45 m';
  if(j.kind==='precision'&&r.range<=STOP_RADIUS)text=ok?'Stop qui!':'Ancora '+Math.ceil(r.range-j.target)+' m';
- if(j.kind==='time'||j.kind==='clean'){
+ if(j.kind==='time'||j.kind==='clean'||j.kind==='express'){
   if(!ok)state='lost'
  }else if(j.kind!=='precision'&&ok)state='won';
  return {state,text}

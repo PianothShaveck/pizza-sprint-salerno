@@ -3,14 +3,14 @@
 export const skills=[
  {key:'termico',name:'Termico',goal:'Pizze calde ≥85%',target:4,cost:950,
   effect:'−35% raffreddamento'},
- {key:'slalom',name:'Slalom',goal:'Schivate in turno',target:4,cost:1350,
-  effect:'Schivata → serie di 12 s'},
+ {key:'slalom',name:'Slalom',goal:'Schivate o curve pulite',target:4,cost:1350,
+  effect:'Curva o schivata → serie di 12 s'},
  {key:'scia',name:'Risucchio',goal:'Sorpassi in turno',target:4,cost:1650,
   effect:'Sorpasso +30% turbo · 100% in scia'},
  {key:'assetto',name:'Assetto',goal:'Consegne senza urti',target:3,cost:1950,
   effect:'−50% velocità persa negli urti'},
  {key:'recupero',name:'Recupero',goal:'Arrivi precisi',target:3,cost:1350,
-  effect:'Stop entro 6 m → turbo carico'},
+  effect:'Entro 6 m → pieno, il 1° turbo lascia 25%'},
  {key:'cometa',name:'Cometa',goal:'Serie ×2, ×4…',target:3,cost:2250,
   effect:'Da ×2 il turbo dura 3,8 s'}
 ];
@@ -20,6 +20,12 @@ export const impactScale=r=>r.skill==='assetto'?.5:1;
 const cometSeconds=3.8;
 const normalTurbo=r=>r.setup?.turbo??1.95;
 export function turboSeconds(r){
+ // Ride.turbo has just spent the charge. The reserve survives only the
+ // first launch after this delivery. A restart always starts at done=0.
+ if(r.reserveLeg){
+  if(r.skill==='recupero'&&r.reserveLeg===r.done)r.charge=.25;
+  r.reserveLeg=0
+ }
  // Record this on ignition, not on the scooter. A later turbo on the
  // same model can qualify again, resetting the flag on every launch.
  r.cometBoost=r.skill==='cometa'&&r.chain>=2&&r.chainTime>0;
@@ -29,14 +35,18 @@ export function turboSeconds(r){
 // before the rider has bought the regenerative kit.
 export const preciseStop=r=>r.free?0:r.job?.kind==='precision'?r.job.target:r.setup?.stopTarget??0;
 
+// Both are manoeuvres already verified by Ride. A clean corner needs
+// a steady exit and can be earned only once per junction in a shift.
+export const slalomAction=kind=>kind==='dodge'||kind==='curve';
+
 // Called after the ordinary reward. A coin or traffic light cannot
-// extend a series or cancel the previous dodge's longer window.
+// extend a series or cancel the previous manoeuvre's longer window.
 export function creditSkill(r,kind,drafted){
  if(kind!=='pass'&&kind!=='curve'&&kind!=='dodge')return null;
  // The steering check for a pass still needs a recent gesture.
  // Only the visible series timer gets the five additional seconds.
  r.chainWindow=r.chainLimit;
- if(r.skill==='slalom'&&kind==='dodge'){
+ if(r.skill==='slalom'&&slalomAction(kind)){
   r.chainTime=r.chainWindow=12;
   return 'Slalom'
  }
@@ -55,8 +65,12 @@ export function creditSkill(r,kind,drafted){
 }
 
 export function dropSkill(r){
- if(r.skill==='recupero'&&r.done<3&&r.range<=preciseStop(r)&&r.charge<.99){
+ // Normal departure already adds 48%. Preserve a benefit for an accurate
+ // stop even with a full gauge, without stacking unused reserves.
+ r.reserveLeg=0;
+ if(r.skill==='recupero'&&r.done>0&&r.done<3&&r.range<=preciseStop(r)){
   r.charge=1;
+  r.reserveLeg=r.done;
   return 'Recupero'
  }
  return null
