@@ -187,3 +187,17 @@ await legacy.click()
 assert.equal(removed,2);assert.equal(registered,1)
 assert.deepEqual([...storage.keys()],[other,prefix+'unrelated'])
 console.log('Errore persistente, attesa di altre schede, worker estraneo e rimozione v3 OK')
+
+// Use the generated entry document so stale camera scripts, missing
+// nested imports and broken offline aliases fail before publication.
+release=source('index.html')
+const {imports}=JSON.parse(release.match(/<script type="importmap">(.*?)<\/script>/)[1])
+const versioned=worker(release)
+await versioned.fire('install')
+for(const name of ['gioco.js','sguardo.js','scena.js']){
+ const hash=createHash('sha256').update(source(name)).digest('hex').slice(0,16)
+ assert.equal(imports['./'+name],'./'+name+'?ps='+hash)
+}
+assert(release.includes("import('"+imports['./gioco.js']+"')"))
+assert.equal(await (await versioned.get(imports['./gioco.js'].slice(2),'cors')).text(),release)
+assert.equal(versioned.get('gioco.js?ps=0000000000000000','cors'),undefined)

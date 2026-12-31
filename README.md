@@ -79,7 +79,7 @@ node test/specialita.mjs --scoperte
 node test/specialita.mjs --esteso
 ```
 
-Prima di pubblicare una modifica esegui `node tools/offline.mjs` per aggiornare la lista e la versione della copia locale. `node tools/offline.mjs --check` verifica che corrisponda ai file attuali. Su GitHub Pages il ramo `gh-pages` contiene la radice di `dist/`. Conserva gli import relativi e i file delle licenze. Dopo la pubblicazione, dalla versione distribuita, `node tools/verifica-pages.mjs` controlla la home, ogni file pubblico e il tipo MIME dei moduli JavaScript sul sito GitHub Pages del progetto. Il controllo richiede una connessione e termina con errore se il sito serve una versione differente.
+Prima di pubblicare una modifica esegui `node tools/offline.mjs` per aggiornare gli indirizzi dei moduli JavaScript e dei fogli di stile in `dist/index.html`, oltre alla copia offline. Ogni file modificato riceve un nuovo indirizzo, così il browser può riutilizzare i file rimasti uguali. `node tools/offline.mjs --check` verifica che corrisponda ai file attuali. Su GitHub Pages il ramo `gh-pages` contiene la radice di `dist/`. Conserva gli import relativi e i file delle licenze. Dopo la pubblicazione, dalla versione distribuita, `node tools/verifica-pages.mjs` controlla la home, ogni file pubblico e il tipo MIME dei moduli JavaScript sul sito GitHub Pages del progetto. Il controllo richiede una connessione e termina con errore se il sito serve una versione differente.
 
 ## Dati e licenze
 
