@@ -13,8 +13,8 @@ export class StopZone {
    polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
   this.mesh=new T.Mesh(geo,mat);this.mesh.renderOrder=-2
  }
- prepare(goal,net,precision){
-  this.goal=goal;this.precision=precision;
+ prepare(goal,net,precision,bay){
+  this.goal=goal;this.precision=precision;this.bay=bay;
   const cx=Math.round(goal.x/4)*4,cz=Math.round(goal.z/4)*4;
   const {geometry:g,material:m}=this.mesh,a=g.attributes.position;
   for(let i=0;i<a.count;i++)a.setY(i,this.Y(cx+a.getX(i),cz+a.getZ(i))+.026);
@@ -32,8 +32,8 @@ export class StopZone {
   }
   c.save();
   c.beginPath();c.arc(goal.x,goal.z,this.radius,0,2*PI);c.clip();
-  c.fillStyle='#fff5';c.fillRect(cx-16,cz-16,32,32);
-  c.strokeStyle='#fff';
+  c.fillStyle=bay?'#ffd13955':'#fff5';c.fillRect(cx-16,cz-16,32,32);
+  c.strokeStyle=bay?'#ffd139':'#fff';
   for(let i=0;i<2;i++){
    c.beginPath();c.arc(goal.x,goal.z,this.radius-(i?.95:.2),0,2*PI);
    c.lineWidth=i?.48:.4;c.setLineDash(i?[.55,.47]:[]);c.stroke()
@@ -42,6 +42,15 @@ export class StopZone {
    c.beginPath();c.arc(goal.x,goal.z,precision-.18,0,2*PI);
    c.setLineDash([]);c.lineWidth=.36;c.stroke();c.fillStyle='#fff6';c.fill()
   }
+  if(bay){
+   c.translate(bay.x,bay.z);c.rotate(bay.dir);c.setLineDash([]);
+   const w=bay.width,h=bay.half;
+   c.fillStyle='#0070dd';c.fillRect(-w,-h,2*w,2*h);
+   c.strokeStyle='#ebfeff';c.lineWidth=.14;
+   c.strokeRect(-w+.07,-h+.07,2*w-.14,2*h-.14);
+   c.scale(1,1.65);c.fillStyle='#fff';c.font='bold 1.8px sans-serif';
+   c.textAlign='center';c.textBaseline='middle';c.fillText('P',0,0)
+  }
   c.restore();c.resetTransform();c.globalCompositeOperation='destination-in';
   c.drawImage(k.canvas,0,0);c.globalCompositeOperation='source-over';m.map.needsUpdate=true;
  }
@@ -49,10 +58,10 @@ export class StopZone {
   this.mesh.visible=visible;
   if(!visible)return;
   const precision=r.job?.kind==='precision'?r.job.target:0;
-  if(r.goal!==this.goal||precision!==this.precision)this.prepare(r.goal,r.net,precision);
+  if(r.goal!==this.goal||precision!==this.precision||r.bay!==this.bay)this.prepare(r.goal,r.net,precision,r.bay);
   const m=this.mesh.material;
   const ready=r.range<=(precision||this.radius)&&r.v<1.6;
-  m.color.set(ready?0x55ffb9:0xffd139);m.opacity=ready?1:.92+.08*sin(t*5)
+  m.color.set(r.bay?0xffffff:ready?0x55ffb9:0xffd139);m.opacity=ready?1:.92+.08*sin(t*5)
  }
 }
 
@@ -72,9 +81,10 @@ export function meetingSpot(r,city){
     const u=x-e.a.x,v=z-e.a.z,s=clamp(e.dx*u+e.dz*v,0,e.l);
     gap=Math.min(gap,Math.hypot(u-e.dx*s,v-e.dz*s)-e.w/2)
    }
-   const cost=(gap<.32?7-gap:0)+shift+Math.abs(along-1.32)*.86+(side<0?.16:0);
+   const blocked=city.curbBlocked(x,z);
+   const cost=(gap<.32?7-gap:0)+(blocked?9:0)+shift+Math.abs(along-1.32)*.86+(side<0?.16:0);
    if(cost<score){score=cost;best={side,along,shift}}
-   if(gap>=.32)break
+   if(gap>=.32&&!blocked)break
   }
  }
  return best||{side:1,along:1.32,shift:1.06}

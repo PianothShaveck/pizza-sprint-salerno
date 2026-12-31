@@ -1,11 +1,13 @@
 import {Imprevisti} from './imprevisti.js'
 import * as T from './three.module.js'
-import {creaScooter,creaAuto} from './veicoli.js'
+import {creaScooter} from './veicoli.js'
+import {creaMezzo,aggiornaMezzo} from './mezzi.js'
 import {creaParcheggiatore} from './parcheggio.js'
 import {City} from './citta.js'
 import {Batch,sky,tela,texture} from './forme.js'
 import {mix,sin,cos,min,max,dist,PI,wrap,clamp,HANDOFF,STOP_RADIUS} from './corsa.js'
 import {StopZone,customer,frameExchange,meetingSpot} from './consegna.js'
+import {Gulls} from './golfo.js'
 const palette=[0xf1dfbc,0xc34037,0x3569ab,0xcbd6da,0x20465f,0xe89e33,0x7bb8ab];
 function target(){
  let c=tela(192);c.fillStyle='#ff4737';c.strokeStyle='#fffbeb';c.lineWidth=7;
@@ -32,7 +34,7 @@ export class Stage{
   this.sun=sun;this.hem=new T.HemisphereLight(0xfafaff,0xf6e3de,2.1);scene.add(this.hem,sun);
   this.city=new City(scene,map,Y,this.cpu);this.city.update(r,true);
   this.bike=creaScooter();scene.add(this.bike);
-  this.carCache=palette.map(()=>[]);this.cars=new Map;this.obstacles=new Imprevisti(scene,Y,this.cpu);
+  this.carCache=new Map;this.cars=new Map;this.obstacles=new Imprevisti(scene,Y,this.cpu);
   this.sign=target();scene.add(this.sign);
   this.customers=[];
   this.man=creaParcheggiatore();scene.add(this.man);
@@ -41,15 +43,7 @@ export class Stage{
   this.pizza=pack.mesh();scene.add(this.pizza);
 
   this.zoneMark=new StopZone(Y,STOP_RADIUS);scene.add(this.zoneMark.mesh);
-  let birds=new Batch;
-  for(let i=0;i<8;i++){
-   let x=Math.sin(9*i)*12+i*1.6,y=sin(i*13.4)*2+3,z=i*2.35;
-   for(let s of [-1,1]){
-    birds.tri([x,y,z],[x+.67*s,y+.26,z],[x,y,z+.28],0x405775);
-    birds.tri([x+.67*s,y+.26,z],[x+1.11*s,y+.13,z],[x+s*.43,y+.22,z+.1],0x405775)
-   }
-  }
-  this.birds=birds.mesh();scene.add(this.birds)
+  this.birds=new Gulls(map.coast,this.cpu);scene.add(this.birds.mesh)
  }
  light(dusk){
   this.dusk=!!dusk;
@@ -86,7 +80,7 @@ export class Stage{
   this.shake=max(0,this.shake-dt*1.5);
   let clear=this.city.clearance(r.x,r.z,-forward,-front,distCam+.6)-.55;
   let desired=max(1.25,min(distCam,clear));
-  this.offset=this.offset===undefined||home?distCam:min(desired,mix(this.offset,desired,min(1,dt*4)));
+  this.offset=home?distCam:this.offset===undefined?desired:min(desired,mix(this.offset,desired,min(1,dt*4)));
   if(!home){
    let ratio=this.offset/distCam;
    height=height*(.73+.27*ratio);distCam=this.offset
@@ -103,13 +97,21 @@ export class Stage{
   bike.rotation.set(this.pitch,-hd-r.steer*.075,-r.roll*.87,'YXZ');
   bike.children[0].rotation.z=r.roll*.87;
   bike.userData.animate(dt,r.v,clamp(r.roll*1.7,-1,1),braking,t);
-  this.birds.position.set(r.x+forward*61+cos(t*.115)*23,12+r.y+sin(t*.7),r.z+front*55+18);
-  for(let [c,m] of this.cars)if(!r.cars.includes(c)){this.scene.remove(m);this.carCache[c.color].push(m);this.cars.delete(c)}
+  this.birds.animate(t,r);this.city.boats.position.y=.095*sin(t*1.53);
+  for(let [c,m] of this.cars)if(!r.cars.includes(c)){this.scene.remove(m);this.carCache.get(m.userData.pool).push(m);this.cars.delete(c)}
   for(let c of r.cars){
    let car=this.cars.get(c);
-   if(!car){car=this.carCache[c.color].pop()||creaAuto(palette[c.color],c.color%2);this.scene.add(car);this.cars.set(c,car)}
-   car.visible=(!(r.encounter||r.hold>0)||dist(c,r)>8)&&dist(c,r)<(this.cpu?83:168);
-   if(!car.visible)continue;
+
+   const distance=dist(c,r),visible=(!(r.encounter||r.hold>0)||distance>8)&&distance<(this.cpu?83:168);
+   if(!visible){if(car)car.visible=false;continue}
+   if(!car){
+    const type=c.type||'auto',pool=type+c.color;
+    if(!this.carCache.has(pool))this.carCache.set(pool,[]);
+    car=this.carCache.get(pool).pop()||creaMezzo(type,palette[c.color],c.color%2);
+    car.userData.pool=pool;this.scene.add(car);this.cars.set(c,car)
+   }
+   car.visible=true;
+   aggiornaMezzo(car,c,this.dusk,t);
    car.position.set(c.x,Y(c.x,c.z)+.04,c.z);
    car.rotation.set(clamp((Y(c.x+sin(c.dir)*2,c.z-cos(c.dir)*2)-Y(c.x-sin(c.dir)*2,c.z+cos(c.dir)*2))*.25,-.27,.27),-c.dir,0,'YXZ')
   }

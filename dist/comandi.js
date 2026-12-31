@@ -26,9 +26,16 @@ export class Controls{
   this.keys.set(code,codes[code]);this.press(codes[code])
  }
  keyUp(code){this.keys.delete(code)}
- down(id,key,x){
+ down(id,key,x,y=0){
   this.press(key);
-  this.fingers.set(id,{key,x,steer:0})
+  this.fingers.set(id,{key,x,y,steer:0,boosted:false})
+ }
+ swipe(id,x,y){
+  const p=this.fingers.get(id);
+  if(!p||p.key!=='gas'||p.boosted)return false;
+  const up=p.y-y;
+  if(up<49||Math.abs(x-p.x)>up*.62)return false;
+  p.boosted=true;return true
  }
  move(id,over,x,oneHand=false){
   const touch=this.fingers.get(id);

@@ -6,7 +6,7 @@ const pi=Math.PI, V=THREE.Vector3, e=(x=0,y=0,z=0)=>new THREE.Euler(x,y,z);
 const chrom=0xd6e0e5, shine=0xfff8de, ink=0x18202d, tire=0x222534, rubber=0x343542;
 const red=0xee3028, darkRed=0x9b1920, melon=0xff5940, amber=0xffac20;
 const flat=new THREE.MeshLambertMaterial({vertexColors:true});
-function batch(){
+export function batch(){
   const p=[],n=[],c=[],i=[];
   function add(g,color,x=0,y=0,z=0,rot) {
     if(rot) g.applyQuaternion(rot.isQuaternion?rot:new THREE.Quaternion().setFromEuler(rot));
@@ -67,7 +67,7 @@ function batch(){
   return {add,box,oval,rod,torus,skin,panel,finish};
 }
 const shadeMat=new THREE.MeshBasicMaterial({transparent:true,vertexColors:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
-function shade(rx,rz,z) {
+export function shade(rx,rz,z) {
   const p=[],c=[],i=[],m=16;
   for(const [f,a] of [[.035,.52],[.53,.39],[.82,.20],[1,0]]){
     const base=p.length/3;
@@ -266,6 +266,7 @@ export function creaScooter(){
   b.rod(skin,[0,1.325,-.086],[0,1.508,-.141],.077,.083,12);
   b.rod(darkRed,[0,1.333,-.091],[0,1.407,-.118],.122,.115,16);
   b.torus(melon,0,1.395,-.111,.108,.021,e(pi*.47));
+  const forearms=batch();
   for(const s of [-1,1]){
     const a=[s*.2,1.281,-.042],j=[s*.317,1.057,-.163],w=[s*.299,1.027,-.368];
     b.oval(teal,...a,.09,.092,.093);
@@ -273,12 +274,12 @@ export function creaScooter(){
     b.rod(sea,[s*.219,1.244,-.062],[s*.229,1.225,-.072],.09,.089,12);
     b.rod(0xffd06a,[s*.232,1.219,-.075],[s*.238,1.208,-.0815],.089,.088,12);
     b.oval(shadow,...j,.075,.076,.08);
-    b.rod(teal,j,w,.076,.055,12);
-    b.rod(shadow,[s*.301,1.032,-.343],[s*.297,1.02,-.39],.057,.05,12);
-    b.rod(ink,[s*.298,1.024,-.366],[s*.29,1.013,-.421],.041,.051,10);
-    b.oval(ink,s*.287,1.009,-.441,.061,.048,.057);
-    b.oval(0x40525b,s*.293,1.044,-.444,.051,.014,.032);
-    b.oval(ink,s*.245,1.002,-.419,.026,.024,.044);
+    forearms.rod(teal,j,w,.076,.055,12);
+    forearms.rod(shadow,[s*.301,1.032,-.343],[s*.297,1.02,-.39],.057,.05,12);
+    forearms.rod(ink,[s*.298,1.024,-.366],[s*.29,1.013,-.421],.041,.051,10);
+    forearms.oval(ink,s*.287,1.009,-.441,.061,.048,.057);
+    forearms.oval(0x40525b,s*.293,1.044,-.444,.051,.014,.032);
+    forearms.oval(ink,s*.245,1.002,-.419,.026,.024,.044);
   }
   // The head pivots independently at the neck.
   const h=batch(),headPivot=new THREE.Group();
@@ -327,11 +328,48 @@ export function creaScooter(){
   fork.position.z+=.143;
   fork.add(front,steering);
   group.add(shade(.565,1.22,.04),b.finish(),rear,lamp,fork,headPivot);
-  let turn=0,stopping=false;
+  // Skin the forearms between the fixed elbows and the moving grips.
+  // Only the small arm buffer is dynamic. The body stays in one batch.
+  const sleeves=forearms.finish();
+  group.add(sleeves);
+  const position=sleeves.geometry.attributes.position,rest=position.array.slice();
+  position.setUsage(THREE.DynamicDrawUsage);
+  const swatches=[red,darkRed,melon,teal,sea,shadow,helmet,gold];
+  const meshColors=[];
+  group.traverse(mesh=>{
+    const col=mesh.geometry?.attributes.color;
+    if(!col||col.itemSize!==3)return;
+    const assignments=[],sample=new THREE.Color();
+    for(let i=0;i<col.count;i++){
+      const index=swatches.indexOf(sample.fromBufferAttribute(col,i).getHex());
+      if(index!==-1)assignments.push([i,index])
+    }
+    if(assignments.length)meshColors.push({col,assignments})
+  });
+  group.userData.paint=palette=>{
+    const colors=palette.map(hex=>new THREE.Color(hex));
+    for(const {col,assignments} of meshColors){
+      for(const [vertex,index] of assignments){
+        const {r,g,b}=colors[index];col.setXYZ(vertex,r,g,b)
+      }
+      col.needsUpdate=true
+    }
+  };
+  let turn=0,stopping=false,lastFork=0;
   group.userData.animate=(dt,speed,steer,brake,time=0)=>{
     turn+=(THREE.MathUtils.clamp(steer||0,-1,1)-turn)*(1-Math.exp(-dt*13));
     front.rotation.x=rear.rotation.x=(rear.rotation.x-speed*dt/.245)%(2*pi);
     fork.rotation.y=-turn*(.148-.068*Math.min(Math.abs(speed)/12,1));
+    if(Math.abs(fork.rotation.y-lastFork)>.0005){
+      lastFork=fork.rotation.y;
+      const s=Math.sin(lastFork),c=Math.cos(lastFork)-1;
+      for(let j=0;j<rest.length;j+=3){
+        const x=rest[j],z=rest[j+2],arm=THREE.MathUtils.clamp((-z-.176)/.195,0,1);
+        position.array[j]=x+(x*c+(z-fork.position.z)*s)*arm;
+        position.array[j+2]=z+((z-fork.position.z)*c-x*s)*arm
+      }
+      position.needsUpdate=true
+    }
     headPivot.rotation.y=-turn*.19+.016*Math.sin(time*1.72);
     headPivot.rotation.z=-turn*.052;
     headPivot.rotation.x=(brake?-.052:0)+.012*Math.sin(1.48*time);

@@ -358,3 +358,57 @@ h1{font:1.95rem/1.15 Race;letter-spacing:-.025em;margin:0}p{margin:8px 0 12px;li
  #quality:not(:empty){padding-left:2px}
  #batch{gap:1px}
 }
+/* Workshop and shift results */
+#shop.ready::after{content:'';position:absolute;right:2px;top:-2px;border-radius:50%;width:10px;height:10px;background:var(--aqua);border:2px solid #142b4a}
+#card.garage{width:min(440px,100%)}
+.garageBar,.garageBar span,.results,.unlock{display:flex;align-items:center}
+.garageBar{justify-content:space-between;font:1.26rem Bar;color:var(--yellow);padding:0 6px 12px}
+.garageBar span{gap:6px;color:var(--aqua)}
+.garageBar svg{width:21px;height:21px}
+.garage .switches{margin-bottom:10px}
+.bikes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.model{background:#ffffff0b;border:1px solid #ffffff3b;border-radius:18px;padding:8px 4px;flex-direction:column;gap:3px;white-space:normal;text-align:center;min-height:145px}
+.model.active{background:linear-gradient(155deg,#247778,#17425b);border-color:#59f5da}
+.model b{color:#fff4d5;font:1.12rem/1.1 Race}
+.model span{font-size:.77rem;line-height:1.1;max-width:145px;flex:1}
+.model strong{display:flex;align-items:center;gap:5px;font:1rem Bar;background:#ffd24d;color:#12233e;border-radius:10px;padding:4px 11px;margin-top:3px}
+.model:disabled .scooter{opacity:.68}
+.model:disabled strong{background:#ffffff10;color:#e1eaf2}
+.model.active strong{color:#85ffed;background:#123f54}
+.model strong svg{width:16px;height:16px}
+.model .scooter{width:95%;height:65px;filter:drop-shadow(0 3px 4px #0e233a55)}
+.results{justify-content:space-around;font:.81rem Nun;color:#bfdaef}
+.results b{display:block;color:white;text-align:center;font:1.22rem Bar}
+.achievement{text-align:center;color:#ffdd75;font:1.1rem Bar;margin:5px}
+.unlock{width:100%;margin:7px 0;border-radius:14px;gap:10px;padding:4px 10px;background:#1a635f;border:1px solid var(--aqua);color:#aff7e9;text-align:left;font-size:.81rem}
+.unlock .scooter{width:74px;height:47px}
+.unlock span{flex:1}.unlock b{display:block;font:1.22rem Race;color:#fff4d0}
+.resultsCard .end{position:sticky;bottom:-16px;z-index:1;background:linear-gradient(transparent,#112844 17%);padding:5px 0}
+#card.resultsCard .bill{padding-block:5px}
+#card.resultsCard .bill div{padding:1px 0;font-size:.87rem}
+@media(min-width:660px) and (max-height:550px){
+ #card.garage{width:min(700px,100%)}
+ .bikes{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .model .scooter{height:56px}
+ #card.garage .upgrade{display:inline-grid;width:calc(50% - 6px);vertical-align:middle;margin:3px;padding:9px 5px}
+ #card.resultsCard{width:min(700px,100%)}
+ #card.resultsCard #body{display:grid;grid-template-columns:.9fr 1.15fr;column-gap:12px;align-items:center}
+ .resultsCard .star,.resultsCard .amount,.resultsCard .results,.resultsCard .achievement,.resultsCard .center:first-of-type{grid-column:1}
+ .resultsCard .bill{grid-column:2;grid-row:1/4}
+ .resultsCard .row{grid-column:2;grid-row:4}
+ .resultsCard .center:last-of-type:not(:first-of-type){grid-column:2;grid-row:5}
+ .resultsCard .end{position:static;grid-column:2;grid-row:6;padding:0;background:none}
+ .resultsCard .unlock{grid-row:6;grid-column:1}
+}
+@media(max-width:360px){
+ .model b{font-size:.97rem}
+ .model span{font-size:.7rem}
+ .model .scooter{height:52px}
+ #card .upgrade{grid-template-columns:22px 1fr auto;gap:6px}
+ .upgrade>svg{width:22px;height:22px}
+}
+#pedals #brake svg{color:#7b211f;width:70%;height:auto}
+#flash.parking{background:#0964b5;border-color:#abdcff}
+#kick{background:#102641e6;border:1px solid #fff9;border-radius:20px;padding:5px 10px}
+#hud.drop:not(.last) #gas::before{content:'»';position:absolute;top:-30px;font:1.55rem Race;text-shadow:0 2px 6px #0e2842;transform:rotate(-90deg)}
+#gas{position:relative}

@@ -5,7 +5,7 @@ export const HANDOFF=1.15, STOP_RADIUS=13.7;
 const requests={
  clean:['Bufalina','Senza urti',150,'Evita urti e buche fino alla consegna.'],
  time:['Diavola','Sprint',150,'Consegna in {s} s, tragitto a piedi incluso.'],
- pass:['Capricciosa','Un sorpasso',125,'Spostati di lato e supera un’auto senza toccarla.'],
+ pass:['Capricciosa','Un sorpasso',125,'Spostati di lato e supera un veicolo senza toccarlo.'],
  dodge:['Calzone','Una schivata',150,'Evita un ostacolo con una sterzata.'],
  precision:['Marinara','Stop entro 6 m',100,'Fermati nel cerchio interno, entro 6 m.'],
  curve:['Ortolana','Una piega',150,'Affronta una curva decisa senza urti e raddrizza lo scooter.'],

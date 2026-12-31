@@ -37,3 +37,9 @@ function pulse(v,assist){
 assert(pulse(21,true)>.22&&pulse(8,true)<.1);
 assert(pulse(8,false)<.061);
 console.log('Due pollici, scorrimento pedali, sterzo opzionale, tocco breve, annullamento e tastiera OK')
+pad.down(2,'gas',340,735);
+assert(!pad.swipe(2,340,716));
+assert(!pad.swipe(2,286,680));
+assert(pad.swipe(2,335,681));
+assert(!pad.swipe(2,335,679));
+pad.up(2);assert(!pad.swipe(2,335,600));

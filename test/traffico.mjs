@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {Ride,streets,field,zones,rng,dist} from '../dist/corsa.js'
+import {creaMezzo,aggiornaMezzo} from '../dist/mezzi.js'
 import {load,drive} from './driver.mjs'
 
 const net=streets(load('salerno')),ground=field(load('relief')),events=[]
@@ -12,13 +13,14 @@ function fixture(){
   r.intro=true;r.reset(0);r.events=[];r.cars=[];r.move=true;r.charge=0
   events.length=0
 }
-function position(s,lane){
-  const {e}=r
+function position(s,lane,e=r.e){
   return {x:e.a.x+e.dx*s-e.dz*lane,z:e.a.z+e.dz*s+e.dx*lane,
     s,e,lane,dir:e.dir}
 }
-function vehicle(s=20,lane=1.56,v=6){
-  const car={...position(s,lane),v,homeLane:Math.sign(lane)}
+function vehicle(s=20,lane=1.56,v=6,e=r.e,overrides={}){
+  const car={...position(s,lane,e),v,speed:v,homeLane:Math.sign(lane),type:'auto',
+    width:.84,length:1.9,id:++r.vehicleId,straight:true,indicator:0,blink:0,lean:0,...overrides}
+  r.planTraffic(car)
   r.cars.push(car)
   return car
 }
@@ -96,6 +98,92 @@ for(let i=0;i<300;i++){
   assert(dist(leader,follower)>4.4)
 }
 assert(follower.speed<3.1)
+
+// Two vehicles with equal arrival times must never wait for each other.
+// The junction has a 5 m approach link to exercise signalling across nodes.
+const crossing=streets({
+  points:[[-60,0],[-5,0],[0,0],[60,0],[0,-60],[0,60]],parking:[],
+  edges:[[0,1,0,1],[1,2,0,1],[2,3,0,1],[4,2,1,1],[2,5,1,1]],
+  roads:[['Est',6.8,0],['Sud',6.8,0]]
+})
+const east=crossing.nodes[0].out[0],south=crossing.nodes[4].out[0]
+fixture()
+const first=vehicle(46,east.lane,8,east),second=vehicle(46,south.lane,8,south)
+let slowed=false
+for(let i=0;i<360;i++){
+  r.traffic(1/60)
+  if(second.braking)slowed=true
+  assert(dist(first,second)>3.9)
+}
+assert(slowed&&first.x>15&&second.z>10)
+for(const [seed,direction] of [[1,-1],[6,1]]){
+  fixture()
+  const car=vehicle(46,east.lane,8,east,{seed,straight:false})
+  assert.equal(car.next.b,crossing.nodes[2])
+  r.traffic(1/60)
+  assert.equal(car.indicator,direction)
+  assert(car.x< -10,'Freccia prima del tratto breve che porta allo svincolo')
+  let low=car.speed
+  for(let i=0;i<240;i++){r.traffic(1/60);low=Math.min(low,car.speed)}
+  assert(car.z*direction>8&&low<5)
+  assert.equal(car.indicator,0)
+}
+
+// At a two-way bottleneck, vans from opposite directions must leave room
+// for each other while pulling around the wreck.
+const stretch=streets({points:[[0,0],[150,0]],roads:[['Rettilineo',6.8,0]],edges:[[0,1,0,1]],parking:[]})
+const road=stretch.nodes[0].out[0],van={type:'van',width:.96,length:2.35}
+for(const offset of [-5,0,5]){
+  fixture()
+  const wreck={...position(75,1.55,road),kind:'incidente'}
+  r.events=[wreck]
+  const a=vehicle(55,road.lane,7,road,van),b=vehicle(55+offset,road.lane,8,road.rev,van)
+  let signalled=false
+  for(let i=0;i<710;i++){
+    r.traffic(1/60)
+    if(a.indicator===-1)signalled=true
+    assert(dist(a,b)>a.width+b.width)
+    if(Math.abs(a.x-wreck.x)<3.8)assert(Math.abs(a.z-wreck.z)>2.25)
+  }
+  assert(signalled&&a.x>95&&b.x<55)
+}
+
+// Different silhouettes change physical clearance at identical positions.
+for(const [type,width,length,gap,side,hits] of [
+  ['auto',.84,1.9,-2,.93,1],['scooter',.36,.91,-2,.93,0],
+  ['auto',.84,1.9,-3,0,0],['van',.96,2.35,-3,0,1]
+]){
+  fixture()
+  const car=vehicle(20,1.56,6,r.e,{type,width,length})
+  sample(car,gap,car.lane-side)
+  assert.equal(r.crashes,hits)
+}
+
+// Cached geometry is immutable. A brake or turn light must affect one
+// instance only, even when two vehicles share the same paint and body.
+for(const type of ['auto','scooter','van'])for(const variant of [0,1]){
+  const a=creaMezzo(type,0x3569ab,variant),b=creaMezzo(type,0x3569ab,variant)
+  const body=a.children[1],lights=body.children
+  assert.equal(body.geometry,b.children[1].geometry)
+  assert(body.geometry.index.count<=9000)
+  assert(body.geometry.attributes.position.array.every(Number.isFinite))
+  aggiornaMezzo(a,{type,braking:true,indicator:-1,lean:.2},true,.1)
+  assert(lights.every(m=>m.visible))
+  assert.equal(lights[1].scale.x,-1)
+  assert(b.children[1].children.every(m=>!m.visible))
+  aggiornaMezzo(a,{type,braking:false,indicator:1},false,.49)
+  assert(lights.every(m=>!m.visible))
+  assert.equal(body.rotation.z,0)
+}
+
+fixture()
+r.tune=[1,1,1,1]
+const defaults=[r.maxSpeed,r.brakes,r.grip]
+r.setup={speed:1.1,brake:-.55,grip:1.07,damage:.94}
+assert.deepEqual([r.maxSpeed,r.brakes,r.grip],[defaults[0]+1.1,defaults[1]-.55,defaults[2]*1.07])
+r.impact(10,'bump')
+assert.equal(r.damage,8*.94)
+r.setup=null;r.tune=[0,0,0,0]
 
 // A barrier crossing the mouth of a turning must not push the rider back.
 fixture()

@@ -1,4 +1,5 @@
 import {newOrder,objective,quality,receipt,parking,HANDOFF,STOP_RADIUS} from './ordini.js';
+import {parkingBay,inBay} from './sosta.js';
 export {HANDOFF,STOP_RADIUS};
 export const {min,max,sin,cos,hypot,abs,atan2,PI}=Math;
 export const clamp=(v,l,h)=>max(l,min(h,v)),mix=(a,b,t)=>a+(b-a)*t,wrap=a=>atan2(sin(a),cos(a)),dist=(a,b)=>hypot(a.x-b.x,a.z-b.z);
@@ -95,7 +96,7 @@ export class Ride{
  reset(id,free=false,origin=null,order=null){
   Object.assign(this,{finished:false,zone:id,free,done:0,money:0,pts:0,odometer:0,seconds:0,move:false,cool:0,stun:0,park:0,hold:0,roll:0,v:0,steer:0,lean:0,cars:[],crashes:0,fares:0,tips:0,fees:0,encounter:null,bill:null,bonus:0,bag:0,chain:0,passes:0,charge:1,boost:0,events:[],cell:null,prevWorld:null,waypoint:null,trail:[],hint:null,expired:0,bruises:0,drift:0});
   this.chainLimit=7;this.chainTime=this.bestChain=this.dodges=this.curves=0;
-  this.takenCorners=new Set;
+  this.takenCorners=new Set;this.vehicleId=0;
   this.wrong=false;this.stops=order||zones[id].slice(1).map(p=>this.net.near(p));
   this.jobsWon=0;this.assigned=[];
   this.roundIndex=id===0&&this.intro!==false?0:max(0,this.roundIndex|0);
@@ -104,9 +105,9 @@ export class Ride{
   this.meet=free?-1:(first+this.roundIndex)%3;
   let p=origin||this.stops[0];this.begin(p)
  }
- get maxSpeed(){return 21+this.tune[0]*1.65}
- get brakes(){return 14.8+this.tune[1]*2.15}
- get grip(){return 1+this.tune[2]*.115}
+ get maxSpeed(){return 21+this.tune[0]*1.65+(this.setup?.speed??0)}
+ get brakes(){return 14.8+this.tune[1]*2.15+(this.setup?.brake??0)}
+ get grip(){return (1+this.tune[2]*.115)*(this.setup?.grip??1)}
  begin(p){
   this.goal=this.free?null:this.stops[this.done+1];this.waypoint=null;this.trail=[];
   if(this.goal)this.net.plan(this.goal);
@@ -123,7 +124,8 @@ export class Ride{
   this.cars=this.cars.filter(c=>dist(c,this)>25);
   this.populate(true);
   Object.assign(this,newOrder(this));
-  if(this.job)this.assigned.push(this.job.kind)
+  if(this.job)this.assigned.push(this.job.kind);
+  this.bay=parkingBay(this)
  }
  // A user-selected via point is purely navigational. The timer, payout and
  // delivery radius are tied to the original order, also when ignoring GPS.
@@ -247,7 +249,7 @@ export class Ride{
  impact(value,kind){
   if(this.cool>0)return;
   this.chainTime=0;this.corner=null;this.lastSteer=-Infinity;
-  this.cool=1.05;this.damage+=value*(1-.2*this.tune[3]);this.crashes++;this.chain=0;this.boost=0;
+  this.cool=1.05;this.damage+=value*(1-.2*this.tune[3])*(this.setup?.damage??1);this.crashes++;this.chain=0;this.boost=0;
   this.v*=kind==='incidente'||kind==='bump'?.38:kind==='curb'?.76:.6;
   this.stun=.16;this.emit(kind)
  }
@@ -281,6 +283,34 @@ export class Ride{
   {cars:10,speed:.92,step:32,mix:['lavori','bonus','auto','buca','turbo','lavori','auto']}, // Fratte
   {cars:8,speed:.87,step:37,mix:['buca','bonus','auto','buca','turbo','bonus','lavori']} // Casa Manzo
  ];
+ // Decide the exit before signalling. The same vehicle/node pair must give
+ // the same answer when a street is split into many short OSM links.
+ exitFor(c,e){
+  const options=forward(e),straight=ahead(e,options);
+  if(c.straight||options.length<2)return straight;
+  const width=c.type==='van'?5.4:c.type==='scooter'?3.4:4.2;
+  const choices=options.filter(q=>q!==straight&&q.w>=width&&cos(q.dir-e.dir)>-.57);
+  if(!choices.length)return straight;
+  const n=(Math.imul(c.seed,1664525)^Math.imul(e.b.i,1013904223))>>>0;
+  const rate=c.type==='scooter'?45:c.type==='van'?19:31;
+  return straight.w<width||n%100<rate?choices[(n>>>9)%choices.length]:straight
+ }
+ // Cache the next intersection and bend on link entry. This avoids late
+ // indicators at junctions that have a small approach segment.
+ planTraffic(c){
+  c.junction=null;c.bend=0;c.crossAt=c.bendAt=Infinity;
+  let e=c.e,at=e.l;
+  for(let i=0;i<16;i++){
+   const next=this.exitFor(c,e);
+   if(!i)c.next=next;
+   const crossing=e.b.out.some(f=>f!==next&&f!==e.rev)||e.b.inc.some(f=>f!==e&&f!==next.rev);
+   const angle=wrap(next.dir-e.dir);
+   if(!c.junction&&crossing){c.junction=e.b;c.crossAt=at}
+   if(!c.bend&&abs(angle)>.52){c.bend=angle;c.bendAt=at;c.signalTurn=crossing||abs(angle)>1.1}
+   if((c.junction&&c.bend)||at>c.e.l+24||next===e.rev)break;
+   e=next;at+=e.l
+  }
+ }
  // Seed the vicinity, including side streets, then replenish beyond sight
  // as the rider moves. Pickups belong to the shift, not the GPS itinerary.
  populate(first=false){
@@ -335,10 +365,25 @@ export class Ride{
    let p=along(e,s,lane);
    if(this.goal&&dist(p,this.goal)<(car?14:20))return;
    if(this.events.some(q=>dist(p,q)<(car?10:21))||this.cars.some(c=>dist(p,c)<(car?24:12)))return;
-   if(car)this.cars.push({...p,e,s,dir:e.dir,v:v*profile.speed,lane,homeLane:sign,color:Math.random()*7|0});
-   else this.events.push({...p,id:++this.serial,e,s,lane,kind,dir:e.dir,hit:false})
+   if(car){
+    const sample=Math.random()*7,color=sample|0,dice=sample-color;
+    const vans=this.trafficZone===5||this.trafficZone===4?.28:.15;
+    const bikes=this.trafficZone===1||this.trafficZone===2?.41:.26;
+    const type=fixedLane!==undefined?'auto':dice<bikes?'scooter':e.w>=6.2&&dice>1-vans?'van':'auto';
+    const width=type==='scooter'?.36:type==='van'?.96:color%2?.87:.82;
+    const length=type==='scooter'?.91:type==='van'?2.35:color%2?1.99:1.77;
+    const straight=start||first&&!this.free&&this.route.includes(e);
+    const speed=v*profile.speed*(type==='van'?.83:type==='scooter'&&!straight?1.13:1);
+    const c={...p,e,s,dir:e.dir,v:speed,speed,lane,homeLane:sign,color,type,width,length,
+     id:++this.vehicleId,seed:sample*1e7|0,straight,indicator:0,blink:0,braking:false,lean:0};
+    this.planTraffic(c);this.cars.push(c)
+   }else this.events.push({...p,id:++this.serial,e,s,lane,kind,dir:e.dir,hit:false})
   };
   if(first&&!this.free){
+   // A carried-over car can be the pass opportunity on the next order.
+   for(const c of this.cars)if(!c.straight&&this.route.includes(c.e)){
+    c.straight=true;this.planTraffic(c)
+   }
    let i=0,d=-(this.route[0]===this.e?this.s:this.e.l-this.s);
    let next=32;
    const lesson=[[32,'bonus',0],[75,'buca',.55],[139,'lavori',-1.17],[166,'auto',-1.56],[200,'turbo',.75]];
@@ -421,6 +466,73 @@ export class Ride{
   // Resolve only across the rider, never push back into the previous street.
   this.x+=cos(this.heading)*shift;this.z+=sin(this.heading)*shift
  }
+ // Keep a single priority order for a junction. The nearer arrival goes
+ // first, then the lower stable id. A vehicle already across keeps priority
+ // until its tail has cleared the conflict area.
+ mustYield(c,d){
+  const node=c.junction;
+  if(d<c.length+1||d>18)return false;
+  const dx=node.x-this.x,dz=node.z-this.z;
+  if(abs(dx)<32&&abs(dz)<32&&abs(cos(c.dir-this.heading))<.8){
+   const front=dx*sin(this.heading)-dz*cos(this.heading);
+   if(front> -2.6&&front<max(2.6,this.v*1.25)&&abs(dx*cos(this.heading)+dz*sin(this.heading))<3.4)return true
+  }
+  for(const f of this.cars){
+   if(f===c)continue;
+   // Some intersections are represented by two close OSM nodes. Never
+   // make two vehicles already inside wait for each other's rear bumper.
+   if(c.clearing&&f.clearing===node&&f.junction===c.clearing){
+    if(f.id<c.id)return true;
+    continue
+   }
+   if(f.clearing===node)return true;
+   if(c.clearing||f.junction!==node)continue;
+   const gap=f.crossAt-f.s;
+   if(gap>18||cos(c.dir-f.dir)>.8)continue;
+   if(cos(c.dir-f.dir)<-.8&&c.bendAt!==c.crossAt&&f.bendAt!==f.crossAt)continue;
+   const eta=gap/f.v-d/c.v;
+   if(gap<f.length+1||eta<0||eta===0&&f.id<c.id)return true
+  }
+  return false
+ }
+ // A wreck on a two-way street temporarily removes a lane. Give whichever
+ // vehicle reaches it first enough room to pull out and return to its side.
+ yieldAtBlock(c,q,d){
+  const e=c.e;
+  for(const f of this.cars){
+   if(f===c||cos(f.dir-e.dir)>-.82)continue;
+   const x=f.x-q.x,z=f.z-q.z,other=x*e.dx+z*e.dz;
+   if(other< -14||other>d||abs(z*e.dx-x*e.dz)>e.w*.5)continue;
+   if(other< -10&&f.lane>.92&&!f.shift)continue;
+   if(other<d||f.id<c.id)return true
+  }
+  return false
+ }
+ moveVehicle(c,speed,target,signal,dt){
+  const scooter=c.type==='scooter';
+  speed=min(speed,c.speed+dt*(scooter?4:c.type==='van'?2.1:3.1));
+  c.stopLight=speed<c.speed-dt*.8||speed<.5?.38:max(0,(c.stopLight||0)-dt);
+  c.braking=c.stopLight>0;c.speed=speed;
+  if(signal){c.indicator=signal;c.blink=.32}
+  else if(c.indicator&&(c.blink-=dt)<=0)c.indicator=0;
+  const shift=dt*(scooter?3.5:2.55);
+  c.lane+=clamp((target-c.lane)*min(1,dt*2.35),-shift,shift);
+  if(c.clearing&&(c.release-=speed*dt)<=0)c.clearing=null;
+  c.s+=speed*dt;
+  while(c.s>=c.e.l){
+   if(c.e.b===c.junction){c.clearing=c.junction;c.release=c.length+2.1}
+   c.s-=c.e.l;c.e=c.next;this.planTraffic(c)
+  }
+  // Start turning the visible body a few metres before the OSM vertex;
+  // limit yaw rate so the inside wheels never swing around a stopped car.
+  const e=c.e,bend=wrap(c.next.dir-e.dir);
+  const desired=e.dir+bend*.5*clamp(1-(e.l-c.s)/min(4,e.l),0,1);
+  const rate=min(scooter?3.4:2.3,speed/max(.9,abs(c.lane)+.4));
+  const yaw=clamp(wrap(desired-c.dir)*8,-rate,rate);
+  c.dir+=yaw*dt;
+  if(scooter)c.lean=mix(c.lean,clamp(yaw*speed*.039,-.36,.36),min(1,dt*8));
+  c.x=e.a.x+e.dx*c.s+cos(c.dir)*c.lane;c.z=e.a.z+e.dz*c.s+sin(c.dir)*c.lane
+ }
  traffic(dt){
   if(dist(this.prevWorld,this)>33)this.populate();
   let danger=58;this.hint=null;
@@ -464,50 +576,70 @@ export class Ride{
    this.precision(q,abs(align)>.77?'dodge':null,align>0?gap:-gap,side,w,l,dt)
   }
   for(let c of this.cars){
-   let {e}=c,speed=c.v;
+   const {e,width,length}=c,w=width+.34,l=length+.86;
+   let speed=c.v,signal=0;
+   if(c.bend){
+    const d=c.bendAt-c.s,limit=clamp((c.type==='scooter'?7:5.7)/abs(c.bend),3.1,10);
+    speed=min(speed,Math.sqrt(limit*limit+9*max(0,d-1.6)));
+    if(c.signalTurn&&d<max(9,c.v*1.8))signal=Math.sign(c.bend)
+   }
+   if(c.junction&&this.mustYield(c,c.crossAt-c.s))speed=min(speed,max(0,(c.crossAt-c.s-length-2.1)*1.25));
    // Match a slower queue in the same lane, keeping a full car length even
    // behind stopped traffic. Cars in the adjacent lane can move freely.
    for(let f of this.cars){
     if(c===f)continue;
     const dx=f.x-c.x,dz=f.z-c.z;
-    if(abs(dx)>15||abs(dz)>15||abs(dz*e.dx-dx*e.dz)>1.82)continue;
+    if(abs(dx)>15||abs(dz)>15||abs(dz*e.dx-dx*e.dz)>width+f.width+.14)continue;
     const gap=dx*e.dx+dz*e.dz;
-    if(gap>0&&gap<15&&cos(c.dir-f.dir)>.72)speed=min(speed,max(0,(gap-4.5)*1.6))
+    if(gap>0&&gap<15&&cos(c.dir-f.dir)>.72)speed=min(speed,max(0,(gap-length-f.length-.75)*1.6))
    }
-   const laneWidth=max(0,min(e.w*.5-.98,clamp(e.w*.23,1.33,1.7)));
-   let target=e.r[2]?c.homeLane*laneWidth:e.lane;
+   const room=max(0,e.w*.5-width-.15),laneWidth=min(room,clamp(e.w*.23,1.33,1.7));
+   let target=e.r[2]?c.homeLane*laneWidth:min(room,e.lane),blocked=Infinity;
    for(let q of this.events){
     if(cash(q.kind)||q.kind==='buca')continue;
     let dx=q.x-c.x,dz=q.z-c.z,gap=dx*e.dx+dz*e.dz;
-    if(gap< -5||gap>25)continue;
+    if(gap< -5||gap>25||gap>=blocked)continue;
     let offset=dz*e.dx-dx*e.dz+c.lane;
-    if(abs(offset)<e.w/2)target=(offset>0?-1:1)*min(1.8,e.w*.25)
+    if(abs(offset)>=e.w/2)continue;
+    if(e.rev&&gap>9&&this.yieldAtBlock(c,q,gap)){
+     speed=min(speed,max(0,(gap-11-length)*1.35));continue
+    }
+    const clearance=size[q.kind][0]+width;
+    if(abs(offset-target)<clearance){
+     blocked=gap;target=clamp(offset+(offset>0?-1:1)*clearance,-room,room);
+     if(gap>0)speed=min(speed,Math.sqrt(25+8*max(0,gap-length-4)))
+    }
    }
-   const dx=this.x-c.x,dz=this.z-c.z,gap=dx*e.dx+dz*e.dz,side=dz*e.dx-dx*e.dz;
-   const align=sx*e.dx+sz*e.dz,same=align>.78;
-   if(abs(side)<1.4&&gap>0&&gap<11){
-    if(same||this.v<1.3)speed=min(speed,max(0,(gap-3.3)*1.8));
-    if(!same&&this.v<1.3)target=(side+c.lane>0?-1:1)*min(1.8,e.w*.25)
+   const dx=this.x-c.x,dz=this.z-c.z,fx=sin(c.dir),fz=-cos(c.dir);
+   const gap=dx*fx+dz*fz,side=dz*fx-dx*fz,align=sx*fx+sz*fz,same=align>.78;
+   if(abs(side)<w+.22&&gap>0&&gap<11){
+    if(same||this.v<1.3)speed=min(speed,max(0,(gap-l-.54)*1.8));
+    if(!same&&this.v<1.3)target=(side+c.lane>0?-1:1)*min(1.8,room)
    }
-   if(!same||abs(side)>1.9||gap< -12||gap>0)c.follow=false;
-   if(c.follow&&abs(side)<1.17)this.v=min(this.v,max(0,speed-(gap+3.1)*1.5));
-   if(abs(gap)<2.78&&abs(side)<1.17){
+   // Announce a lane change before moving into the rider's passing lane.
+   const switchSide=target-c.lane;
+   if(abs(switchSide)>.74){
+    const direction=Math.sign(switchSide);
+    if(c.shift!==direction){c.shift=direction;c.wait=.4}
+    if(!signal)signal=direction;
+    if((c.wait-=dt)>0||abs(gap)<l+1.6&&side*direction>0&&abs(side)<abs(switchSide)+w){
+     target=c.lane;
+     if(blocked>0)speed=min(speed,max(0,(blocked-length-3.1)*1.35))
+    }
+   }else c.shift=0;
+   if(!same||abs(side)>w+.74||gap< -12||gap>0)c.follow=false;
+   if(c.follow&&abs(side)<w)this.v=min(this.v,max(0,speed-(gap+l+.32)*1.5));
+   if(abs(gap)<l&&abs(side)<w){
     if(!c.contact&&this.v>1.3&&(!same||this.v>speed+.2)){
-     this.impact(16,'bump');c.spent=true;c.follow=same&&gap<0
+     this.impact(c.type==='scooter'?11:c.type==='van'?19:16,'bump');c.spent=true;c.follow=same&&gap<0
     }
     c.contact=true;
-    if(same&&gap< -1.9)this.v=min(this.v,speed);
-    else this.deflect(c,side,1.17,dt)
-   }else if(abs(gap)>4||abs(side)>1.9)c.contact=false;
+    if(same&&gap< -length)this.v=min(this.v,speed);
+    else this.deflect(c,side,w,dt)
+   }else if(abs(gap)>l+1.22||abs(side)>w+.74)c.contact=false;
    const kind=same&&this.v>speed+.3?'pass':align<-.78?'dodge':null;
-   this.precision(c,kind,same?-gap:gap,side,1.17,2.78,dt);
-   c.lane=mix(c.lane,target,min(1,dt*2.35));
-   c.speed=speed;c.s+=speed*dt;
-   while(c.s>=e.l){
-    c.s-=e.l;e=ahead(e);c.e=e
-   }
-   c.dir+=wrap(e.dir-c.dir)*min(1,dt*8);
-   c.x=e.a.x+e.dx*c.s+cos(c.dir)*c.lane;c.z=e.a.z+e.dz*c.s+sin(c.dir)*c.lane
+   this.precision(c,kind,same?-gap:gap,side,w,l,dt);
+   this.moveVehicle(c,speed,target,signal,dt)
   }
  }
  step(dt,{gas=false,brake=false,steer=0}={}){
@@ -544,7 +676,7 @@ export class Ride{
    this.park+=dt;
    if(this.park>.27){
     this.v=0;this.boost=0;
-    if(this.done===this.meet){
+    if(this.done===this.meet&&!inBay(this)){
      this.encounter=parking(this);this.emit('parking',this.encounter)
     }else this.deliver()
    }
@@ -570,6 +702,7 @@ export class Ride{
   const bill=receipt(this,fee,delay);
   if(!bill)return false;
   this.time-=delay;this.seconds+=delay;
+  if(this.done===this.meet&&inBay(this))bill.freeParking=true;
   this.bill=bill;this.bonus+=bill.bonus;
   this.fares+=bill.fare;this.tips+=bill.tip;this.fees+=bill.fee;this.money+=bill.net;
   if(bill.extra)this.jobsWon++;

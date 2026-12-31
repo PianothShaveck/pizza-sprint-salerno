@@ -1,0 +1,67 @@
+// Save v1 is kept so the original wallet, stars and upgrades survive.
+export const saveKey='pizza-sprint-v1';
+export const parts=[
+ ['Motore','Accelerazione e velocità','engine',450],
+ ['Freni','Riduce lo spazio di arresto','brake',350],
+ ['Pneumatici','Curve più strette','wheel',390],
+ ['Bauletto','−20% di danni per livello','box',300]
+];
+
+// The delivery reds, rider jacket and helmet form one palette. Equipment
+// is shared. No handling preset is required to reach any destination.
+export const bikes=[
+ {name:'Pomodoro',detail:'Equilibrato',colors:[0xee3028,0x9b1920,0xff5940,0x067579,0x139692,0x084d54,0xffbd20,0xf38810]},
+ {name:'Limone',detail:'Agile · +9% in curva, −4 km/h',stars:3,grip:1.09,speed:-1.1,
+  colors:[0xffbf18,0xd66a16,0xffdf55,0x164697,0x2074bf,0x11285e,0xfff0ce,0xe6a848]},
+ {name:'Golfo',detail:'Veloce · +7 km/h, −6% in curva',stars:9,speed:1.95,grip:.94,
+  colors:[0x0585c8,0x143986,0x46d5ee,0xfcf1cf,0xfffdf1,0xc58254,0xeb432c,0xa71f2c]},
+ {name:'Granata',detail:'Robusto · −20% danni, −3 km/h',stars:16,speed:-.85,damage:.8,
+  colors:[0x8e1239,0x540f31,0xc83648,0xb52446,0xec4066,0x65103b,0xfff5e1,0xca9e51]},
+ {name:'Maiolica',detail:'Freni sportivi · +9% frenata',cards:5,brake:1.35,
+  colors:[0x12b3a5,0x106078,0x92e6c9,0x453392,0x6556bd,0x351b72,0xffdc64,0xd39318]},
+ {name:'Luci d’Artista',detail:'Edizione speciale · +5% in curva',cards:14,grip:1.05,
+  colors:[0x413281,0x20185a,0x9966db,0x0b2548,0x394680,0x162139,0x3affdb,0x09a3ac]}
+];
+export const totalStars=cfg=>Object.values(cfg.stars).reduce((a,b)=>a+b,0);
+export const cardCount=cfg=>Object.keys(cfg.found).length;
+export function unlocked(cfg,bike){
+ return !!bike&&(!bike.stars||totalStars(cfg)>=bike.stars)&&(!bike.cards||cardCount(cfg)>=bike.cards)
+}
+export const price=(cfg,id)=>parts[id]?.[3]*[1,3,6][cfg.tune[id]];
+export function buy(cfg,id){
+ const cost=price(cfg,id);
+ if(!Number.isSafeInteger(cost)||cost<1||cfg.bank<cost)return false;
+ cfg.bank-=cost;cfg.tune[id]++;return true
+}
+export function earnStars(cfg,id,ride){
+ const before=totalStars(cfg),previous=cfg.best[id]||0;
+ cfg.wins[id]=(cfg.wins[id]||0)+1;
+ cfg.best[id]=Math.max(ride.money,previous);
+ cfg.stars[id]=Math.max(ride.stars,cfg.stars[id]||0);
+ const total=totalStars(cfg);
+ return {total,newBest:ride.money>previous,earned:total-before,
+  bike:bikes.find(b=>b.stars>before&&b.stars<=total)}
+}
+const int=(n,cap=1e9)=>Number.isSafeInteger(n)&&n>=0?Math.min(n,cap):0;
+export function restore(raw){
+ const cfg={sound:true,music:true,oneHand:false,dusk:false,assist:true,far:false,stars:{},best:{},wins:{},played:false,
+  bank:0,tune:[0,0,0,0],guide:true,school:0,found:{},bike:0,deliveries:0,bestChain:0,perfect:0,requests:0};
+ let old;
+ try{old=JSON.parse(raw)}catch{return cfg}
+ if(!old||typeof old!=='object')return cfg;
+ for(const key of Object.keys(cfg)){
+  if(typeof cfg[key]==='boolean'&&typeof old[key]==='boolean')cfg[key]=old[key];
+  if(typeof cfg[key]==='number')cfg[key]=int(old[key])
+ }
+ cfg.tune=cfg.tune.map((_,i)=>int(old.tune?.[i],3));
+ for(const key of ['best','wins','stars']){
+  for(const [id,n] of Object.entries(old[key]||{})){
+   if(/^(?:[0-6]|p\d{1,3})$/.test(id))cfg[key][id]=int(n,key==='stars'?3:1e9)
+  }
+ }
+ for(const [id,seen] of Object.entries(old.found||{})){
+  if(seen===true&&/^[a-z0-9-]{1,40}$/i.test(id))cfg.found[id]=true
+ }
+ if(!unlocked(cfg,bikes[cfg.bike]))cfg.bike=0;
+ return cfg
+}
