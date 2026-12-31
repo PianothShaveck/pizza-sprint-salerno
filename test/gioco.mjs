@@ -59,7 +59,9 @@ for(const assist of [true,false]){
     r.step(1/30,driver.input(r))
     if(detour.includes(r.e)&&!visited.includes(r.e)){
       visited.push(r.e)
-      assert(r.route[0]===r.e||r.route[0]===r.e.rev)
+      assert(r.route[0]===r.e,'No immediate U-turn on a short, legal diversion')
+      assert.equal(r.route.at(-1).b.i,goal.i)
+      assert(!r.route.some((e,i)=>i>0&&e.rev===r.route[i-1]))
     }
     if(r.e===route[i+3])break
   }

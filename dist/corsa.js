@@ -89,6 +89,42 @@ const along=(e,s,side=0)=>({x:e.a.x+e.dx*s-e.dz*side,z:e.a.z+e.dz*s+e.dx*side});
 const oriented=(e,h)=>e.rev&&cos(h-e.dir)<0?e.rev:e;
 const size={buca:[1.15,1.43],lavori:[1.21,1.69],incidente:[1.48,2.93]};
 const cash=k=>k==='bonus'||k==='turbo';
+// When a rider deliberately takes a side street, prefer a short loop
+// forward to an immediate U-turn. The directed road graph and its cached
+// plan stay intact. The optional prefix must reconnect without revisiting
+// the previous junction, even if the junction is just a few metres away.
+function forwardLink(incoming,destination){
+ const {a,b}=incoming;
+ if(a===destination||a.cost<52||b===destination)return null;
+ const ceiling=a.cost+min(205,80+a.cost*.23)-incoming.l;
+ if(b.cost>ceiling)return null;
+ const queue=[{node:b,via:incoming,g:0,back:null,score:b.cost}];
+ const seen=new Map([[a,-1],[b,0]]);
+ for(let count=0;queue.length&&count<72;count++){
+  let best=0;
+  for(let i=1;i<queue.length;i++)if(queue[i].score<queue[best].score)best=i;
+  const here=queue.splice(best,1)[0],p=here.node;
+  if(here.g>seen.get(p))continue;
+  // A suffix reaching this destination may never return through a or b.
+  // Its cost strictly decreases on every link, so stop checking early.
+  let q=p;
+  while(q!==a&&q!==b&&q.to&&q.cost>=min(a.cost,b.cost))q=q.to.b;
+  if(q!==a&&q!==b){
+   const links=[];
+   for(let h=here;h.back;h=h.back)links.push(h.via);
+   return links.reverse()
+  }
+  for(const e of p.out){
+   const angle=abs(wrap(e.dir-here.via.dir));
+   if(angle>2.65)continue;
+   const g=here.g+e.l*(e.w<4.4?1.9:e.r[0]?1:1.15)+(angle>1?5:0);
+   const score=g+e.b.cost;
+   if(score>ceiling||g>=(seen.get(e.b)??Infinity))continue;
+   seen.set(e.b,g);queue.push({node:e.b,via:e,g,score,back:here})
+  }
+ }
+ return null
+}
 export class Ride{
  constructor(net,ground,emit=()=>{}){
   this.net=net;this.ground=ground;this.emit=emit;this.assist=true;this.tune=[0,0,0,0];this.serial=0;this.reset(0)
@@ -109,7 +145,7 @@ export class Ride{
  get brakes(){return 14.8+this.tune[1]*2.15+(this.setup?.brake??0)}
  get grip(){return (1+this.tune[2]*.115)*(this.setup?.grip??1)}
  begin(p){
-  this.goal=this.free?null:this.stops[this.done+1];this.waypoint=null;this.trail=[];
+  this.routeEdge=null;this.goal=this.free?null:this.stops[this.done+1];this.waypoint=null;this.trail=[];
   if(this.goal)this.net.plan(this.goal);
   if(!this.done){
    this.e=this.goal?p.to:p.out.find(e=>e.r[3])||p.out[0];
@@ -130,6 +166,7 @@ export class Ride{
  // A user-selected via point is purely navigational. The timer, payout and
  // delivery radius are tied to the original order, also when ignoring GPS.
  via(p){
+  this.routeEdge=null;
   if(!p||p===this.goal||dist(this,p)<12){
    this.waypoint=null;this.trail=[];if(this.goal)this.net.plan(this.goal)
   }else{
@@ -147,11 +184,21 @@ export class Ride{
   const dest=this.waypoint||this.goal;
   this.range=this.goal?dist(this,this.goal):Infinity;
   if(dest){
-   if(e.rev&&this.s+e.a.cost+9<m+e.b.cost){e=e.rev;m=this.s;this.route[0]=e}
+   let prefix=null,k=0;
+   if(e.rev&&(e.b.to===e.rev||this.s+e.a.cost+9<m+e.b.cost)){
+    if(this.move&&!this.wrong&&cos(this.heading-e.dir)>.15){
+     if(this.routeEdge!==e){
+      this.routeEdge=e;this.link=forwardLink(e,dest)
+     }
+     prefix=this.link
+    }
+    if(!prefix){e=e.rev;m=this.s;this.route[0]=e}
+   }
    if(cos(this.heading-e.dir)<-.45)this.instr={m:0,angle:PI,name:e.r[0],node:e.a};
    let j=0;
    while(this.route.length<3500){
-    let f=j||e.b===this.waypoint?this.trail[j++]:e.b.to;
+    let f=prefix&&k<prefix.length?prefix[k++]:
+     j||e.b===this.waypoint?this.trail[j++]:e.b.to;
     if(!f)break;
     const angle=wrap(f.dir-e.dir);
     if(abs(angle)>.64||ahead(e)!==f){

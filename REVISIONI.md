@@ -43,3 +43,24 @@ Nuovo thread con accesso alla griglia, alla prima critica, alle schermate prima/
 - Prova nel browser con eventi PointerEvent sintetici e cattura del puntatore simulata, 390 × 844. Gas, primo tocco a sinistra a 51 m, secondo a destra dopo 97 m, turbo e scorrimento sul freno. Due schivate, un sorpasso, serie da tre, nessun urto e consegna al 100%. Prova distinta dal pilota automatico.
 
 Dalla valutazione successiva ogni giudizio qualitativo parte in un thread nuovo con una copia del gioco, immagini, prove e criteri privi dei voti. Il confronto con le critiche precedenti avviene solo dopo la consegna del giudizio indipendente.
+
+## R2 · Timo, Neon, 00:57 CET
+
+Prima lettura indipendente in un nuovo thread Antigravity con il modello Gemini 4 Neon High. Pacchetto isolato con la build, 6 schermate e un filmato da 24,6 secondi, sorgenti e test. Nessun giudizio precedente. Neon ha eseguito 7 suite Node e simulato l'economia. I voti in ordine di griglia sono 6 / 5,8 / 6,5 / 6,8 / 8 / 5,5 / 4,5 / 6. Media ponderata **6,151**.
+
+| Gravità | Osservazione di Neon | Intervento e prova |
+|---|---|---|
+| Alta | Pagare conviene in 19 casi su 35. Camminare scala solo secondi. | Posto libero blu raggiungibile guidando e frenando. Due prove con tocchi CDP, una con sosta gratuita e una con pagamento. Rimane il calcolo statico se si manca lo spazio blu. |
+| Alta | Strada ripetitiva, auto quasi uguali, percorsi fissi, semafori e pedoni passivi. | Scooter, furgoni, code, precedenze e frecce. La prova in via Giuseppe Scola ha rivelato un invito eccessivo all'inversione. Il GPS ora privilegia un breve rientro in avanti se possibile. |
+| Alta | Officina esauribile dopo circa sei turni. | Sei scooter con compromessi e sblocchi a stelle o cartoline. Controllati acquisto, spesa e persistenza. Da rivalutare la durata. |
+| Medio-alta | Compenetrazione di passante e cartone alla consegna. | Esclusi i passanti vicini, ritoccate posa e ripresa. Nuovo video sottoposto a esame. |
+| Media | Freno ambiguo, turbo lontano, aiuto invasivo, premi poco leggibili. | Nuovo simbolo, scorrimento verso l'alto sul gas, aiuto che si ritira all'azione, contrasti e particelle. |
+| Media | Mancano misure browser, orizzontale, 320 px e prove lontano dal lungomare. | Eseguiti tre turni nel browser su PC con pilota automatico. Restano da verificare telefoni fisici. |
+
+Prova WebGL Chrome con DPR simulato 1,25. Intervalli tra render in marcia, esclusi incontri e consegne. Sono incluse le catture di schermate. Il pilota segue una traiettoria di riferimento, ignora i pericoli e può quindi totalizzare molti urti. Le misure si riferiscono alla build in lavorazione durante R2.
+
+| Scenario | CSS px | Consegne | Urti | Campioni | P95 / P99 ms | Oltre 33,4 ms |
+|---|---|---|---|---|---|---|
+| Centro storico | 390 × 844 | 3 | 4 | 10.023 | 7,4 / 8,0 | 8 |
+| Pastena, tramonto e deviazione | 844 × 390 | 3 | 9 | 15.936 | 7,4 / 8,1 | 11 |
+| Casa Manzo, guida GPS disattivata | 320 × 568 | 3 | 8 | 18.044 | 7,3 / 7,8 | 12 |
