@@ -123,10 +123,11 @@ export class Stage{
  // while parked, then yield to the normal camera as the rider sets off.
  arrival(view){
   const r=this.r
-  this.framing=false;this.orbit=this.rise=0
+  this.framing=false;this.visit=null;this.orbit=this.rise=0
   if(!view||!r.free||this.effects.reduced)return
   this.framing=true
-  this.orbit=clamp(wrap(Math.atan2(view.x-r.x,r.z-view.z)-r.heading),-.99,.99)
+  this.visit=view.eye?view:null
+  this.orbit=clamp(wrap(Math.atan2(view.x-r.x,r.z-view.z)-r.heading),-1.42,1.42)
   this.rise=view.rise??.134
  }
  render(dt,home,braking=false){
@@ -171,6 +172,14 @@ export class Stage{
   if(!this.framing)this.rise=mix(this.rise||0,home||r.encounter||r.hold?0:this.freePitch||0,1-Math.exp(-dt*12));
   pitch-=this.rise;
   cam.rotation.order='YXZ';cam.rotation.set(-pitch,-yaw,-r.roll*.078,'YXZ');
+  // Two pedestrian alleys are hidden behind a block of houses. Show
+  // the courtyard from its entrance only during the parked preview.
+  if(this.framing&&this.visit){
+   const {x,z,eye:[u,v]}=this.visit
+   cam.position.set(u,Y(u,v)+2.23,v)
+   cam.lookAt(x,Y(x,z)+6.65,z)
+   cam.fov=landscape?74:88;cam.updateProjectionMatrix()
+  }
   this.lookMode?.frame();
   bike.position.set(r.x,r.y+.026+Math.sin(t*11)*r.v*.00045,r.z);
   bike.rotation.set(this.pitch,-hd-r.steer*.075-r.slide*.137,-r.roll*.87,'YXZ');

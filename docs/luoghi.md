@@ -6,6 +6,26 @@ Apri **Giro libero**, tocca la lente e scrivi parte del nome. **Parti** ti porta
 
 Schermate di Chrome con schermo simulato da 390 × 760 pixel, oppure 390 × 684 per il viale.
 
+## Altri 44 luoghi da cercare
+
+Puoi partire da **Acquedotto** (anche «Ponti del Diavolo»), passare davanti al **Vestuti** e puntare al **Parco Pinocchio**. Per un giro tra il centro e i quartieri alti, cerca «Pinacoteca», poi «Fruscione» e infine «Ogliara». Per Palazzo Fruscione e San Pietro a Corte l’anteprima da fermo guarda dal vicolo pedonale. Lo scooter resta sulla strada.
+
+<img src="acquedotto.png" width="230" alt="Archi dell’acquedotto da via Fieravecchia"> <img src="vestuti.png" width="230" alt="Ingresso dello stadio Vestuti"> <img src="barone.png" width="230" alt="Finestre di Palazzo Barone">
+
+| Tema | Nomi nella ricerca |
+|---|---|
+| Spazi urbani | Acquedotto medievale, Stadio Donato Vestuti, Parco Pinocchio, Cittadella Giudiziaria |
+| Musei e archivi | Palazzo Pinto (Pinacoteca), Museo Diocesano San Matteo, Museo Roberto Papi, Museo Città Creativa, Archivio di Stato |
+| Palazzi e complessi storici | Palazzo Sorgente degli Uberti, Palazzo San Massimo, Palazzo Fruscione, Palazzo Barone, Complesso di Santa Sofia, Ave Gratia Plena, Palazzo Ruggi d’Aragona, Palazzo Genovese, Torre Picentina |
+| Chiese e cappelle | San Giovanni Bosco, Santa Maria ad Martyres, Cuore Immacolato di Maria, Volto Santo, Santissimo Crocifisso, Monte dei Morti, San Benedetto, San Pietro a Corte, Santa Margherita, Gesù Risorto |
+| Scuole, sport e salute | Scuola Gennaro Barra, Istituto Genovesi, PalaSilvestri, Poliambulatorio di Pastena, Casa di Cura Tortorella, Villa del Sole |
+| Servizi pubblici | Genio Civile, Regione Campania, Tribunale per i minorenni, Banca d’Italia, Capitaneria di Porto, Stazione di Fratte |
+| Commercio | La Fabbrica, Galleria Mediterraneo, Irno Center, Galleria Posidonia |
+
+I [quattro complessi](../dist/complessi.js) interpretano alcuni tratti dell’[Acquedotto](https://www.comune.salerno.it/luogo/acquedotto-medievale), i corpi collegati della [Cittadella](https://censimentoarchitetturecontemporanee.cultura.gov.it/scheda-opera?id=3741), l’ingresso del [Vestuti](https://www.europlan-online.de/stadio-comunale-donato-vestuti/stadion-58420.html) e il [Parco Pinocchio](https://www.salernosolidale.it/parco-pinocchio/). Le arcate sono adattate per lasciare liberi gli incroci.
+
+Le [altre quaranta facciate](../dist/patrimonio.js) partono dalle sagome OSM. Fra i riferimenti ci sono [Palazzo Fruscione](https://www.comune.salerno.it/luogo/palazzo-fruscione), [Palazzo Barone](https://catalogo.cultura.gov.it/detail/ArchitecturalOrLandscapeHeritage/1500677734), [San Pietro a Corte](https://cultura.comune.salerno.it/luoghi/complesso-di-san-pietro-a-corte/), il [Museo Città Creativa](https://cultura.comune.salerno.it/luoghi/museo-citta-creativa/) e la [Pinacoteca](https://www.scabec.it/luoghi/pinacoteca-provinciale-di-salerno).
+
 ## Trincerone e Duomo Via Vernieri
 
 Cerca **Trincerone** per percorrere viale Ruggero Moscati tra la pensilina di largo Erchemperto e l'edicola verso via dei Principati. Cerca **Stazione Duomo Via Vernieri** per vedere il piano inferiore da via Matteo Polito. Girando lo sguardo a sinistra si vedono la scala e la torre dell'ascensore.

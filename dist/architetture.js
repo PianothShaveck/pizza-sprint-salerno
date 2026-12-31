@@ -1,6 +1,7 @@
 /* Each key is the OSM way in salerno.json. Wall numbers follow the surveyed
    polygon. Make the characteristic profile legible before adding lettering. */
 import {martucci,ebris} from './martucci.js'
+import {patrimonio} from './patrimonio.js'
 import {locale} from './locali.js'
 const cream=0xffefd0,stone=0xd6c6ad,slate=0x263e50,glass=0x44708a,blue=0x235594,
  brick=0xa94e36,gold=0xf5b541,coal=0x202935,white=0xf9fcf6
@@ -9,6 +10,22 @@ const {min,max,cos,sin,PI,floor}=Math
 // The street strips are wider than the surveyed kerbs on some corners.
 // Recess the render mesh only, keeping camera and map footprints intact.
 const setbacks=new Map([
+ [109261324,[[11,.08,-.57],[12,.08,-.57]]],
+ [103494312,[[12,-0.14,0.42],[13,-0.11,0.4],[14,-0.11,0.44]]],
+ [109261164,[[0,-0.22,0.32],[1,-0.28,0.4],[2,0.27,0.35],[3,0.4,-0.04],[4,0.45,-0.06],[5,0.46,0.06]]],
+ [274485877,[[2,-0.18,0.35],[3,-0.17,0.36],[4,-0.16,0.34]]],
+ [274535558,[[6,0.31,-0.29],[7,0.26,-0.37],[8,0.16,-0.54],[9,0,-.39],[10,0,-.21]]],
+ [274919391,[[5,0.09,-0.38],[6,0.08,-0.39],[12,0.04,0.5],[13,-0.14,0.38],[14,-0.28,0.24],[15,-0.46,0.08],[16,-0.38,-0.14],[17,-0.24,-0.28],[18,-0.09,-0.44]]],
+ [275036771,[[0,0.28,-0.3],[8,0.23,-0.34]]],
+ [275152013,[[3,0.01,0.46],[4,0.01,0.44]]],
+ [275155273,[[2,-0.03,-0.45],[3,-0.03,-0.45]]],
+ [278278361,[[5,0.44,-0.03],[6,0.46,-0.01]]],
+ [278888647,[[13,-0.04,-0.37],[14,0.08,-0.46],[15,0.06,-0.37],[17,-0.11,-0.42],[18,0.03,-0.41],[19,0.03,-0.41],[20,0.07,-0.42]]],
+ [279774356,[[1,-0.1,0.44],[2,-0.1,0.42],[3,-0.18,0.41]]],
+ [319563496,[[5,0.11,0.02]]],
+ [400592603,[[1,-0.42,-0.2],[4,0.18,-0.41],[5,0.17,-0.4],[6,0.03,-0.06]]],
+ [548606233,[[7,-0.17,-0.22]]],
+ [671087507,[[10,0.16,0.1]]],
  [240370379,[[1,.46,-.38],[2,.74,-.62],[3,.65,-.42],[4,.66,-.42],[5,.49,-.28]]],
  [109262291,[[10,.09,.44],[11,.73,.7],[12,.8,.24],[13,.27,.39],[14,.04,.47],[15,-.2,.46],[16,-.34,.38]]],
  [1217794055,[[0,1.28,-1.92],[7,1.75,-1.56]]],
@@ -34,7 +51,48 @@ export function recess(id,p){
  return q
 }
 // Follow the entrance grade on sloping plots.
-export const entranceWall=new Map([[278197917,13],[93566559,3],[103494310,0],[124049466,9],[124115551,1],
+export const entranceWall=new Map([
+ [93532950,9],
+ [103494312,13],
+ [109260649,3],
+ [109260652,2],
+ [109261164,3],
+ [109261324,11],
+ [124048441,4],
+ [146701200,5],
+ [195158427,5],
+ [195166611,0],
+ [225206294,9],
+ [240350612,4],
+ [240356156,3],
+ [240356564,2],
+ [274485877,4],
+ [274535558,9],
+ [274919391,8],
+ [274920357,0],
+ [274953905,3],
+ [275036771,7],
+ [275152013,2],
+ [275155273,2],
+ [278278361,7],
+ [278888647,15],
+ [279774356,1],
+ [279783365,1],
+ [279951280,2],
+ [319563496,6],
+ [400592603,2],
+ [548606233,14],
+ [565485241,5],
+ [661332861,2],
+ [671087507,1],
+ [671995885,0],
+ [672365762,1],
+ [672928650,0],
+ [676594837,5],
+ [946490544,2],
+ [1132903878,15],
+ [1500042581,6],
+ [278197917,13],[93566559,3],[103494310,0],[124049466,9],[124115551,1],
  [1217794055,7],[109373059,3],[677091112,3],[1489612209,5],[671123970,2],
  [238164427,7],[240370379,1],[238160385,13],
  [1135382990,13],[671045691,1],[109262291,9],[160840152,11],
@@ -43,6 +101,7 @@ export const entranceWall=new Map([[278197917,13],[93566559,3],[103494310,0],[12
  [195208566,3],[195154617,6],[109373058,7],[109259984,3],[109372946,2]])
 
 export const architecture=new Map([
+ ...patrimonio({walls,arch,gable,crest,door,label,church,palace,hospital,sport,campus}),
  [238164427,[11.2,0xf6efde,santaMaria]],
  [240370379,[8.6,0xfffaeb,cappella]],
  [238160385,[11.6,0xe5ae96,s=>campus(s,13,'RITA LEVI MONTALCINI',0x815042,'comprensivo')]],
@@ -646,7 +705,7 @@ function deSanctis(s){
   s.b.quad(path(x,z-5),path(x,z+5),path(x+4,z+5.448),path(x+4,z-4.552),0xc7b19c)
  }
 }
-function campus(s,main,name,color,kind){
+function campus(s,main,name,color,kind,prefix){
  const h=s.height,art=kind==='art',primary=kind==='primary',tech=kind==='tech',severi=kind==='severi'
  const palette=[0xffb028,0xcd5240,0x307e98,0x48a08d]
  walls(s,(f,w,i)=>{
@@ -678,7 +737,7 @@ function campus(s,main,name,color,kind){
   for(const side of [-1,1])f.box(side*(width*.5-.37),-1.3,d-.18,.38,4.91,.37,color)
   f.box(0,3.45,d/2,width+.42,1.51,d,color)
   const school={comprensivo:'I.C.',severi:'LICEO SCIENTIFICO',steps:'LICEO STATALE',primary:'SCUOLA PRIMARIA',brick:'LICEO SCIENTIFICO',tech:'ISTITUTO TECNICO',middle:'SCUOLA MEDIA',art:'LICEO ARTISTICO',hotel:'ALBERGHIERO'}[kind]
-  label(s,f,school+'   '+name,0,3.58,width-.12,1.22,white,color,d+.04)
+  label(s,f,(prefix??school)+'   '+name,0,3.58,width-.12,1.22,white,color,d+.04)
   if(kind==='steps')for(let k=0;k<4;k++)f.box(0,-.5,k*.46+.61,10.1,1.07-.14*k,.47,stone)
   if(art)for(let k=0;k<6;k++)f.box((k-2.5)*1.85,h-.4,-1.7,1.42,1.5+sin(k*.91),2.88,palette[k%4])
   flags(s,f,4.85,d-.17)

@@ -155,7 +155,7 @@ for(const p of bridges){
  assert.equal(City.prototype.highView.call(viewCity,x,z),0)
 }
 assert.equal(City.prototype.highView.call(viewCity,3732,1292),1)
-assert.equal(new Set(addresses.map(a=>a[1])).size,74)
+assert.equal(new Set(addresses.map(a=>a[1])).size,118)
 assert.equal(addressMatches(net,'metro').length,7)
 assert.equal(addressMatches(net,'metropolitana').length,7)
 assert.equal(addressMatches(net,'mariconda')[0].name,'Metro Mercatello')
@@ -291,4 +291,4 @@ try{
  metro.run(railScene,{...ride,tourTraffic:false},206)
  assert(metro.trains.every(t=>!t.visible))
 }finally{delete globalThis.document}
-console.log(fronts.places.length-5,'edifici, quattro parchi e sette stazioni, ricerca, ingombri, treni, riuso e rilascio OK')
+console.log(fronts.places.length-9,'edifici, cinque parchi, acquedotto, Cittadella, Vestuti e sette stazioni, ricerca, ingombri, treni, riuso e rilascio OK')

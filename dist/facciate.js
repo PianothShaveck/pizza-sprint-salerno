@@ -1,3 +1,4 @@
+import {sites} from './complessi.js'
 import {vernieri} from './vernieri.js'
 import {Group,ShapeUtils,Vector2,MeshBasicMaterial} from './three.module.js'
 import {Batch,tela,texture} from './forme.js'
@@ -254,7 +255,7 @@ export function assemble(site,object=new Group()){
 export class Frontages{
  constructor(){this.places=[]}
  addParks(Y){
-  for(const park of [...parks,vernieri])this.places.push({...park,y:0,Y})
+  for(const park of [...parks,vernieri,...sites])this.places.push({...park,y:0,Y})
  }
  add(id,p,Y){
   let x=p[0],z=p[1],radius=550
