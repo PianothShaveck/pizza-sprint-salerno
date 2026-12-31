@@ -1,10 +1,11 @@
 import {clamp,wrap} from './corsa.js'
 import {HOT_QUALITY} from './ordini.js'
 
-// One local daily record. Never send a rider's trace off the device.
+// One local daily record per class. Never send a rider's trace off the device.
 // Points are deciseconds, centimetres and milliradians. Each delivery
 // gets its own track, so the ghost never teleports between customers.
 const key='pizza-sprint-crono-v1';
+const recordKey=open=>open?key+'-open':key;
 const stride=5,cap=18000;
 const pose=(r,t)=>[Math.round(t*10),Math.round(r.x*100),Math.round(r.z*100),
  Math.round(r.heading*1000),Math.round(r.roll*1000)];
@@ -12,9 +13,9 @@ export function clock(seconds){
  const t=Math.round(seconds*10);
  return Math.floor(t/600)+':'+String(Math.floor(t/10)%60).padStart(2,'0')+','+t%10
 }
-export function readRecord(day,storage){
+export function readRecord(day,storage,open=false){
  try{
-  const rec=JSON.parse((storage||localStorage).getItem(key));
+  const rec=JSON.parse((storage||localStorage).getItem(recordKey(open)));
   if(rec?.day!==day||!Array.isArray(rec.legs)||rec.legs.length!==3)return null;
   let time=0;
   for(const leg of rec.legs){
@@ -29,8 +30,9 @@ export function readRecord(day,storage){
  }catch{return null}
 }
 export class Sprint{
- constructor(day,storage){
-  this.day=day;this.storage=storage;this.best=readRecord(day,storage);this.legs=[[],[],[]];
+ constructor(day,storage,open=false){
+  this.open=open;
+  this.day=day;this.storage=storage;this.best=readRecord(day,storage,open);this.legs=[[],[],[]];
   this.last=0;this.hot=0;this.delta=null;this.index=0;this.record=false;this.saved=false
  }
  track(r){
@@ -57,7 +59,7 @@ export class Sprint{
    if(this.hot===3&&(!this.best||this.time<this.best.time)){
     this.record=true;
     try{
-     (this.storage||localStorage).setItem(key,JSON.stringify({day:this.day,legs:this.legs}));
+     (this.storage||localStorage).setItem(recordKey(this.open),JSON.stringify({day:this.day,legs:this.legs}));
      this.saved=true
     }catch{}
    }

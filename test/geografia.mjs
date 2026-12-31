@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {field,streets} from '../dist/corsa.js'
-import {Vector3} from '../dist/three.module.js'
+import {Group,Scene,Vector3} from '../dist/three.module.js'
+import {City} from '../dist/citta.js'
 import {roadField} from '../dist/pendenza.js'
 import {Batch,TileBatch} from '../dist/forme.js'
 import {roadSections} from '../dist/viabilita.js'
@@ -88,4 +89,37 @@ for(const [name,scale] of [['color',255],['normal',32767]]){
  for(let i=0;i<original[name].array.length;i++)
   assert(Math.abs(original[name].array[i]-packed[name].array[i]/scale)<=1/scale)
 }
+// A job under the scooter must respect the same frame budget as any
+// other job. Force two yields independently of the test machine's speed.
+const city=Object.assign(Object.create(City.prototype),{
+ scene:new Scene(),tiles:new Map(),live:new Map(),offshore:new Group(),landmarks:[],
+ *buildTile(cell,q,job){
+  if(job){yield;yield}
+  const mesh=job?.group||new Group();
+  mesh.userData={cell,q};
+  this.scene.add(mesh);return mesh
+ }
+});
+const rider={x:64,z:64};
+city.update(rider,true);
+const [k,old]=[...city.live].find(([,m])=>m.userData.q===2);
+old.userData.q=1;rider.x+=2;
+for(let i=0;i<2;i++){
+ city.update(rider);
+ assert.equal(city.pending?.k,k);
+ assert.equal(city.live.get(k),old);
+ assert.equal(old.parent,city.scene);
+ assert.equal(city.pending.group.parent,null)
+}
+city.update(rider);
+assert.equal(city.pending,null);
+assert.equal(old.parent,null);
+assert.equal(city.live.get(k).userData.q,2);
+city.live.get(k).userData.q=1;rider.x+=2;
+city.update(rider);
+assert(city.pending);
+city.update({x:1000,z:1000},true);
+assert.equal(city.pending,null);
+assert(!city.live.has(k));
+assert.equal(city.scene.children.length,city.live.size);
 console.log('Geografia',drawn.size,'tratti,',Math.round(metres),'m,',scenery,'tratti di contesto,',names.size,'monumenti');

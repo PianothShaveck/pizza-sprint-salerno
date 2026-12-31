@@ -6,7 +6,7 @@ import {roadSections,pointKey} from './viabilita.js'
 import {Illuminations} from './luci.js'
 import {Pedestrians} from './passeggio.js'
 import {water,mainland,panoramaPlan,planUV} from './golfo.js'
-import {detailDistrict,beachHut,forecourt,footing,tiledRoof} from './quartieri.js'
+import {detailDistrict,beachHut,forecourt,footing,tiledRoof,tree,hillside} from './quartieri.js'
 import {terrain} from './suolo.js'
 const tile=128,F=Math.floor,K=(i,j)=>i+j*400;
 const skip=new Set([93219444,104213919,398179921,670934102,274364814,274913998,1483059609,672183803,124048428,51014450,619260920,619260921,619260922]);
@@ -67,7 +67,16 @@ function distantWall(){
 const hillHaze=[0x91aaa8,0x93afad,0x96afa4,0xa7bab3],coastHaze=[0xa6c0cb,0xc0d2cf,0xc2cac3,0xd7d5c8];
 const skylineColour=(y,i)=>(y>36?hillHaze:coastHaze)[i%4];
 function distantTrees(b,t,Y){
+ const ridgeline=b.length||t.i>=-5&&t.i<=-3&&t.j>=-15&&t.j<=-13;
  for(const [x,z,,type,,seed] of t.deco){
+  if(type===1||type===8){
+   if(ridgeline&&(Y.raw||Y)(x,z)>80){
+    const h=Y(x,z);
+    b.ball(x,h+2.56,z,3.28,4.74,3.65,seed%2?0x628867:0x507662,6);
+    b.ball(x+1.67,h+3.09,z-.7,2.77,3.48,2.68,0x699275,4)
+   }
+   continue
+  }
   if(type!==0)continue;
   const y=Y(x,z);if(y>25)continue;
   const h=4.35+rng(seed)()*3.05;
@@ -85,6 +94,28 @@ function nearWay(x,z,roads){
  let best=999,r,angle;
  for(let w of roads){let [d,a]=atLine(x,z,w[4]);if(d-w[1]*.5<best){r=w;best=d-w[1]*.5;angle=a}}
  return [best,angle,r]
+}
+// In the uplands the OSM data contains sparse woodland outlines but
+// few individual trees. Keep new clumps clear of paths and built areas.
+function upland(t,Y){
+ if(t.planted)return;
+ t.planted=true;
+ if(t.deco.length>21||t.shadows.length>3)return;
+ const x=t.i*tile,z=t.j*tile;
+ if(Y(x+64,z+64)<89)return;
+ const r=rng(K(t.i,t.j)*73+671);
+ for(let j=0;j<4;j++){
+  const u=x+13+r()*102,v=z+13+r()*102;
+  if(u> -516&&u< -338&&v> -1665&&v< -1526)continue;
+  for(let i=0;i<2;i++){
+   const X=u+i*(3+6*r()),Z=v+i*(r()-.5)*16;
+   if(Y(X,Z)<73||nearWay(X,Z,t.roads)[0]<6)continue;
+   if(t.paths.some(p=>atLine(X,Z,p[1])[0]<4)||t.closed.some(p=>atLine(X,Z,p[4])[0]<8))continue;
+   if(t.shadows.some(o=>atLine(X,Z,o[2])[0]<13))continue;
+   const item=[X,Z,0,i===0?8:1,1,r()*4e5|0];
+   t.deco.push(item);t.plants.push(item)
+  }
+ }
 }
 export class City{
  constructor(scene,map,Y,cpu,lights=null){
@@ -304,6 +335,23 @@ export class City{
    if(nearWay(x,z,t.roads)[0]<3||t.paths.some(p=>atLine(x,z,p[1])[0]<2.6))continue;
    decor(x,z,0,j%4===0?8:16)
   }
+  // The arc between Via Stabia and Santa Teresa widens into a public
+  // terrace on the east side. Align benches and walkers with its curve.
+  const promenade=(i,r,type)=>{
+   const a=2.312+i*3.186/48,x=-544.952+r*cos(a),z=-729.346+r*sin(a);
+   const t=this.cell(F(x/tile),F(z/tile));
+   if(this.noWater(x,z)&&nearWay(x,z,t.roads)[0]>2.1)decor(x,z,a+PI/2,type)
+  };
+  for(const i of [18,21,25,28,30,40,42,45]){
+   promenade(i,98,i%3===0?6:4);
+   promenade(i+.64,98.8,5)
+  }
+  for(let i=41;i<=46;i++){
+   promenade(i,103.5,i%2?13:6);
+   promenade(i,108,i%2?5:3)
+  }
+  for(const [x,z,a,type] of [[-649,-688,1.12,5],[-646,-672,-.32,4],[-642,-673,-.32,5],
+   [-639,-667,-.36,6],[-640,-663,-.36,0],[-637,-659,-.36,5]])decor(x,z,a,type);
   this.landmarks=monumenti();
   for(let m of this.landmarks){
    let x=(m.lon-14.76)*84450,z=(40.67-m.lat)*111050;
@@ -457,7 +505,9 @@ export class City{
   // batch sharpens the nearest paint without enlarging the terrain maps.
   const paint=quality===2&&!this.cpu?new TileBatch():null;
   const stones=quality===2?c.createPattern(this.paving,'repeat'):null;
-  c.scale(scale,scale);c.translate(-x,-z);c.fillStyle=this.Y(x+64,z+64)>47?'#91b377':'#dac8a6';c.fillRect(x,z,tile,tile);
+  c.scale(scale,scale);c.translate(-x,-z);c.fillStyle='#dac8a6';c.fillRect(x,z,tile,tile);
+  hillside(c,x,z,this.Y.raw||this.Y);
+  if(job&&performance.now()>=job.until)yield;
   for(let [i,p] of t.areas){linea(p,c);c.fillStyle=['','#82b964','#ffda9d','#55b2cd','#c4b8ac'][i];c.fill()}
   if(x+tile>5190&&x<5360&&z+tile>2630&&z<2880)forecourt(c);
   const centro=x<890&&x>-950&&z<-310&&z>-1450;
@@ -648,6 +698,7 @@ export class City{
  // tile stays live until all of the new meshes can be installed together.
  *buildTile(t,q,job=null){
   const group=job?.group||new T.Group(),b=new TileBatch(!q),walls=new TileBatch(true),doors=new TileBatch(true),Y=this.Y;
+  upland(t,Y.raw||Y);
   group.add(yield* this.ground(t,q,job));
   for(let [id,h,p] of t.build){
    if(job&&performance.now()>=job.until)yield;
@@ -787,16 +838,8 @@ export class City{
     if(q===2||!this.cpu)palm(b,x,y,z,4.35+r()*3.05,r,q===2);
     else{let h=4.35+r()*3.05;b.pole(x,y-.2,z,.2,h,0x966746,.14);b.ball(x,y+h,z,2.4,1.3,2.6,0x419046)}
    }
-   if(type===1&&q===1&&this.cpu){b.ball(x,y+4.4,z,2.7,3.8,2.7,0x488b41);continue}
-   if(type===1){
-    b.pole(x,y-.22,z,.23,4.4,0x885735,.14);
-    b.ball(x,y+5.25,z,2.52,2.15,2.1,0x3e803a,8);
-    b.ball(x-.97,y+5.39,z+.64,1.7,1.6,1.8,0x4a923f,7);
-    b.ball(x+.95,y+5.57,z-.84,1.58,1.65,1.45,0x629f3f);
-    if(q===1)continue;
-    b.ball(x+.05,y+6.21,z-.12,1.79,1.45,1.71,0x79ab47,7);
-    b.ball(x+1.1,y+4.6,z+.57,1.9,1.6,1.66,0x71a439);
-    b.ball(x-.81,y+4.6,z-.57,1.85,1.75,1.96,0x377a46)
+   if(type===1||type===8||type===16){
+    tree(b,x,y,z,type,seed,q===2,Y.raw||Y);continue
    }
    if(type===3&&x<770&&x>-650&&z>-1090&&z<-430)type=10;
    if(type===3){
@@ -815,18 +858,6 @@ export class City{
      let X=x+cos(a)*i*.59,Z=z+sin(a)*i*.59;
      b.ball(X,y+.52,Z,.53,.42,.49,0x37804b);
      for(let j=0;j<3;j++)b.ball(X+r()*.61-.28,y+.69+r()*.22,Z+r()*.48-.24,.16,.13,.14,j%2?0xf66a63:0xfc997e,4)
-    }
-   }
-   if(type===8){
-    const high=6.9+r()*4.1,pine=seed%2===0;
-    b.pole(x,y-.22,z,.23,high*.8,0x806344,.15);
-    if(pine){
-     b.ball(x,y+high*.81,z,3.8,1.98,3.7,0x28633f,8);
-     b.ball(x+1.15,y+high*.91,z+.6,3.12,1.73,2.4,0x469148,7);
-     b.ball(x-1.6,y+high*.92,z-.44,2.71,1.59,2.4,0x538c38,7)
-    }else{
-     b.ball(x,y+high*.62,z,1.15,high*.56,1.17,0x24654b,7);
-     b.ball(x+.16,y+high*.76,z-.15,.83,high*.48,.86,0x468349)
     }
    }
    if(type===9){
@@ -918,11 +949,6 @@ export class City{
      for(const o of [-.012,.012])b.quad(q(-.32,-.085,o),q(.32,-.085,o),q(.32,.085,o),q(-.32,.085,o),0xfff8de)
     }
    }
-   if(type===16){
-    b.ball(x,y+.43,z,1.66,1.23,1.6,0x3e673f,7);
-    b.ball(x+.77,y+.58,z-.49,1.31,1.09,1.42,0x678441);
-    b.ball(x-.72,y+.46,z+.68,1.23,.86,1.09,0x718e46)
-   }
   }
   if(q===2)for(const [x,z,sig,a,,,,right] of t.cross){
    if(sig||F(x/tile)!==t.i||F(z/tile)!==t.j)continue;
@@ -931,11 +957,18 @@ export class City{
    b.pole(X,y-.14,Z,.051,3.1,0x47535d);
    b.box(X,y+2.36,Z,.085,.60,.6,0x2659a7,a);
    for(const s of [-1,1]){
-    const pt=(d,h,q=.052)=>[X+s*(q*cos(a)-d*sin(a)),y+2.36+h,Z+s*(q*sin(a)+d*cos(a))];
-    b.tri(pt(0,.54),pt(-.245,.071),pt(.245,.071),0xf7fbf9);
-    for(let i=-1;i<=1;i++)b.quad(pt(i*.126-.041,.094,.058),pt(i*.126+.041,.094,.058),pt(i*.126+.035,.126,.058),pt(i*.126-.035,.126,.058),0x233349);
-    b.quad(pt(-.067,.142,.06),pt(.019,.33,.06),pt(.07,.31,.06),pt(.004,.14,.06),0x233349);
-    b.tri(pt(.024,.23,.06),pt(.138,.14,.06),pt(.076,.14,.06),0x233349)
+    const pt=(d,h,q=.064)=>[X+s*(q*cos(a)-d*sin(a)),y+2.36+h,Z+s*(q*sin(a)+d*cos(a))];
+    const ink=0x172b3b;
+    b.tri(pt(0,.552,.052),pt(-.264,.062,.052),pt(.264,.062,.052),0xf7fbf9);
+    for(let i=-1;i<=1;i++)b.quad(pt(i*.132-.044,.079),pt(i*.132+.044,.079),pt(i*.132+.035,.111),pt(i*.132-.035,.111),ink);
+    const limb=(u,v,U,V,w)=>b.quad(pt(u-w,v),pt(u+w,v),pt(U+w,V),pt(U-w,V),ink);
+    limb(-.009,.305,.018,.22,.031);
+    limb(.018,.235,.093,.124,.022);
+    limb(.009,.231,-.083,.126,.022);
+    limb(-.021,.302,-.097,.237,.013);
+    limb(.003,.302,.084,.26,.014);
+    const edge=i=>pt(-.022+.033*cos(i*PI/3),.354+.034*sin(i*PI/3));
+    for(let j=1;j<5;j++)b.tri(edge(0),edge(j),edge(j+1),ink)
    }
   }
   if(job&&performance.now()>=job.until-.27)yield;

@@ -180,7 +180,7 @@ export function customer(variant){
   for(let k=-2;k<=2;k++)body.box(0,1.04+k*.057,.149,.38,.018,.012,accent);
  }
  if(variant===3||variant===13)for(let k=-3;k<=3;k++)body.oval(k*.034,1.263+.007*k*k,.151,.015,.015,.014,ivory);
- face.oval(0,.105,.139,.026,.026,.021,skin,6);
+ face.oval(0,.105,.137,.018,.016,.018,skin,8);
  const eyes=new Part(),lips=new Part();
  // A curved smile with raised corners. Its height changes on the handoff.
  for(let i=-5;i<5;i++){
@@ -196,11 +196,11 @@ export function customer(variant){
    face.oval(.134*s,.084,.024,.015,.022,.015,accent,6)
   }
   if(glasses)face.oval(.054*s,.141,.129,.043,.039,.013,ink);
-  eyes.oval(.054*s,0,.132,glasses?.035:.028,glasses?.032:.025,glasses?.016:.012,ivory,10);
-  eyes.oval(.052*s,-.001,.145,.015,.019,.009,0x633827);
-  eyes.oval(.052*s,0,.151,.011,.014,.006,ink);
-  eyes.oval(.048*s,.007,.155,.005,.006,.004,0xffffff,6);
-  face.oval(.053*s,.18,.124,.034,.009,.009,hair,6);
+  if(glasses)face.oval(.054*s,.141,.133,.035,.032,.016,0xe5f0e2,10);
+  const lens=glasses?.151:.136;
+  eyes.oval(.052*s,0,lens,.014,.019,.009,ink,10);
+  eyes.oval(.052*s-.004,.007,lens+.007,.004,.0045,.003,0xffffff,6);
+  face.oval(.054*s,.18,.124,.026,.0055,.007,hair,8);
   const upper=new Part(),lower=new Part();
   upper.oval(0,0,0,.084,.082,.084,top);
   upper.pole(0,0,0,.084,-.224,top,.068,.049*s,.054,8);
@@ -226,23 +226,29 @@ export function customer(variant){
  shadow.rotation.x=-PI/2;shadow.position.y=.018;
  group.add(shadow,body.mesh(),head);
  group.userData.animate=(t,receive,quality)=>{
-  const take=clamp(receive*2.35,0,1),wave=sin(t*6+variant),happy=quality>=75;
+  const u=clamp(receive*2.35,0,1),take=u*u*(3-2*u);
+  const wave=sin(t*(old?4.8:6.4)+variant),happy=quality>=75;
+  const greet=variant%4,thanks=clamp((receive-.48)*2.1,0,1);
+  const nod=sin(thanks*PI),squint=happy?nod**4:0;
   const blink=Math.abs(((t+variant*.53)%3.7)-1.2);
-  gaze.scale.y=glasses?1:clamp(blink*15,.12,1);
+  gaze.scale.y=clamp(blink*15,.1,1)*(1-.83*squint);
+  gaze.scale.x=1+.28*squint;
   mouth.scale.y=happy?.45+take*(.58+.18*sin(receive*PI*7)):.45-take*.37;
   mouth.scale.x=happy?.82+.29*take:.72;
   gaze.position.y=.141-.005*take;
-  head.rotation.x=(.055*sin(t*2.7))+(happy?.14*sin(receive*PI*4):.25)*take;
-  head.rotation.y=.125*sin(t*2.8)*(1-take)+take*.082*sin(receive*PI*2+variant);
-  group.rotation.z=take*(happy?.023:-.015)*sin(receive*PI*3+variant);
-  head.rotation.z=take*(happy?.045:.17);
-  arms[0].rotation.z=mix(-.29,-.05,take);
-  arms[1].rotation.z=mix(1.47+wave*.12,.05,take);
-  hands[0].rotation.x=mix(1.1,-.04,take);
-  hands[1].rotation.x=mix(-1.16+wave*.21,-.04,take);
-  hands[0].rotation.y=mix(.02,.31,take);
-  hands[1].rotation.y=mix(-.11,-.31,take);
-  hands[1].rotation.z=-arms[1].rotation.z+wave*.39*(1-take);
+  head.rotation.x=.04*sin(t*2.7)+take*(happy?.11*(1-thanks)+nod*(old?.24:.15):.25);
+  head.rotation.y=.125*sin(t*2.8)*(1-take)+take*(happy?.045*sin(receive*PI*2+variant):.19*sin(thanks*PI*3));
+  head.rotation.z=(greet%2?-1:1)*(happy?.095*nod:.14*take);
+  // Different greetings converge to the same palms beneath the carton.
+  // Keep the elbows in place once the rider relinquishes the box.
+  for(let i=0;i<2;i++){
+   const sign=i?1:-1,waves=greet===0&&i===1||greet===1&&i===0;
+   const lifted=waves?1.47+wave*.12:greet===2?.73+wave*.07:greet===3?.19:.29;
+   arms[i].rotation.z=sign*mix(lifted,.05,take);
+   hands[i].rotation.x=mix(waves?-1.16+wave*.21:greet===2?-.23:greet===3?.12:1.1,-.04,take);
+   hands[i].rotation.y=-sign*mix(waves?.11:.02,.31,take);
+   hands[i].rotation.z=waves?-arms[i].rotation.z+sign*wave*.39*(1-take):0
+  }
  };
  return group
 }
@@ -280,11 +286,11 @@ export function handoff(cam,client,pizza,hands,progress,landscape){
  pizza.position.set(x+dx*along,y+up,z+dz*along);
  for(let i=0;i<hands.length;i++){
   const hand=hands[i],side=i?1:-1;
-  hand.visible=release<.985;
-  const offset=side*(.171+.18*release+.011*sin(PI*reach)),forward=along+.127+.64*release;
+  hand.visible=release<.9;
+  const offset=side*(.171+.18*release+.011*sin(PI*reach)),forward=along+.127+.76*release;
   hand.scale.set(1,1,1+.74*reach);
   hand.rotation.set(-release*.17,angle+side*(.08+.31*release),-side*(release*.35+.058*sin(PI*reach)));
-  hand.position.set(x+dz*offset+dx*forward,y+up-.30*release,z-dx*offset+dz*forward)
+  hand.position.set(x+dz*offset+dx*forward,y+up-.58*release,z-dx*offset+dz*forward)
  }
 }
 function maxNarrow(aspect){return Math.max(0,.52-aspect)*1.8}

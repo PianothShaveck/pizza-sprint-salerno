@@ -82,3 +82,33 @@ Dopo la consegna dei voti, una verifica tecnica separata di Neon ha confrontato 
 | Media | Scatti e costo del caricamento. | Misurati anche 3 clienti su renderer software forzato a 320 × 568, 4.034 campioni, 56,3 fps, P95 24,1 ms, P99 28,6 ms, 11 intervalli sopra 33,4 ms. Rimane il collaudo su dispositivo fisico. |
 | Media | Dopo uno swipe fallito o un cambio di pedale non si riattiva il turbo. | Riarmo al ritorno sul pedale, aggiornamento della posizione di partenza e test per carica insufficiente, sterzo e frenata. |
 | Medio-bassa | Tutorial GPS in velocità, rallentamenti, P blu non spiegata. | Istruzione GPS da fermi, rallentamenti ridotti e rimossi all'input, prova di sosta esplicita. |
+
+## R4 · Origano, Neon, 01:37 CET
+
+Esame indipendente di 30 viste, una registrazione senza audio, misure, test e sonde sul codice. Media ponderata **5,925** (5,5 / 6 / 6 / 6,5 / 7 / 6 / 4,5 / 6). Voti nell'ordine degli assi della griglia.
+
+| Gravità | Problema segnalato | Intervento e verifica successiva |
+|---|---|---|
+| Critica | In apertura 4 s a gas fisso. Tre stelle anche dopo tre urti. | Primo sorpasso e scelta delle traiettorie spostati in avanti. Massimo un urto, almeno una richiesta riuscita e media 91% per la terza stella. R5 apprezza la partenza, restano troppo permissivi i turni successivi. |
+| Alta | P blu assente in 5 incontri su 21. Andare a piedi penalizza quasi sempre la pizza calda. | Controllate le impronte degli edifici e gli ingressi adiacenti. Una soluzione geometrica in 38.369 ingressi esaminati, 130 soste riuscite su 130 prove dinamiche. R5 contesta il costo in qualità ancora poco chiaro. |
+| Alta | 149 € chiudono il ciclo di acquisti, mezzi simili. | Sei scocche e sei specialità guadagnate guidando. R5 conferma che la progressione finisce presto e chiede differenze dinamiche più nette. |
+| Alta | Avvisi sovrapposti allo scooter, comandi troppo lunghi. | Lezione e avviso alternativi, nomi delle strade abbreviati solo se lunghi. R5 trova una collisione con la serie e un avviso dietro lo sterzo. |
+| Medio-alta | Consegne rigide, quattro clienti ripetuti. | Sedici persone, passaggio saltabile anche all'ultima porta. R5 vede ancora pose ed espressioni innaturali. |
+| Alta | Lavoro sincrono di caricamento dei settori entro 8 m. | Lavoro frazionato anche quando si attraversa il confine del settore. I tempi per fetta sono obiettivi e possono essere superati da un'operazione indivisibile. Mancano telefoni fisici. |
+| Media | Architettura e contorno urbano spogli. | Duomo, portici, gradinate del Crescent, stadio e castello rivisti. Le foto di R5 anticipano parte degli interventi. |
+
+## R5 · Zafferano, Neon, 01:54 CET
+
+Revisione alla cieca di 29 immagini, video con l'audio del gioco, misure, codice e prove Node. **6,633** (6,5 / 6,8 / 6,4 / 6,5 / 8 / 6,6 / 5,6 / 6,8). La registrazione con gesti touch simulati mostra una consegna gratis da 8,42 €, due sorpassi e nessun urto. Il recensore ritiene efficace la partenza ma teme un calo di tensione dopo cinque minuti.
+
+| Gravità | Problema | Intervento da verificare |
+|---|---|---|
+| Alta | 35 turni su 35 conclusi dal pilota che segue la strada senza evitare gli ostacoli. | Timer per percorso e difficoltà, raffreddamento in due fasi e perdita di secondi negli impatti pesanti. Mantenuta la tolleranza della prima lezione. |
+| Alta | Moltiplicatore coperto a 390 px, avviso di lavori dietro lo sterzo a 844 × 390. | Un unico spazio per gli avvisi, posizione dedicata alla serie. La scheda Comandi ora si apre per argomento. |
+| Alta | Meccaniche dei mezzi poco distinte e officina esaurita in 15–17 turni. | Nuove tarature, due categorie di Sprint con record e fantasmi separati. Di serie usa Pomodoro senza ricambi, Open usa il mezzo del giocatore con ricambi e specialità. |
+| Media | Confronto fra guadagno, attesa e danno alla qualità poco chiaro. | Ridotti i tempi a piedi, indicazione Calda/Tiepida ed effetto sul massimo di stelle quando cambia. |
+| Media | Pose identiche, occhi e guanti poco naturali, impianti e colline spogli. | Gesti distinti che convergono alla presa del cartone, sguardo e reazione alla qualità. Lavoro sui dintorni dei monumenti. |
+| Media | Carico iniziale e picchi desktop. | Verifica di durata sulla build intermedia. Le dimensioni decompresse e i tempi di simulazione sul PC non descrivono le prestazioni di un telefono. |
+| Medio-bassa | Dopo lo scambio delle consegne il GPS mostrava la via corrente vicino alla distanza della destinazione. | La riga riporta la via del bersaglio. Zoom a due dita e prova di trascinamento senza tappe spurie. |
+
+In seguito ai voti, una verifica tecnica separata è stata incaricata di confrontare le segnalazioni con il codice in lavorazione. Non partecipa alla media.

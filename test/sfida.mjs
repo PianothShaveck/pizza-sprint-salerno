@@ -8,8 +8,8 @@ const store={getItem(){return this.value},setItem(_,v){this.value=v}}
 const day='2026-12-31'
 assert.equal(clock(65.93),'1:05,9')
 assert.equal(clock(59.99),'1:00,0')
-function record(time,quality=100,storage=store){
- const race=new Sprint(day,storage)
+function record(time,quality=100,storage=store,open=false){
+ const race=new Sprint(day,storage,open)
  const r={done:0,seconds:0,heading:3.12,x:0,z:100,roll:-.2}
  for(;r.done<3;){
   race.track(r)
@@ -27,6 +27,14 @@ assert.equal(record(36).record,false)
 assert.equal(record(34).saved,true)
 const race=new Sprint(day,store)
 assert.equal(race.best.time,102)
+const records=new Map(),separate={setItem:(k,v)=>records.set(k,v),getItem:k=>records.get(k)}
+assert(record(31,96,separate,true).saved)
+assert.equal(readRecord(day,separate),null)
+assert(record(34,90,separate).saved)
+assert.equal(new Sprint(day,separate,true).best.time,93)
+assert.equal(new Sprint(day,separate).best.time,102)
+assert.equal(record(36,90,separate,true).delta,15)
+assert.equal(record(31,84,separate).record,false)
 assert.equal(readRecord('2027-01-01',store),null)
 const p=race.ghost({seconds:.1,done:0})
 assert(Math.abs(p.x-1)<.01&&Math.abs(p.heading)>3)

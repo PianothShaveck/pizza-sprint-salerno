@@ -52,7 +52,7 @@ export class Batch{
   return makeMesh(mat,new Float32Array(this.p),new Float32Array(this.c),this.u.length?new Float32Array(this.u):null)
  }
 }
-function makeMesh(mat,p,c,uv,packed=false){
+export function makeMesh(mat,p,c,uv,packed=false){
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.BufferAttribute(p,3));g.setAttribute('color',new T.BufferAttribute(c,3,packed));
   if(uv)g.setAttribute('uv',new T.BufferAttribute(uv,2));

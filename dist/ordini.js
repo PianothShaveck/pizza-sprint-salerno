@@ -2,6 +2,7 @@
 // delivery radius, legal routes or the time available for the delivery.
 import {coolingScale} from './specialita.js'
 import {bonusTime} from './doppia.js'
+import {cooling,walkingTime} from './tempi.js'
 export const HOT_QUALITY=85, HOT_BONUS=125;
 export const HANDOFF=1.15, STOP_RADIUS=13.7;
 const requests={
@@ -139,9 +140,8 @@ export function objective(r){
 
 export function quality(r,time=r.time){
  if(r.free)return 100;
- // At 42% elapsed the pizza starts cooling. Walking has the same cost as
- // riding for that duration, so both alternatives use the same formula.
- const cold=Math.max(0,58-100*time/r.limit)*coolingScale(r);
+ // Apply the kit only to heat loss. A dented pizza stays dented.
+ const cold=cooling(r,time)*coolingScale(r);
  return Math.max(0,Math.round(100-r.damage-cold))
 }
 
@@ -172,6 +172,6 @@ export function parking(r){
  // Compress walking time for the game, particularly in the hills.
  const metres=r.goal.parking;
  const fee=r.zone===1||metres>250?200:100;
- const wait=Math.round(12+Math.min(18,Math.sqrt(metres)));
+ const wait=walkingTime(metres);
  return {age:0,fee,wait,pay:receipt(r,fee),walk:receipt(r,0,wait)}
 }

@@ -14,15 +14,15 @@ export const parts=[
 // is shared. No handling preset is required to reach any destination.
 export const bikes=[
  {name:'Pomodoro',detail:'Equilibrato',colors:[0xee3028,0x9b1920,0xff5940,0x067579,0x139692,0x084d54,0xffbd20,0xf38810]},
- {name:'Limone',detail:'Agile · +9% in curva, −4 km/h',stars:3,grip:1.09,speed:-1.1,
+ {name:'Limone',detail:'+24% in curva, −8 km/h',stars:3,grip:1.24,speed:-8/3.6,
   colors:[0xffbf18,0xd66a16,0xffdf55,0x164697,0x2074bf,0x11285e,0xfff0ce,0xe6a848]},
- {name:'Golfo',detail:'Veloce · +7 km/h, −6% in curva',stars:9,speed:1.95,grip:.94,
+ {name:'Golfo',detail:'+14 km/h, −13% in curva',stars:9,speed:14/3.6,grip:.87,
   colors:[0x0585c8,0x143986,0x46d5ee,0xfcf1cf,0xfffdf1,0xc58254,0xeb432c,0xa71f2c]},
- {name:'Granata',detail:'Robusto · −20% danni, −3 km/h',stars:16,speed:-.85,damage:.8,
+ {name:'Granata',detail:'−44% danni, −16% spinta',stars:16,damage:.56,launch:.84,
   colors:[0x8e1239,0x540f31,0xc83648,0xb52446,0xec4066,0x65103b,0xfff5e1,0xca9e51]},
- {name:'Maiolica',detail:'Freni sportivi · +9% frenata',cards:5,brake:1.35,stopTarget:6,
+ {name:'Maiolica',detail:'−5 km/h',cards:5,brake:4.44,speed:-5/3.6,stopTarget:6,
   colors:[0x12b3a5,0x106078,0x92e6c9,0x453392,0x6556bd,0x351b72,0xffdc64,0xd39318]},
- {name:'Luci d’Artista',detail:'Edizione speciale · +5% in curva',cards:14,grip:1.05,
+ {name:'Luci d’Artista',detail:'+30% spinta, +0,6 s turbo, +25% danni',cards:14,launch:1.3,turbo:2.55,damage:1.25,
   colors:[0x413281,0x20185a,0x9966db,0x0b2548,0x394680,0x162139,0x3affdb,0x09a3ac]}
 ];
 export const totalStars=cfg=>Object.values(cfg.stars).reduce((a,b)=>a+b,0);
@@ -30,7 +30,10 @@ export const cardCount=cfg=>Object.keys(cfg.found).length;
 export function unlocked(cfg,bike){
  return !!bike&&(!bike.stars||totalStars(cfg)>=bike.stars)&&(!bike.cards||cardCount(cfg)>=bike.cards)
 }
-export const price=(cfg,id)=>parts[id]?.[3]*[1,3,6][cfg.tune[id]];
+// Keep entry upgrades affordable on the first drop. A second tier
+// costs roughly as much as a specialist kit, the last about two shifts.
+export const tierPrices=[1,5,11];
+export const price=(cfg,id)=>parts[id]?.[3]*tierPrices[cfg.tune[id]];
 export function buy(cfg,id){
  const cost=price(cfg,id);
  if(!Number.isSafeInteger(cost)||cost<1||cfg.bank<cost)return false;
@@ -67,7 +70,9 @@ export function train(cfg,r,k,value){
  }else if(k==='collect'){
   if(s.key==='slalom')earned=value.kind==='dodge';
   if(s.key==='scia')earned=value.kind==='pass';
-  if(s.key==='cometa')earned=value.chain===2&&['pass','dodge','curve'].includes(value.kind)
+  // Reward each pair. A six-action streak is worth as much progress
+  // as three short ones, so breaking a streak on purpose never helps.
+  if(s.key==='cometa')earned=value.chain>=2&&value.chain%2===0&&['pass','dodge','curve'].includes(value.kind)
  }
  if(!earned)return null;
  cfg.mastery[s.key]=count+1;

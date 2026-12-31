@@ -1,4 +1,5 @@
 import * as THREE from './three.module.js';
+import {makeMesh} from './forme.js';
 
 // Original low-poly landmarks. X east, Z south, dimensions in metres.
 // Footprints and survey positions derived from OpenStreetMap contributors (ODbL).
@@ -7,7 +8,8 @@ export function monumenti(){
   const colors=new Map(), mat=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
   // The largest monument has fewer than 25k triangles. Reuse scratch
   // storage rather than growing arrays for each building on a phone.
-  let xyz=new Float32Array(9*25000),rgb=new Float32Array(9*25000),count=0;
+  const xyz=new Float32Array(9*25000),rgb=new Uint16Array(9*25000);
+  let count=0;
   let cx=0,cz=0,ca=1,sa=0;
   function local(x,z,a=0){cx=x;cz=z;ca=cos(a);sa=sin(a)}
   function vertex(x,y,z,c){
@@ -16,7 +18,8 @@ export function monumenti(){
     xyz[count]=cz+sa*x+ca*z; rgb[count++]=c.b;
   }
   function color(hex){
-    if (!colors.has(hex)) colors.set(hex,new THREE.Color(hex));
+    // Keep fine differences in the shadowed recesses of the arcades.
+    if (!colors.has(hex)) colors.set(hex,new THREE.Color(hex).multiplyScalar(65535).addScalar(.5));
     return colors.get(hex)
   }
   function tri(a,b,c,hex){
@@ -54,11 +57,7 @@ export function monumenti(){
   }
   function done(name,lon,lat,radius,angle=0){
     if(count>xyz.length)throw Error(name);
-    const geometry=new THREE.BufferGeometry();
-    geometry.setAttribute('position',new THREE.Float32BufferAttribute(xyz.subarray(0,count),3));
-    geometry.setAttribute('color',new THREE.Float32BufferAttribute(rgb.subarray(0,count),3));
-    geometry.computeVertexNormals();geometry.computeBoundingSphere();
-    const mesh=new THREE.Mesh(geometry,mat);
+    const mesh=makeMesh(mat,xyz.slice(0,count),rgb.slice(0,count),null,true);
     if(name==='Teatro Giuseppe Verdi')mesh.scale.set(1.055,1,1.173);
     if(name==='Campanile del Duomo')mesh.scale.set(.82,1,.82);
     mesh.rotation.y=-angle;
@@ -651,6 +650,22 @@ export function monumenti(){
       quad([0,-36,0],[d,-36,0],[d,H,0],[0,h,0],i%2?stone:0xc2a283);
       quad([0,h,0],[d,H,0],[d,H,-2.16],[0,h,-2.16],cream);
       quad([0,-36,-2.16],[d,-36,-2.16],[d,H,-2.16],[0,h,-2.16],0xa48261);
+      if(i===12||i===13){
+        // The eastern curtain is seen almost edge-on from the hairpin.
+        // Battered stonework casts a rhythm of shadows on the long wall.
+        for(const t of [.14,.39,.65,.9]){
+          const x=d*t,y=h+(H-h)*t-2.6;
+          const p=(s,v,f)=>[x+s*(1.82-.96*v),-34+(y+34)*v,(2.75-1.98*v)*f];
+          quad(p(-1,0,1),p(1,0,1),p(1,1,1),p(-1,1,1),0xb89675);
+          for(const s of [-1,1])quad(p(s,0,0),p(s,1,0),p(s,1,1),p(s,0,1),0x997655);
+          quad(p(-1,1,0),p(1,1,0),p(1,1,1),p(-1,1,1),cream);
+          box(x,y,.42,1.94,.27,.87,cream);
+          for(let j=1;j<11;j++){
+            const v=1-j*.081;
+            quad(p(-.86,v,1.008),p(.87,v,1.008),p(.87,v+.008,1.008),p(-.86,v+.008,1.008),0x9b775e)
+          }
+        }
+      }
       let n=Math.max(Math.floor(d/2.34),1);
       for(let j=0;j<n;j++){
         const t=(j+.5)/n,v=h+(H-h)*t;
@@ -829,6 +844,24 @@ export function monumenti(){
         box(0,22.59,radius+27.11,width*.64,3.8,5.6,0x426072);
         box(0,27.48,radius+21.41,width*.96,.91,23.44,light);
         for(let i=0;i<n;i++)box(width*(i/n-.47),26.65,radius+22,.68,.89,23.7,steel)
+        // Match-day pennants on the trusses, paired with the claret
+        // approaches below. A geometric ball reads without lettering.
+        for(const x of [-width/3,0,width/3]){
+          const z=radius+33.17;
+          rect(x,13.4,z,6.32,12.46,garnet);
+          tri([x-3.16,13.4,z],[x+3.16,13.4,z],[x,11.38,z],garnet);
+          for(const side of [-1,1]){
+            rect(x+side*2.85,13.4,z+.04,.18,12.46,light);
+            rect(x+side*2.59,13.4,z+.04,.081,12.46,light)
+          }
+          const ball=(i,r,h)=>[x+r*sin(i*P/10),19.6+r*cos(i*P/10),z+h];
+          for(let j=0;j<20;j++)tri(ball(j,2.1,.07),ball(j+1,2.1,.07),ball(0,0,.07),light);
+          for(let j=0;j<20;j+=4){
+            tri(ball(j,.87,.12),ball(j+4,.87,.12),ball(0,0,.12),garnet);
+            quad(ball(j-1,2.1,.12),ball(j+1,2.1,.12),ball(j+.67,1.59,.12),ball(j-.67,1.59,.12),garnet);
+            quad(ball(j-.18,.72,.12),ball(j+.18,.72,.12),ball(j+.13,1.66,.12),ball(j-.13,1.66,.12),garnet)
+          }
+        }
       }
       for(let k=0;k<4;k++){
         const x=(k-1.5)*width*.226,z=radius+32.49;
@@ -1010,10 +1043,23 @@ export function monumenti(){
   }
   function municipio(){
     const stone=0xffeed4,sand=0xdfbd95;
+    // On the approach along the waterfront the line of sight grazes the
+    // arches. Keep the piers slim in depth and shade their inner cheeks.
+    function pier(x,y,w,h,d,c,shade){
+      const l=x-w/2,r=x+w/2,z=1.2+d*.18,b=z-d;
+      rect(x,y,z,w,h,c);
+      rect(x,y,b,w,h,shade);
+      for(const v of [l,r])quad([v,y,b],[v,y,z],[v,y+h,z],[v,y+h,b],shade);
+      quad([l,y+h,b],[l,y+h,z],[r,y+h,z],[r,y+h,b],c)
+    }
     for(let i=0;i<16;i++){
       let x=-30+i*4;
-      box(x,-2,0,.72,6.01,2.31,stone);box(x,-2,0,.97,2.56,2.75,sand);
-      box(x,3.71,0,1.12,.35,2.73,stone);
+      pier(x,-.61,.68,3.32,.37,stone,0x925f4b);
+      pier(x,-.72,.91,1.03,.54,sand,0x7f5a4a);
+      pier(x,.31,.89,.1,.51,stone,0x93624e);
+      pier(x,2.54,.87,.19,.52,stone,0x89553e);
+      pier(x,2.73,.98,.12,.58,sand,0x946650);
+      rect(x,2.72,1.2,.66,2.72,sand);
       if(i<15){
         // Deep, shaded shop bays make the arcade readable from the road.
         box(x+2,-1.45,-.79,3.52,6.83,.21,0x514041);

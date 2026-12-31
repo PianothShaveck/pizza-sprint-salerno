@@ -1,23 +1,23 @@
 // One kit per scooter, in the same order as bikes. The keys are stable
 // save identifiers. Prices are in cents, like the rest of the garage.
 export const skills=[
- {key:'termico',name:'Termico',goal:'Pizze calde',target:5,cost:2200,
+ {key:'termico',name:'Termico',goal:'Pizze calde ≥85%',target:4,cost:950,
   effect:'−35% raffreddamento'},
- {key:'slalom',name:'Slalom',goal:'Schivate in turno',target:5,cost:2600,
+ {key:'slalom',name:'Slalom',goal:'Schivate in turno',target:4,cost:1350,
   effect:'Schivata → serie di 12 s'},
- {key:'scia',name:'Risucchio',goal:'Sorpassi in turno',target:5,cost:3200,
-  effect:'Sorpasso in scia → turbo carico'},
- {key:'assetto',name:'Assetto',goal:'Consegne senza urti',target:3,cost:3800,
+ {key:'scia',name:'Risucchio',goal:'Sorpassi in turno',target:4,cost:1650,
+  effect:'Sorpasso +30% turbo · 100% in scia'},
+ {key:'assetto',name:'Assetto',goal:'Consegne senza urti',target:3,cost:1950,
   effect:'Gli urti ti rallentano la metà'},
- {key:'recupero',name:'Recupero',goal:'Fermate precise',target:4,cost:3000,
+ {key:'recupero',name:'Recupero',goal:'Soste entro 6 m',target:3,cost:1350,
   effect:'Stop entro 6 m → turbo carico'},
- {key:'cometa',name:'Cometa',goal:'Serie ×2 in turno',target:3,cost:4500,
-  effect:'Da ×2 il turbo dura 3 s'}
+ {key:'cometa',name:'Cometa',goal:'Serie ×2, ×4…',target:3,cost:2250,
+  effect:'Da ×2 il turbo dura 3,8 s'}
 ];
 
 export const coolingScale=r=>r.skill==='termico'?.65:1;
 export const impactScale=r=>r.skill==='assetto'?.5:1;
-export const turboSeconds=r=>r.skill==='cometa'&&r.chain>=2&&r.chainTime>0?3:1.95;
+export const turboSeconds=r=>r.skill==='cometa'&&r.chain>=2&&r.chainTime>0?3.8:r.setup?.turbo??1.95;
 // Maiolica shows the inner ring while learning the braking technique,
 // before the rider has bought the regenerative kit.
 export const preciseStop=r=>r.free?0:r.job?.kind==='precision'?r.job.target:r.setup?.stopTarget??0;
@@ -33,8 +33,8 @@ export function creditSkill(r,kind,drafted){
   r.chainTime=r.chainWindow=12;
   return 'Slalom'
  }
- if(r.skill==='scia'&&kind==='pass'&&drafted&&r.charge<.99){
-  r.charge=1;
+ if(r.skill==='scia'&&kind==='pass'&&r.charge<.99){
+  r.charge=drafted?1:Math.min(1,r.charge+.3);
   return 'Risucchio'
  }
  return null

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {restore,earnStars,totalStars,bikes,unlocked,price,buy,parts,train,skills,canBuySkill,buySkill,activeSkill} from '../dist/carriera.js'
-import {garage} from '../dist/officina.js'
+import {garage,summary} from '../dist/officina.js'
 const cfg=restore(JSON.stringify({bank:800,stars:{0:1,p5:2},tune:[0,2,3,1],sound:false}));
 assert.equal(totalStars(cfg),3);
 assert(unlocked(cfg,bikes[1])&&!unlocked(cfg,bikes[2]));
@@ -18,7 +18,8 @@ assert.deepEqual(restore(JSON.stringify(cfg)),cfg);
 const corrupt=restore('{"bank":-20,"stars":null,"tune":[4,-2,"2",1],"bike":13,"guide":42,"found":null}');
 assert.deepEqual(corrupt.tune,[3,0,0,1]);assert.equal(corrupt.bank,0);assert.equal(corrupt.bike,0);
 assert.deepEqual(restore('{'),restore(null));
-const all=restore(null);all.bank=14900;
+const partsTotal=25330;
+const all=restore(null);all.bank=partsTotal;
 for(let i=0;i<parts.length;i++){
  for(let j=0;j<3;j++){assert(price(all,i)>0);assert(buy(all,i))}
  assert(!buy(all,i))
@@ -36,6 +37,7 @@ all.rain=true;
 all.stars={0:3,1:3,2:3,3:3,4:3,5:1};
 for(let i=0;i<14;i++)all.found['sito-'+i]=true;
 const fees=skills.reduce((sum,s)=>sum+s.cost,0)
+assert.equal(fees,9500)
 all.bank=fees;
 const maneuvers=[
  ['drop',{hot:125}],['collect',{kind:'dodge'}],['collect',{kind:'pass'}],
@@ -75,4 +77,25 @@ const tampered=restore('{"kits":{"termico":true,"scia":true},"mastery":{"termico
 assert.equal(activeSkill(tampered),null);
 assert.deepEqual(tampered.mastery,{});
 assert.deepEqual(tampered.kits,{});
-console.log('Salvataggi v1, meteo, 12 ricambi, 6 specialità, stelle e sblocchi OK ('+(14900+fees)/100+' € totali)')
+for(const [pts,grade] of [[215,71],[216,72],[272,90],[273,91]]){
+ const result=summary(all,{pts,done:3,bestChain:2,crashes:1})
+ assert(result.includes('>'+grade+'%</b>'))
+}
+// Older saves may have paid for higher thresholds. Keep the purchases
+// while clamping their old progress to the revised targets.
+const legacy=restore(JSON.stringify({...all,mastery:{termico:5,slalom:5,scia:5,assetto:3,recupero:4,cometa:3}}))
+assert.deepEqual(legacy,all)
+assert(garage(restore(null),true).includes('+30%\u00a0frenata'))
+assert(garage(all,true).includes('+21%\u00a0frenata'))
+const searching=restore('{"stars":{"0":3,"1":2,"2":3}}')
+assert(garage(searching,true).includes('pizzerie'))
+assert(!garage(searching,false).includes('pizzerie'))
+earnStars(searching,'p2',{stars:2,money:1250})
+assert(!garage(searching,true).includes('pizzerie'))
+const streak=restore(JSON.stringify({...all,kits:{},mastery:{},bike:5}))
+for(let chain=1;chain<=6;chain++){
+ const learned=train(streak,{},'collect',{kind:'dodge',chain})
+ assert.equal(learned,chain===6?'Cometa':null)
+ assert.equal(streak.mastery.cometa||0,Math.floor(chain/2))
+}
+console.log('Salvataggi v1, meteo, 12 ricambi, 6 specialità, stelle e sblocchi OK ('+(partsTotal+fees)/100+' € totali)')

@@ -1,5 +1,94 @@
 import {PI,cos,sin,min,hypot,rng} from './corsa.js'
 
+// Offset lobes and a darker underside keep the silhouette recognisable
+// without leaves, alpha textures or separate draw calls for each tree.
+const oak=[[0x255941,0x3c7c40,0x609846],[0x2d603f,0x568b3d,0x8cb053],
+ [0x20533a,0x36734c,0x70a34d],[0x345f38,0x628e3e,0x9bb64b]];
+const pine=[0x235340,0x38734b,0x5d9243],cypress=[0x1d4c40,0x246145,0x44784a];
+const scrub=[0x425f36,0x678441,0x8c9f49],olive=[0x385b43,0x598053,0x82a76c];
+const profiles=[
+ [[-.57,.76],[.02,1],[.70,.69]],
+ [[-.76,.66],[-.34,1],[.21,.84],[.65,.44]],
+ [[-.4,.92],[.39,.76]]
+];
+function crown(b,x,y,z,w,h,d,shade,seed,n,profile){
+ const top=[x+w*.1,y+h,z-d*.08],base=[x-w*.1,y-h,z+d*.08];
+ const step=2*PI/n;
+ let previous;
+ for(const [level,r] of profiles[profile]){
+  let a=seed*.025+level*.24,row=[];
+  for(let i=0;i<n;i++,a+=step){
+   const k=sin(i*4.12+level+seed),s=r*(1+.18*k);
+   row.push([x+w*(cos(a)*s+.12*level),y+h*(level+.126*k),z+d*(sin(a)*s-.07*level)])
+  }
+  for(let i=0;i<n;i++){
+   const j=(i+1)%n;
+   if(previous)b.quad(previous[i],row[i],row[j],previous[j],shade[level>.35&&i%3===0?2:1]);
+   else b.tri(row[i],row[j],base,shade[0])
+  }
+  previous=row
+ }
+ for(let i=0;i<n;i++)b.tri(previous[i],top,previous[(i+1)%n],shade[2])
+}
+export function tree(b,x,y,z,type,seed,detail,raw){
+ const r=rng(seed);
+ if(type===16){
+  const size=.68+.48*r(),tone=seed%2?scrub:olive;
+  crown(b,x,y+.3,z,1.42*size,1.22*size,1.42*size,tone,seed,5,2);
+  if(detail)crown(b,x+.73,y+.17,z-.52,1.04,.83,.94,seed%2?olive:scrub,seed+7,4,2);
+  return
+ }
+ const tall=type===8,slim=tall&&seed%2===1;
+ const high=tall?6.9+r()*4.1:6.86+r()*1.97;
+ // On a cut slope the trunk can be considerably lower than the road.
+ // Lift the crown and forks, keeping the trunk rooted at its survey point.
+ const rise=raw&&y>9&&!slim?Math.max(raw(x+3.45,z),raw(x-3.45,z),raw(x,z+3.45),raw(x,z-3.45))-y:0;
+ const lift=slim?0:.87+min(2.14,Math.max(0,rise-.22));
+ const centre=high*(slim?.57:tall?.79:.69)+lift;
+ const reach=slim?1.06:tall?3.29:2.33+r()*.47;
+ const depth=slim?high*.54:tall?1.88:2.07;
+ const tones=slim?cypress:tall?pine:oak[seed%4];
+ b.pole(x,y-.33,z,.225,centre+.34,0x77523c,.114,x,z,detail?5:4);
+ crown(b,x,y+centre,z,reach,depth,reach*.93,tones,seed,detail?7:5,slim?1:detail?0:2);
+ if(!detail||slim)return;
+ for(const s of [-1,1]){
+  const u=x+s*reach*.59,v=z+s*.77;
+  b.pole(x,y+centre-2.37,z,.11,2.38,0x76513b,.064,u,v,3);
+  crown(b,u,y+centre+s*.44,v,reach*.6,depth*.7,reach*.63,tones,seed+s*6,4,2)
+ }
+}
+
+// Bake a small relief map into the base coat before the road paint. The
+// outer samples coincide across tiles, independent of the detail level.
+// The same canvas is copied immediately and reused on the next tile.
+let relief;
+const heights=new Float32Array(19*19);
+export function hillside(c,x,z,Y){
+ if(Math.max(Y(x,z),Y(x+128,z),Y(x,z+128),Y(x+128,z+128),Y(x+64,z+64))<24)return;
+ if(!relief){
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=17;
+  const ctx=canvas.getContext('2d');
+  relief={ctx,image:ctx.createImageData(17,17)}
+ }
+ const {ctx,image}=relief;
+ let pos=0;
+ for(let j=-1;j<=17;j++)for(let i=-1;i<=17;i++)
+  heights[pos++]=Y(x+i*8,z+j*8);
+ pos=0;
+ for(let j=1;j<=17;j++)for(let i=1;i<=17;i++){
+  const k=i+j*19,h=heights[k];
+  const light=heights[k+1]-heights[k-1]+heights[k-19]-heights[k+19];
+  const shade=Math.max(-27,min(27,light*2.7+6*sin(h*.325)+4*sin((x+i*8)*.127-(z+j*8)*.08)));
+  image.data[pos++]=132+shade;
+  image.data[pos++]=165+shade;
+  image.data[pos++]=95+shade*.68;
+  image.data[pos++]=(h-23)*8
+ }
+ ctx.putImageData(image,0,0);
+ c.drawImage(ctx.canvas,x-4,z-4,136,136)
+}
+
 // All street furniture goes into the owning tile's opaque batch. The
 // landmarks below are keyed to local OSM paths, in metres east and south.
 function castleSteps(b,Y){
@@ -30,17 +119,65 @@ function castleSteps(b,Y){
    for(const h of [.68,1.06])b.quad(p(j,side*1.16,h),p(j+5,side*1.16,h),p(j+5,side*1.16,h+.069),p(j,side*1.16,h+.069),0x493c34)
   }
  }
- for(const [X,Z,h] of [[-410,-1560,7],[-416.5,-1564,8.5]]){
-  const y=Y(X,Z);
-  b.pole(X,y-.37,Z,.147,1.9,0x735640);
-  b.ball(X,y+h*.54,Z,.95,h*.515,1.04,0x264f40,8);
-  b.ball(X-.14,y+h*.68,Z,.76,h*.46,.74,0x447749,7)
- }
+ for(const [X,Z,seed] of [[-410,-1560,3],[-416.5,-1564,7]])tree(b,X,Y(X,Z),Z,8,seed,true);
  for(const [X,Z] of [[-406,-1561],[-407,-1561.9],[-407.7,-1560.8],[-395,-1563.7],[-395.6,-1564.9],[-396.4,-1565.5]]){
   const y=Y(X,Z);
   b.ball(X,y+.14,Z,.81,.65,.76,0x46673d,7);
   b.ball(X+.22,y+.4,Z,.58,.47,.56,0x729342);
   for(let k=0;k<4;k++)b.ball(X+.33*cos(k*2),y+.74,Z+.33*sin(k*2),.15,.095,.15,0xf8c74a,4)
+ }
+}
+
+// Limestone and broom beside the climbing footpaths.
+const rock=[0x806950,0xb7a286,0xdac6a0];
+function castleShrub(b,Y,x,z,seed){
+ const R=rng(seed),s=.59+R()*.71;
+ for(let i=0;i<4;i++){
+  const X=x+i*.46-1.1,Z=z+R()*1.97-1;
+  const y=Y(X,Z),h=s*(i===0?.97:i===1?.44:.65);
+  crown(b,X,y+.1,Z,s,h,s*.91,i===0?rock:i%2?olive:scrub,seed+i,5,2);
+  if(i<2)continue;
+  for(let j=0;j<4;j++)b.ball(X+.36*cos(j*1.58),y+h*.84,Z+.34*sin(j*1.58),.21,.17,.18,0xf5c54e,4)
+ }
+}
+function trailFence(b,Y,owns){
+ // Follow the downhill edge of the switchback, leaving the path open.
+ const dx=-20.5,dz=-41.8,l=hypot(dx,dz),n=21;
+ const p=(j,h,o=1.04)=>{
+  const x=-370.4+dx*j/n-dz*o/l,z=-1592.9+dz*j/n+dx*o/l;
+  return [x,Y(x,z)+h,z]
+ };
+ for(let j=1;j<=n;j++){
+  const [x,y,z]=p(j,0);
+  if(!owns(x,z))continue;
+  b.pole(x,y-.23,z,.09,1.35,0x76513a,.085,x,z,5);
+  if(j===n)continue;
+  for(const height of [.41,.91]){
+   b.quad(p(j,height),p(j+1,height),p(j+1,height+.123),p(j,height+.123),0x935e38);
+   b.quad(p(j,height+.123,.956),p(j,height+.123,1.109),p(j+1,height+.123,1.109),p(j+1,height+.123,.956),0xd3a068)
+  }
+ }
+}
+
+// Planters sit on the treads of the outer curve. With the pavement four
+// metres below the podium a terrain sample would bury them in the stairs.
+function crescentPlanters(b,Y,owns){
+ const origin=Y(-579.95193,-764.346045);
+ for(const i of [1,3,5,7,8,10,12,14,16]){
+  const a=2.312+i*3.186/48,u=cos(a),v=sin(a);
+  const step=Math.max(2,12-Math.floor(i*.69)),r=95.41+(step+.5)*.232;
+  const x=-544.95193+r*u,z=-729.346045+r*v;
+  if(!owns(x,z))continue;
+  const y=origin+.38-step*.207;
+  b.box(x,y-.81,z,1.42,1.65,1.42,0xd4bea0,a);
+  b.box(x,y+.84,z,1.49,.12,1.49,0xffefd1,a);
+  b.box(x,y+.96,z,1.35,.02,1.35,0x76513b,a);
+  b.pole(x,y+.96,z,.089,1.21,0x624a32,.064,x+.04,z,5);
+  crown(b,x,y+2.35,z,1.06,1.01,1.11,oak[i%4],i*63,7,0);
+  for(let j=0;j<8;j++){
+   const t=a+j*PI/4;
+   b.ball(x+.98*cos(t),y+2.23+.46*sin(j*7.7),z+.96*sin(t),.133,.143,.13,0xffaa2d,4)
+  }
  }
 }
 
@@ -202,6 +339,15 @@ export function tiledRoof(b,p,top,roof){
 export function detailDistrict(b,t,city,nearWay,size){
  const owns=(x,z)=>Math.floor(x/size)===t.i&&Math.floor(z/size)===t.j;
  if(owns(-401,-1565))castleSteps(b,city.Y);
+ if(t.i>=-4&&t.i<=-3&&t.j>=-13&&t.j<=-12){
+  trailFence(b,city.Y,owns);
+  for(const [x,z] of [[-378,-1592],[-376,-1593],[-379,-1598],[-381,-1590],[-380,-1595],
+   [-372,-1608],[-373,-1610],[-375,-1616],[-372,-1614],[-390,-1621],[-384,-1629],
+   [-404,-1565],[-405,-1566],[-406,-1566],[-413,-1562],[-390,-1561.5],[-393,-1563]]){
+   if(owns(x,z))castleShrub(b,city.Y,x,z,Math.round(13*x+z))
+  }
+ }
+ if((t.i===-5||t.i===-6)&&(t.j===-6||t.j===-7))crescentPlanters(b,city.Y,owns);
  if(owns(-559.9,-965.1))garden(b,city.Y);
  const hill=city.Y((t.i+.5)*size,(t.j+.5)*size)>48;
  const old=t.i>=-5&&t.i<=3&&t.j>=-11&&t.j<=-7;

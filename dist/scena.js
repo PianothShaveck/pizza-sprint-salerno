@@ -53,6 +53,21 @@ export class Stage{
   for(const [x,z] of [[-.028,.017],[.026,.028],[.004,-.026]])pack.box(x,.092,z,.024,.002,.024,0xef4830);
   this.hands=courierHands();scene.add(...this.hands);
   this.pizza=pack.mesh();scene.add(this.pizza);
+  // A low rack spans all six cases. The tied cartons move as one load.
+  const tray=new Batch();
+  tray.box(0,0,0,.62,.03,.58,0x263953);
+  for(const s of [-1,1])tray.box(.23*s,-.092,0,.025,.10,.41,0x304366);
+  const stack=new Batch();
+  for(let i=0;i<3;i++){
+   stack.box(0,i*.072,0,.535,.064,.49,0xffe6aa);
+   stack.box(0,.061+i*.072,0,.544,.012,.50,[0x09ad85,0xf5edce,0xed4933][i])
+  }
+  for(const s of [-1,1]){
+   stack.box(.187*s,0,0,.03,.22,.511,0x243b52)
+  }
+  this.tray=tray.mesh();this.tray.position.set(0,1.343,.70);
+  this.stack=stack.mesh();this.tray.add(this.stack);this.tray.visible=false;
+  this.bike.add(this.tray);
 
   this.zoneMark=new StopZone(Y,STOP_RADIUS);scene.add(this.zoneMark.mesh);
   this.birds=new Gulls(map.coast,this.cpu);scene.add(this.birds.mesh)
@@ -135,6 +150,13 @@ export class Stage{
   bike.rotation.set(this.pitch,-hd-r.steer*.075,-r.roll*.87,'YXZ');
   bike.children[0].rotation.z=r.roll*.87;
   bike.userData.animate(dt,r.v,clamp(r.roll*1.7,-1,1),braking,t);
+  this.tray.visible=!!r.maxi&&!home;
+  if(r.maxi){
+   const {offset,strain,lost}=r.maxi;
+   this.stack.position.set(lost?.087:offset*.055,.031,0);
+   this.stack.rotation.z=lost?-.15:-offset*(.06+.21*strain);
+   this.stack.rotation.y=lost?.24:.045*offset
+  }
   this.birds.animate(t,r);this.city.boats.position.y=.095*sin(t*1.53);
   for(let [c,m] of this.cars)if(!r.cars.includes(c)){this.scene.remove(m);this.carCache.get(m.userData.pool).push(m);this.cars.delete(c)}
   for(let c of r.cars){

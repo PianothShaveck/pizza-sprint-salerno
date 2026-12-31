@@ -115,10 +115,14 @@ export class Rain{
   }else{
    this.spray.mesh.visible=this.glints.mesh.visible=false;
    const storm=s.scene.background;
-   this.background.repeat.copy(storm.repeat);this.background.offset.copy(storm.offset);
-   s.scene.background=this.background;s.scene.fog.far=this.far;
-   s.sun.intensity=this.sun;s.hem.intensity=this.hem;
-   for(const [color,value] of this.dry)color.copy(value);
+   // Stage.light may already have installed a new dry sky this frame.
+   if(this.last===!!s.dusk){
+    this.background.repeat.copy(storm.repeat);this.background.offset.copy(storm.offset);
+    s.scene.background=this.background;
+    s.sun.intensity=this.sun;s.hem.intensity=this.hem;
+    for(const [color,value] of this.dry)color.copy(value);
+   }
+   s.scene.fog.far=this.far;
    this.dry.length=0;this.ground();this.last=null
   }
  }
@@ -152,7 +156,8 @@ export class Rain{
     if(d.wet===this.last)continue;
     d.dry=c.getHex();d.wet=this.last;c.set(s.dusk?0x9f87a4:0xa4b8c9)
    }else if(d.wet!==undefined){
-    c.setHex(d.dry);delete d.wet;delete d.dry
+    if(d.wet===!!s.dusk)c.setHex(d.dry);
+    delete d.wet;delete d.dry
    }
   }
  }

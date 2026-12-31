@@ -1,3 +1,5 @@
+import {loadStack,strain} from './maxi.js';
+import {deliveryLimit,impactDelay} from './tempi.js';
 import {newOrder,objective,quality,receipt,parking,HANDOFF,STOP_RADIUS} from './ordini.js';
 import {creditSkill,dropSkill,turboSeconds,impactScale} from './specialita.js';
 import {twoDoors,doubleJob} from './doppia.js';
@@ -135,7 +137,7 @@ export class Ride{
   this.net=net;this.ground=ground;this.emit=emit;this.assist=true;this.tune=[0,0,0,0];this.serial=0;this.reset(0)
  }
  reset(id,free=false,origin=null,order=null){
-  Object.assign(this,{finished:false,zone:id,free,done:0,money:0,pts:0,odometer:0,seconds:0,move:false,cool:0,stun:0,park:0,hold:0,roll:0,v:0,steer:0,lean:0,cars:[],crashes:0,fares:0,tips:0,fees:0,encounter:null,bill:null,bonus:0,bag:0,chain:0,passes:0,charge:1,boost:0,events:[],cell:null,prevWorld:null,waypoint:null,trail:[],hint:null,expired:0,bruises:0,drift:0});
+  Object.assign(this,{finished:false,maxi:null,zone:id,free,done:0,money:0,pts:0,odometer:0,seconds:0,move:false,cool:0,stun:0,park:0,hold:0,roll:0,v:0,steer:0,lean:0,cars:[],crashes:0,fares:0,tips:0,fees:0,encounter:null,bill:null,bonus:0,bag:0,chain:0,passes:0,charge:1,boost:0,events:[],cell:null,prevWorld:null,waypoint:null,trail:[],hint:null,expired:0,bruises:0,drift:0});
   this.chainLimit=7;this.chainTime=this.bestChain=this.dodges=this.curves=0;
   this.draft=this.draftGap=this.draftSide=this.drafts=this.against=0;
   this.draftCar=null;this.blockedCredits=false;
@@ -164,11 +166,12 @@ export class Ride{
    Object.assign(this,along(this.e,0,this.e.lane));this.pose(0)
   }
   this.distance();this.initial=this.left;
-  this.limit=this.free?Infinity:Math.round(27+this.left/9.3+min(18,this.turns)*2.7);
+  this.limit=deliveryLimit(this);
   if(this.duo?.alt){
-   this.initial=this.duo.fareMetres;this.limit=this.duo.firstLimit
+   this.initial=this.duo.fareMetres
   }
   this.time=this.limit;this.damage=0;this.park=0;this.move=false;this.bag=0;
+  if(this.maxi)loadStack(this);
   this.charge=min(1,this.charge+.48);this.boost=0;this.steer=0;this.hint=null;
   this.events=this.events.filter(q=>!q.hit&&dist(this,q)>26&&(!this.goal||dist(q,this.goal)>18));
   this.cars=this.cars.filter(c=>dist(c,this)>25);
@@ -340,8 +343,10 @@ export class Ride{
   this.chainTime=0;this.corner=null;this.lastSteer=-Infinity;
   this.cool=1.05;this.damage+=value*(1-.2*this.tune[3])*(this.setup?.damage??1);this.crashes++;this.chain=0;this.boost=0;
   const loss=kind==='incidente'||kind==='bump'?.62:kind==='curb'?.24:.4;
+  const delay=impactDelay(this,value);this.time=max(0,this.time-delay);
   this.v*=1-loss*impactScale(this);
-  this.stun=.16*impactScale(this);this.emit(kind)
+  if(this.maxi)strain(this,0,true);
+  this.stun=.16*impactScale(this);this.emit(kind,{delay})
  }
  turbo(){
   if(this.charge<.99||this.boost||this.hold||this.encounter||this.finished)return false;
@@ -758,10 +763,15 @@ export class Ride{
    this.precision(q,abs(align)>.77?'dodge':null,align>0?gap:-gap,side,w,l,dt)
   }
   // Resolve the approaches before testing who has priority at a junction.
-  if(lights)for(const c of this.cars)c.allowed=lights.limit(c,c.v,this.seconds);
+  for(const c of this.cars){
+   // Avoid trapping a rider for an entire block behind a slow van that
+   // just turned into a narrow lane. Braking and priority still apply.
+   const cruise=c.e.w<5.4?clamp(c.v,7,8):c.v;
+   c.allowed=lights?lights.limit(c,cruise,this.seconds):cruise
+  }
   for(let c of this.cars){
    const {e,width,length}=c,w=width+.34,l=length+.86;
-   let speed=lights?c.allowed:c.v,signal=0;
+   let speed=c.allowed,signal=0;
    if(c.bend){
     const d=c.bendAt-c.s,limit=clamp((c.type==='scooter'?7:5.7)/abs(c.bend),3.1,10);
     speed=min(speed,Math.sqrt(limit*limit+9*max(0,d-1.6)));
@@ -857,17 +867,19 @@ export class Ride{
   }
   if(brake)this.boost=0;
   this.boost=max(0,this.boost-dt);this.charge=min(1,this.charge+dt*this.v/460);
-  let accel=brake?-this.brakes:this.boost?17:gas?9.8+this.tune[0]*.85-this.v*.24:-3.9;
+  let accel=brake?-this.brakes:this.boost?17:gas?(9.8+this.tune[0]*.85)*(this.setup?.launch??1)-this.v*.24:-3.9;
   let top=this.maxSpeed+(this.boost?7:0);
   if(this.v>top)accel=min(accel,-6.8);
   if(!this.stun)this.v=clamp(this.v+dt*(accel-.003*this.v*this.v-this.slope*5),0,max(this.v,top));
   this.drive(dt,steer);
+  if(this.maxi&&this.move)strain(this,dt);
   // Briefly crossing the mouth of a one-way street is harmless. Only
   // sustained riding against its direction suspends precision bonuses.
   this.against=this.wrong?this.against+(this.v>1?dt:0):0;
   this.blockedCredits=this.against>=2-1e-8;
   if(this.blockedCredits){this.chain=this.chainTime=0;this.corner=null}
   if(this.move)this.traffic(dt,brake);
+  if(this.time<=0){this.finished=true;this.emit('timeout');return}
   const j=this.job;
   if(j?.kind==='turbo'&&j.progress<j.target){
    j.progress=this.boost>0?j.progress+this.odometer-j.last:0;
@@ -884,7 +896,7 @@ export class Ride{
    }
   }else this.park=0
  }
- get quality(){return quality(this)}
+ get quality(){return this.bill?.quality??quality(this)}
  get objective(){return objective(this)}
  // A fresh accelerator press may skip the rest of the handoff. Advance
  // only the cutscene, using the same transition as an automatic restart.
@@ -905,6 +917,7 @@ export class Ride{
   if(!bill)return false;
   this.time-=delay;this.seconds+=delay;
   if(this.done===this.meet&&inBay(this))bill.freeParking=true;
+  if(this.maxi)bill.maxi=!this.maxi.lost;
   this.bill=bill;this.bonus+=bill.bonus;
   this.fares+=bill.fare;this.tips+=bill.tip;this.fees+=bill.fee;this.money+=bill.net;
   if(bill.extra)this.jobsWon++;
@@ -912,7 +925,9 @@ export class Ride{
   const skill=dropSkill(this);if(skill)bill.skill=skill;
   this.emit('drop',bill);return true
  }
- get stars(){return this.done<3?0:this.pts>=273&&this.crashes<=1&&this.jobsWon>=1?3:this.pts>=216?2:1}
+ // Parking alternatives and the final scoreboard use the same thresholds.
+ rating(points,request){return points>=273&&this.crashes<=1&&request?3:points>=216?2:1}
+ get stars(){return this.done<3?0:this.rating(this.pts,this.jobsWon)}
 }
 
 // A short delivery round on directed streets, with a different set of doors
