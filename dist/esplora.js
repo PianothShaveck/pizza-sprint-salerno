@@ -1,4 +1,4 @@
-import {lastTrack} from './traccia.js'
+import {recentTracks} from './traccia.js'
 import {clock} from './sfida.js'
 import {INCONTRI} from './incontri.js'
 import {drawMap,icon,metric} from './ui.js'
@@ -47,7 +47,7 @@ export class TourMap{
  }
  open(root,live,pin){
   this.root=root;this.live=live;this.post=null;this.pin=live?null:pin
-  this.timed=false;this.replay=null;this.best=lastTrack(this.net)
+  this.timed=false;this.replay=null;this.tracks=recentTracks(this.net)
   const p=live?this.ride:pin
   this.view={x:p.x,z:p.z,scale:live?1.08:.83}
   root.innerHTML='<div class="tourMap"><canvas id="atlas" aria-label="Mappa di Salerno"></canvas>'+
@@ -57,9 +57,14 @@ export class TourMap{
     '<div class="tourLookup" hidden><label>'+icon('search')+'<input autocomplete="off" type="search" placeholder="Via, luogo o persona" aria-label="Via o luogo" maxlength="64"></label>'+
     button('cancel','close','','Chiudi ricerca')+'<div class="tourResults"></div></div>'+
     '<div class="tourStreet">'+icon('pin')+'<span aria-live="polite"></span>'+button('timed','clock','','Cronometra il tragitto')+button('flip','swap','','Inverti direzione')+'</div>'+
-    tourToggles()+'<div class="tourActions"></div></div>'
+    tourToggles()+'<div class="trackInfo" hidden></div><div class="tourActions"></div></div>'
   this.canvas=root.querySelector('#atlas')
-  if(this.best)root.querySelector('.tourScroll').innerHTML=button('personal','clock',clock(this.best.time),'Riprova il tuo percorso')
+  for(const [id,t] of this.tracks.entries()){
+   const b=document.createElement('button')
+   b.innerHTML=icon('clock')+clock(t.time);b.dataset.tour='personal';b.dataset.id=id
+   b.setAttribute('aria-label','Riprova · '+t.from.name+' → '+t.to.name+' · '+clock(t.time))
+   root.querySelector('.tourScroll').appendChild(b)
+  }
   for(const [i,[name]] of labels.entries()){
    const b=document.createElement('button')
    b.textContent=name;b.dataset.tour='area';b.dataset.id=i
@@ -117,7 +122,7 @@ export class TourMap{
  }
  render(){
   const {root,live,pin,ride:r}=this
-  updateToggles(root,this.config)
+  updateToggles(root,this.live?{...this.config,tourTraffic:r.tourTraffic}:this.config)
   const name=pin?pin.name:r.waypoint?'Tappa · '+(r.waypoint.name||r.waypoint.out[0]?.r[0]||'Salerno'):'Tocca la mappa per spostarti'
   root.querySelector('.tourStreet span').textContent=this.post?.nome||name
   root.querySelector('[data-tour=flip]').hidden=!pin?.e.rev||!!this.replay||this.timed
@@ -125,8 +130,11 @@ export class TourMap{
   timer.hidden=!live||!pin||dist(r,pin)<80||!!this.replay
   timer.setAttribute('aria-pressed',String(this.timed))
   const actions=root.querySelector('.tourActions')
+  const info=root.querySelector('.trackInfo')
+  info.hidden=!this.replay;root.querySelector('.tourToggles').hidden=!!this.replay
   if(this.replay){
-   const start=this.replay.from
+   const {from:start,traffic,wet,bike}=this.replay
+   info.textContent=[traffic?'Traffico':'Senza auto',wet?'Bagnato':'Asciutto',bike&&('Record · '+bike)].filter(Boolean).join(' · ')
    root.querySelector('.tourStreet span').textContent=start.name===pin.name?
     pin.name+' · '+metric(dist(start,pin)):start.name+' → '+pin.name
    actions.innerHTML=button('cancelRun',null,'Indietro')+button('race','clock',clock(this.replay.time))
@@ -212,10 +220,10 @@ export class TourMap{
  }
  action(a,i){
   const r=this.ride
-  if(a==='personal'&&this.best){
-   const {from,to}=this.best
-   this.before={pin:this.pin,post:this.post,view:this.view}
-   this.pin=to;this.post=null;this.timed=false;this.replay=this.best
+  if(a==='personal'&&this.tracks[i]){
+   const {from,to}=this.tracks[i]
+   if(!this.replay)this.before={pin:this.pin,post:this.post,view:this.view}
+   this.pin=to;this.post=null;this.timed=false;this.replay=this.tracks[i]
    const c=this.canvas
    this.view={x:(from.x+to.x)/2,z:(from.z+to.z)/2,
     scale:mapScale(Math.min(c.width/(Math.abs(from.x-to.x)*1.5+220),c.height/(Math.abs(from.z-to.z)*1.5+220)))}
@@ -223,7 +231,7 @@ export class TourMap{
   }else if(a==='cancelRun'){
    const {pin,view,post}=this.before
    this.view=view;this.select(pin,0,post)
-  }else if(a==='race')this.choose('race',this.pin,this.replay?.from)
+  }else if(a==='race')this.choose('race',this.pin,this.replay)
   else if(a==='timed'){this.timed=!this.timed;this.render()}
   else if(a==='area'){
    const [x,z]=labels[i][1]

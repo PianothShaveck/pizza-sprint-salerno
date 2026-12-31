@@ -57,9 +57,9 @@ export function rideLine(r){
  if(x*x+z*z<1.46){
   p.hit=true
   const count=++line.next,full=count===3
-  const amount=full&&!r.free?100:0
+  const amount=full?r.stash(100):0
   if(full){
-   r.bag+=amount;r.charge=1;r.trios++;
+   r.charge=1;r.trios++;
    if(!r.cool&&r.chain)r.chainTime=Math.max(r.chainTime,r.chainLimit)
   }else r.charge=Math.min(1,r.charge+.12)
   r.emit('collect',{kind:'slice',count,amount,chain:r.chain})

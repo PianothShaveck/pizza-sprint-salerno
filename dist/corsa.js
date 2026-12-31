@@ -1,7 +1,7 @@
 import {roadLimits,guideBack} from './rientro.js';
 import {validPin,tourWaypoint} from './giro.js';
 import {prepareLine,rideLine} from './slalom.js';
-import {loadStack,strain} from './maxi.js';
+import {loadStack,strain,PREMIUM} from './maxi.js';
 import {deliveryLimit,impactDelay} from './tempi.js';
 import {newOrder,objective,quality,receipt,parking,HANDOFF,STOP_RADIUS} from './ordini.js';
 import {creditSkill,dropSkill,turboSeconds,impactScale} from './specialita.js';
@@ -145,7 +145,9 @@ export class Ride{
   this.net=net;this.ground=ground;this.emit=emit;this.assist=true;this.tune=[0,0,0,0];this.serial=0;this.reset(0)
  }
  reset(id,free=false,origin=null,order=null,bundle=null){
-  this.bundle=!free&&bundle?{...bundle,hot:0}:null;
+  this.lastPass=null;this.lastSteer=-Infinity;
+  this.pending=this.payout=this.stopsClose=this.maxiSafe=this.stopsHot=0;
+  this.bundle=!free&&bundle?{...bundle,hot:0,grades:[]}:null;
   Object.assign(this,{finished:false,maxi:null,zone:id,free,done:0,money:0,pts:0,odometer:0,seconds:0,signalWait:0,move:false,cool:0,stun:0,park:0,hold:0,roll:0,v:0,steer:0,lean:0,cars:[],crashes:0,fares:0,tips:0,fees:0,encounter:null,bill:null,bonus:0,bag:0,chain:0,passes:0,charge:1,boost:0,events:[],cell:null,prevWorld:null,waypoint:null,trail:[],hint:null,expired:0,bruises:0,drift:0});
   this.sinceWarp=0;
   this.trios=0;this.chainLimit=7;this.chainTime=this.bestChain=this.dodges=this.curves=0;
@@ -190,6 +192,9 @@ export class Ride{
    this.initial=this.duo.fareMetres
   }
   if(!this.bundle||!this.done){this.time=this.limit;this.damage=0}
+  // The top box takes the full hit. Each box below it is shielded by
+  // the one above. Heat loss and the deadline apply to the entire stack.
+  else this.damage*=.5
   this.park=0;this.move=false;this.bag=0;
   if(this.maxi)loadStack(this);
   this.slide=this.kick=this.scrape=0;this.pulling=false;
@@ -498,14 +503,16 @@ export class Ride{
  impact(value,kind){
   if(this.cool>0)return;
   this.kick=this.slide=0;this.pulling=false;
-  this.chainTime=0;this.corner=null;this.lastSteer=-Infinity;
+  this.chainTime=0;this.corner=null;this.lastPass=null;this.lastSteer=-Infinity;
   this.cool=1.05;this.damage+=value*(1-.2*this.tune[3])*(this.setup?.damage??1);this.crashes++;this.chain=0;this.boost=0;
   const loss=kind==='incidente'||kind==='bump'?.62:kind==='curb'?.24:.4;
   const delay=impactDelay(this,value);this.time=max(0,this.time-delay);
   if(this.duo)this.duo.penalty=(this.duo.penalty||0)+delay;
   if(this.maxi)strain(this,0,this.v<6?.52:value<=9?.72:1);
   this.v*=1-loss*impactScale(this);
-  this.stun=.16*impactScale(this);this.emit(kind,{delay})
+  const lossCents=this.free?0:Math.ceil(this.looseBonus/20)*5;
+  this.bag-=lossCents;
+  this.stun=.16*impactScale(this);this.emit(kind,{delay,lossCents})
  }
  get turboReady(){
   return this.charge>=.99&&!this.boost&&!this.hold&&!this.encounter&&!this.finished
@@ -513,6 +520,12 @@ export class Ride{
  turbo(){
   if(!this.turboReady)return false;
   this.move=true;this.charge=0;this.boost=turboSeconds(this);this.emit('turbo');return true
+ }
+ get looseBonus(){return Math.max(0,this.bag-(this.maxi&&!this.maxi.lost?PREMIUM:0))}
+ stash(cents){
+  const gained=this.free?0:Math.max(0,Math.min(cents,400-this.looseBonus))
+  this.bag+=gained
+  return gained
  }
  credit(kind,close=false,drafted=false,trail=false){
   let amount=kind==='bonus'?50:0,charge=kind==='turbo'?1:.27;
@@ -533,7 +546,7 @@ export class Ride{
    charge=.18+.035*min(4,streak)+(drafted?.36:close?.1:kind==='pass'?.06:0)
   }
   this.charge=min(1,this.charge+charge);
-  if(!this.free)this.bag+=amount;
+  amount=this.stash(amount);
   const skill=creditSkill(this,kind,drafted);
   this.emit('collect',{kind,amount:this.free?0:amount,chain:this.chain,close,drafted,trail,skill})
  }
@@ -776,7 +789,13 @@ export class Ride{
   if(abs(ahead)<l){
    if(abs(side)<w){o.run=null;return}
    if(pass){
-    if(a.sameRoad&&abs(side)-w<2.9&&this.seconds-this.lastSteer<this.chainLimit){
+    // Reward an intentional move for this vehicle or its immediate
+    // neighbour in a double pass. A turn several streets ago is irrelevant.
+    const delta=this.seconds-this.lastSteer,prev=this.lastPass;
+    const pulledOut=delta<1.5||delta<3&&this.lastSteer>=a.at-.2&&abs(lane-a.entry)>.42;
+    const together=prev&&prev.e===e&&Math.sign(side)===prev.side&&this.seconds-prev.time<2.15&&delta<4;
+    const intro=this.lessonRoad.length&&this.odometer<300&&delta<this.chainLimit;
+    if(a.sameRoad&&abs(side)-w<2.9&&(pulledOut||together||intro)){
      a.clean=true;
      if(a.wake===1&&this.seconds<=a.readyUntil&&this.lastSteer>=a.wakeAt&&abs(lane-a.wakeLane)>.5)a.drafted=true
     }
@@ -786,7 +805,10 @@ export class Ride{
    }
   }else if(ahead<=-l){
    o.run=null;
-   if(a.clean){o.spent=true;this.credit(kind,!!a.close,!!a.drafted)}
+   if(a.clean){
+    if(pass)this.lastPass={time:this.seconds,side:Math.sign(side),e};
+    o.spent=true;this.credit(kind,!!a.close,!!a.drafted)
+   }
   }
  }
  // Glance off a vehicle or barrier towards the nearest usable shoulder.
@@ -1128,11 +1150,20 @@ export class Ride{
   this.time-=delay;this.seconds+=delay;
   if(this.done===this.meet&&inBay(this))bill.freeParking=true;
   if(this.maxi)bill.maxi=!this.maxi.lost;
+  if(this.range<=6)this.stopsClose++;
+  if(bill.maxi)this.maxiSafe++;
+  if(bill.hot)this.stopsHot++;
   this.bill=bill;this.bonus+=bill.bonus;
   this.fares+=bill.fare;this.tips+=bill.tip;this.fees+=bill.fee;this.money+=bill.net;
-  if(this.bundle&&bill.hot)this.bundle.hot++;
+  if(this.bundle){
+   this.bundle.grades.push(bill.quality);
+   if(bill.hot)this.bundle.hot++
+  }
   if(bill.extra)this.jobsWon++;
   this.pts+=bill.quality;this.done++;this.hold=HANDOFF;
+  this.pending+=bill.net-bill.cash;
+  this.payout=bill.cash;
+  if(this.done===3){this.payout+=this.pending;this.pending=0}
   const skill=dropSkill(this);if(skill)bill.skill=skill;
   this.emit('drop',bill);return true
  }

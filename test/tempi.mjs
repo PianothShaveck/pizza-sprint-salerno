@@ -33,6 +33,35 @@ for(const variant of [{done:0},{zone:1},{initial:680},{duo:{alt:null}},{daily:tr
 const e={w:4.6,l:500}
 assert(deliveryLimit({...base,route:[e],e,s:100})>standard)
 assert.equal(deliveryLimit({...base,route:[e],e,s:100}),deliveryLimit({...base,route:[e],e:{l:500},s:400}))
+
+// Price the same flat 450 m street on first visit, replay and Sprint.
+// The ordinary replay asks for a 54 km/h cruise plus launch and braking.
+const door={x:0,z:-450},fork={x:0,z:-225}
+const approach={b:fork,l:225,dir:0,w:6}
+const straight={a:fork,b:door,l:225,dir:0,w:6}
+fork.out=[straight]
+const familiar={...base,initial:450,turns:0,roundIndex:1,goal:door,route:[approach,straight],
+ e:approach,s:0,y:30,ground:()=>30}
+const direct=deliveryLimit(familiar)
+assert.equal(direct,34)
+assert.equal(deliveryLimit({...familiar,roundIndex:0}),46)
+assert.equal(deliveryLimit({...familiar,daily:true}),46)
+for(const option of [{intro:true},{bundle:{}},{duo:{alt:null}}])
+ assert.equal(deliveryLimit({...familiar,...option}),43)
+assert.equal(deliveryLimit({...familiar,meet:0}),direct+2)
+for(const y of [20,40])assert.equal(deliveryLimit({...familiar,y}),direct+5)
+
+// Missing the junction means an 80 m one-way spur and a bend to
+// rejoin the street. Its 94 m detour fits in the original margin.
+const spur={x:80,z:-225}
+spur.to={a:spur,b:door,l:Math.hypot(80,225),dir:Math.atan2(-80,225),w:6}
+const side={a:fork,b:spur,l:80,dir:Math.PI/2,w:6}
+fork.out.push(side)
+const protectedTime=deliveryLimit(familiar)
+assert(protectedTime>direct&&protectedTime<=43)
+side.rev={a:spur,b:fork,l:80,dir:-Math.PI/2,w:6}
+assert.equal(deliveryLimit(familiar),direct)
+
 assert.equal(impactDelay({...base,free:true},22),0)
 assert.equal(impactDelay({...base,zone:0,intro:true},22),0)
 assert.equal(impactDelay({...base,v:4},22),0)
@@ -129,6 +158,19 @@ assert(recovered.entered&&recovered.delivered&&recovered.elapsed>recovered.origi
 const centro=collect(1,0,0)
 assert.equal(centro.limit,deliveryLimit({...centro,goal:null,zone:2})+20)
 console.log('Rientro sul Lungomare, riserva unica al ritiro e primo Centro OK')
+
+// On the actual network the straight at Arechi can be timed more
+// tightly. Preserve room to start uphill in Fratte and brake downhill
+// in Casa Manzo. Both are ridden from the pizzeria with normal traffic.
+const flat=collect(4,1,1)
+assert(flat.limit<deliveryLimit({...flat,bundle:{}}))
+assert(take().delivered)
+for(const [zone,index,sign] of [[5,1,1],[6,3,-1]]){
+ const ride=collect(zone,index,0)
+ assert(sign*(ground(ride.goal.x,ride.goal.z)-ride.y)>10)
+ assert(ride.limit>deliveryLimit({...ride,ground:()=>ride.y}))
+ assert(take().delivered)
+}
 
 // Optional audit of every alternative with a one-way approach or exit.
 // Replay from the same seed instead of moving the scooter or the deadline.

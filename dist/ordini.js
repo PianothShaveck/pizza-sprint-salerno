@@ -109,6 +109,7 @@ export function newOrder(r){
 
 function achieved(r,time){
  const j=r.job;
+ if(quality(r,time)<50)return false;
  switch(j?.kind){
   case 'double':return r.done===2&&bonusTime(r,time)>=0;
   case 'express':return quality(r,time)>=HOT_QUALITY;
@@ -130,6 +131,7 @@ export function objective(r){
   const left=bonusTime(r),name=r.canSwap?.()?'Doppia ⇄':'Doppia';
   return left>=0?{state:'active',text:name+' '+Math.ceil(left)+' s'}:{state:'lost',text:name}
  }
+ if(!r.bill&&quality(r)<50)return {state:'lost',text:'Sotto il 50%'};
  if(r.bill)return {state:r.bill.extra?'won':'lost',text:j.label};
  const ok=achieved(r,r.time);
  let state='active',text=j.label;
@@ -153,22 +155,26 @@ function gratuity(r,time){
  const grade=quality(r,time);
  const extra=achieved(r,time)?r.job.prize:0;
  const hot=grade>=HOT_QUALITY?HOT_BONUS:0;
- const tip=5*Math.round(45*(grade/100)**1.5)+extra+hot;
- return {grade,extra,hot,tip}
+ const weather=r.wet&&hot?100:0
+ const tip=(grade<=20?0:5*Math.round(45*(grade/100)**1.5))+extra+hot+weather;
+ return {grade,extra,hot,tip,weather}
 }
 
 export function receipt(r,fee=0,delay=0){
  const time=r.time-delay;
  if(time<=0||r.free)return null;
- const {grade,extra,hot,tip:base}=gratuity(r,time);
- const fare=Math.round(200+r.initial*.11)+(r.wet?100:0);
- // Carrying the order upstairs protects most of the service tip,
- // but it cannot restore lost heat or a missed time bonus.
- const curb=delay?gratuity(r,r.time):null;
- const guaranteed=curb?5*Math.ceil((curb.tip-curb.extra-curb.hot)*.9/5)+extra+hot:0;
- const upstairs=Math.max(0,guaranteed-base);
- const tip=base+upstairs;
- return {fare,tip,extra,hot,upstairs,fee,net:fare+tip-fee+r.bag,delay,bonus:r.bag,quality:grade}
+ const {grade,extra,hot,tip,weather}=gratuity(r,time);
+ // The shop covers the run. The customer pays for a usable pizza.
+ // Below 50%, the fare drops linearly to zero at 20%. The parking
+ // attendant can never collect more than the rider made at this door.
+ const fare=Math.round((200+r.initial*.11)*Math.max(0,Math.min(1,(grade-20)/30)))
+ const bonus=r.bag
+ fee=Math.min(fee,fare+tip+bonus)
+ const net=fare+tip+bonus-fee
+ // The rider keeps the net base fare even after a timeout. Settle
+ // tips and manoeuvres only when the final box changes hands.
+ const cash=Math.max(0,fare-fee)
+ return {fare,tip,extra,hot,weather,fee,net,cash,delay,bonus,quality:grade}
 }
 
 export function parking(r){
@@ -177,5 +183,6 @@ export function parking(r){
  const metres=r.goal.parking;
  const fee=r.zone===1||metres>250?120:100;
  const wait=walkingTime(metres);
- return {age:0,fee,wait,pay:receipt(r,fee),walk:receipt(r,0,wait)}
+ const pay=receipt(r,fee)
+ return {age:0,fee:pay?.fee??fee,wait,pay,walk:receipt(r,0,wait)}
 }

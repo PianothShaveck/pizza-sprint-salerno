@@ -26,6 +26,8 @@ export class Planner{
   if(!this.plan)return false
   this.choice=this.plan.choices.find(q=>q.order.join()===order?.join())||this.plan.choices[0]
   this.stars=record(config,zone)
+  this.express=this.plan.choices.find(q=>q.order[0]===this.plan.urgent&&q!==this.plan.choices[0])||this.plan.choices[1]
+  this.expanded=this.choice!==this.plan.choices[0]&&this.choice!==this.express
   return true
  }
  select(){return book(this.plan,this.choice)}
@@ -38,23 +40,34 @@ export class Planner{
    '<canvas aria-label="Ordine delle tre tappe" id="tripCanvas"></canvas></div>'+
    '<div class="tripControls"><div class="tripGoal"><b>'+icon('clock')+duration(limit)+'</b><span>Un solo carico<br>Calda da 85%</span></div>'+
    '<div id="estimates"></div><div class="pickOrder">'+
-   choices.slice().sort((a,b)=>a.order.join().localeCompare(b.order.join())).map(q=>
-   '<button data-act="choose" data-id="'+choices.indexOf(q)+'">'+q.order.map(door).join('›')+
+   [choices[0],this.express,...choices.filter(q=>q!==this.express&&q!==choices[0])].filter(Boolean).map((q,i)=>
+   '<button data-act="choose" data-id="'+choices.indexOf(q)+'">'+(i<2?'<strong>'+(i===0?'Rapida':q.order[0]===urgent?'Urgente':'Alternativa')+'</strong>':'')+q.order.map(door).join('›')+
    '<em>'+duration(q.seconds)+'</em></button>').join('')+'</div>'+
+   '<button class="more" data-act="moreOrders"></button>'+
    '<div id="express" aria-live="polite">'+door(urgent)+express(this.plan).slice(1)+'</div>'+
    '<button class="primary" data-act="launch">'+icon('play')+'Parti</button></div>'
   this.body=body
   this.update()
  }
  choose(i){
-  if(this.plan.choices[i]){this.choice=this.plan.choices[i];this.update()}
+  if(this.plan.choices[i]){
+   this.choice=this.plan.choices[i]
+   if(this.choice!==this.plan.choices[0]&&this.choice!==this.express)this.expanded=true
+   this.update()
+  }
  }
  update(){
   const {body,choice,plan}=this
   const estimate=body.querySelector('#estimates')
   const over=choice.seconds>plan.limit
   estimate.classList.toggle('over',over)
-  estimate.textContent=(over?'Oltre il limite':'Stima')+' · '+duration(choice.seconds)+' · '+metric(choice.metres)
+  const turns=choice.legs.reduce((n,leg)=>n+leg.bends,0)
+  estimate.textContent=(over?'Stima oltre il limite':metric(choice.metres))+' · '+turns+' svolte'
+  const extra=body.querySelector('.more')
+  extra.setAttribute('aria-expanded',String(this.expanded))
+  extra.textContent=this.expanded?'Meno ordini ▴':'Altri ordini ▾'
+  if(this.expanded&&choice!==plan.choices[0]&&choice!==this.express)extra.textContent='Torna alla rapida'
+  body.querySelector('.pickOrder').classList.toggle('expanded',this.expanded)
   body.querySelector('#express').classList.toggle('eligible',choice.order[0]===plan.urgent)
   for(const b of body.querySelectorAll('[data-act=choose]')){
    b.setAttribute('aria-pressed',String(plan.choices[b.dataset.id]===choice))

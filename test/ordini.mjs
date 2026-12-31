@@ -68,7 +68,8 @@ for(const metres of [0,4,25,64,200,250,251,360,950]){
   const {pay,walk,fee,wait}=parking(r),bay=receipt(r)
   assert(pay.tip<=previous)
   previous=pay.tip
-  assert.equal(pay.upstairs,0)
+  assert.equal(pay.fee,fee)
+  assert(pay.net>=0&&pay.cash>=0&&pay.cash<=pay.net)
   assert.equal(pay.net+fee,bay.net)
   assert.equal(!!walk,r.time>wait)
   if(!walk){late++;continue}
@@ -80,13 +81,17 @@ for(const metres of [0,4,25,64,200,250,251,360,950]){
   assert.equal(walk.quality,withoutService.quality)
   assert.equal(walk.extra,withoutService.extra)
   assert.equal(walk.hot,withoutService.hot)
-  assert.equal(walk.tip,withoutService.tip+walk.upstairs)
+  assert.equal(walk.tip,withoutService.tip)
+  assert.equal(walk.fare,withoutService.fare)
+  assert.equal(walk.cash,walk.fare)
+  if(walk.quality<50)assert.equal(walk.extra,0)
+  if(walk.quality<=20)assert.equal(walk.fare,0)
   assert.equal(walk.net,walk.fare+walk.tip+walk.bonus)
   const missed=pay.extra-walk.extra
-  assert.equal(walk.tip,Math.max(withoutService.tip,5*Math.ceil(.9*(pay.tip-pay.hot-pay.extra)/5)+walk.hot+walk.extra))
+  assert.equal(walk.net-pay.net,fee-(pay.fare-walk.fare)-(pay.tip-walk.tip))
   assert(walk.net<=bay.net)
   if(missed){
-   assert.equal(r.job.kind,'time')
+   assert(r.job.kind==='time'||walk.quality<50)
    assert.equal(missed,r.job.prize)
    if(pay.net>walk.net)paidWins++
    if(pay.hot&&!walk.hot)lostBoth++
@@ -96,14 +101,15 @@ for(const metres of [0,4,25,64,200,250,251,360,950]){
    assert(pay.net>walk.net)
    heatWins++
   }else{
-   assert(walk.net>=pay.net+50)
-   walkWins++
+   if(walk.net>=pay.net)walkWins++
+   else paidWins++
   }
   minimum=Math.min(minimum,walk.net-pay.net)
   maximum=Math.max(maximum,walk.net-pay.net)
  }
 }
 assert(lostBoth>0&&paidWins>0&&heatWins>0&&walkWins>0)
+assert(paidWins+heatWins>walks*.2&&walkWins>walks*.2)
 console.log(walks+' scelte a piedi ('+minimum+'–'+maximum+' cent senza scadenze perse), '+late+' fuori tempo, '+lostBoth+' perdono caldo e Sprint, '+(paidWins+heatWins)+' più convenienti pagando, '+walkWins+' salendo')
 
 // The real first route, with actual brake and gas inputs. Test the

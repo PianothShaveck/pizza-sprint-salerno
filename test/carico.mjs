@@ -32,7 +32,7 @@ for(let i=0;i<zones.length;i++){
    }
    if(tag==='next'){
     assert.equal(ride.limit,batch.limit)
-    assert.equal(ride.damage,log.at(-1).damage)
+    assert.equal(ride.damage,log.at(-1).damage*.5)
     assert.equal(ride.time,log.at(-1).time)
     assert(!ride.duo)
     assert.equal(ride.goal,batch.stops[ride.done+1])
@@ -67,17 +67,20 @@ ride.reset(0,false,null,b.stops,b)
 ride.time=0.1;ride.step(.11,{gas:true})
 assert(ride.finished);assert.equal(ride.done,0);assert.equal(ride.stars,0)
 ride.reset(0,false,null,b.stops,b)
-ride.time=12;ride.damage=14
+ride.time=ride.limit;ride.damage=14
 assert(ride.deliver(100,0));ride.step(2)
-assert.equal(ride.damage,14)
-assert.equal(ride.time,12)
-ride.job={kind:'clean',startDamage:14,prize:85,label:'Senza urti'}
+assert.equal(ride.damage,7)
+assert.equal(ride.time,ride.limit)
+ride.job={kind:'clean',startDamage:7,prize:85,label:'Senza urti'}
 assert.equal(receipt(ride).extra,85)
 ride.impact(6,'curb');assert(!receipt(ride).extra)
-ride.job={kind:'time',startTime:12,deadline:5,prize:85}
+ride.job={kind:'time',startTime:ride.limit,deadline:5,prize:85}
 assert.equal(objective(ride).text,'Sprint 5 s')
 assert.equal(receipt(ride).extra,85)
 assert.equal(receipt(ride,0,6).extra,0)
+ride.damage=60
+assert.equal(receipt(ride).extra,0)
+assert.equal(ride.objective.state,'lost')
 ride.reset(0,true)
 assert(!ride.bundle);assert.equal(ride.time,Infinity)
 ride.reset(0)

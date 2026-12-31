@@ -129,3 +129,9 @@ body.lookMode #hud{display:none}
 .tourScroll [data-tour=personal]{color:var(--aqua);border-color:#65efd5;gap:7px}
 #hud.free #time{left:var(--edge);right:auto;transform:none;font-size:1.28rem}
 #hud.free #time svg{color:var(--aqua)}
+
+.trackInfo{display:grid;place-items:center;min-height:44px;background:#0823389e;border-radius:12px;padding:4px 6px;text-align:center;color:#c7fff6;font:1rem Bar}
+#again{position:absolute;top:var(--top);left:50%;transform:translateX(-50%);z-index:2;min-height:44px;border:2px solid #ffe3a3;border-radius:24px;padding:0 12px;color:var(--ink);background:var(--yellow);font:1.13rem Bar;gap:6px;box-shadow:0 3px #93511c}
+#again:after{content:"Riprova"}
+#again svg{width:20px;height:20px}
+@media(max-width:365px){#again{left:54%;padding-inline:9px}}

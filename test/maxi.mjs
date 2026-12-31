@@ -144,8 +144,9 @@ if(series){
  for(const style of ['centro','prudente','turbo']){
   for(const [model,parts] of [[0,[0,0,0,0]],[0,[0,0,0,1]],[3,[3,3,3,3]]]){
    let rewards=0,delivered=0,wins=0,hits=0
+   let kept=0
    const ride=new Ride(map,ground,(name,value)=>{
-    if(name==='drop'){delivered++;if(value.maxi)rewards++}
+    if(name==='drop'){delivered++;if(value.maxi)kept++}
    })
    ride.setup=bikes[model];ride.skill=model===3?'assetto':null
    ride.tune=parts;ride.intro=false
@@ -174,7 +175,8 @@ if(series){
      ride.step(1/45,keys)
     }
     assert(ride.finished)
-    if(ride.done===3)wins++
+    if(ride.done===3){wins++;rewards+=kept}
+    kept=0
     hits+=ride.crashes
    }
    rows.push({guida:style,mezzo:bikes[model].name,bauletto:parts[3],vittorie:wins,

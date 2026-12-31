@@ -51,3 +51,32 @@
  #card.planner .tripGoal{padding-top:1px}
  #card.planner #estimates{margin-bottom:4px}
 }
+
+.tempReport{display:flex;justify-content:center;gap:6px;margin-top:8px}
+.tempReport b{font:1.04rem Bar;padding:5px 10px;border-radius:12px;background:#0d243c;color:#ffb691}
+.tempReport .hot{color:var(--aqua)}
+#card .tempReport+.starTip{margin-top:5px}
+
+.pickOrder:not(.expanded) button:nth-child(n+3){display:none}
+.pickOrder button:has(strong){flex-wrap:wrap;row-gap:0;padding:5px 1px 7px}
+.pickOrder strong{font:1.04rem/1.25 Bar;color:#e3edff;flex-basis:100%}
+.pickOrder button[aria-pressed=true] strong{color:var(--aqua)}
+#card.planner button.more{display:block;color:#ceebff;font-size:.92rem;margin:0 auto;width:75%;min-height:39px}
+#express{margin-top:0}
+@media(min-height:600px){
+ #card.planner:not(:has(.expanded)) #tripCanvas{height:clamp(128px,100dvh - 459px,320px)}
+}
+@media(max-height:350px) and (min-width:520px){
+ .pickOrder button:has(strong){padding:3px 1px 5px}
+ #card.planner:has(.expanded) .title{position:static;width:auto}
+ #card.planner:has(.expanded) .tripMap{padding-top:0}
+}
+
+.podium,.history>div{display:flex;justify-content:space-between;align-items:center;gap:6px;color:#c5e0ec}
+.podium>b{font:1.13rem Bar;text-align:center;flex:1;background:#0a1e35aa;border-radius:13px;border:1px solid #fff3;padding:6px 0}
+.podium small{display:block;color:white;font:1rem Bar}
+.history summary{font:1.08rem Bar;cursor:pointer;padding:13px 0;text-align:center}
+.history>div{font:1rem Bar;border-top:1px solid #fff2;padding:6px}
+[data-medal="3"],[data-medal="3"] b{color:#ffda5c}
+[data-medal="2"],[data-medal="2"] b{color:#cfdff3}
+[data-medal="1"],[data-medal="1"] b{color:#ffac76}

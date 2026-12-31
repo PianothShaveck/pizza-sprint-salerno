@@ -40,7 +40,10 @@ for(const manual of [true,false]){
     assert(drops.every((e,j)=>j===r.meet||!e.blue&&!e.payload.freeParking))
     assert.equal(r.money,receipts.reduce((sum,b)=>sum+b.net,0))
     assert.equal(r.money,r.fares+r.tips+r.bonus-r.fees)
-    assert.equal(r.bonus,events.filter(e=>e.k==='collect').reduce((sum,e)=>sum+e.payload.amount,0))
+    const awarded=events.filter(e=>e.k==='collect').reduce((sum,e)=>sum+e.payload.amount,0)
+    const lost=events.reduce((sum,e)=>sum+(e.payload?.lossCents||0),0)
+    assert.equal(r.bonus,awarded-lost)
+    assert.equal(r.pending,0)
     assert(r.money>0&&r.stars>0)
     bonus+=r.bonus;passes+=r.passes;crashes+=r.crashes
   }
