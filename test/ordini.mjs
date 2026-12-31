@@ -55,17 +55,42 @@ assert.equal(warm.hot,HOT_BONUS)
 assert.equal(cold.hot,0)
 assert(warm.tip-cold.tip>=HOT_BONUS)
 
-// Warmth and tip must not improve as time goes by. At the exact boundary
-// there is no walking option, and no quote with a zero-second delivery.
-let previous=Infinity
-for(let time=60;time>0;time--){
- const r={...clean,time}
- const {pay,walk,wait}=parking(r)
- assert(pay.tip<=previous)
- assert.equal(!!walk,time>wait)
- if(walk)assert(walk.quality<=pay.quality&&walk.tip<=pay.tip)
- previous=pay.tip
+// Vary the actual arrival time by single seconds. Include both sides
+// of the hot threshold, the higher parking tariff and a missed sprint.
+let walks=0,late=0,lostBoth=0,minimum=Infinity,maximum=0
+for(const zone of [1,4,5])for(const limit of [45,60,90,120])
+for(const damage of [0,5,14,15,16,30,50,75,100])
+for(const metres of [0,4,25,64,200,250,251,360,950]){
+ const r=order(zone,{limit,damage,goal:{parking:metres}})
+ let previous=Infinity,previousWalk=Infinity
+ for(r.time=limit;r.time>0;r.time--){
+  const {pay,walk,fee,wait}=parking(r),bay=receipt(r)
+  assert(pay.tip<=previous)
+  previous=pay.tip
+  assert.equal(pay.upstairs,0)
+  assert.equal(pay.net+fee,bay.net)
+  assert.equal(!!walk,r.time>wait)
+  if(!walk){late++;continue}
+  walks++
+  assert(walk.quality<=pay.quality&&walk.tip<=pay.tip)
+  assert(walk.tip<=previousWalk)
+  previousWalk=walk.tip
+  const withoutService=receipt({...r,time:r.time-wait})
+  assert.equal(walk.quality,withoutService.quality)
+  assert.equal(walk.extra,withoutService.extra)
+  assert.equal(walk.hot,withoutService.hot)
+  assert.equal(walk.tip,withoutService.tip+walk.upstairs)
+  assert.equal(walk.net,walk.fare+walk.tip+walk.bonus)
+  assert(walk.tip>=.9*pay.tip)
+  assert(walk.net<=bay.net)
+  assert(walk.net>=pay.net+50)
+  minimum=Math.min(minimum,walk.net-pay.net)
+  maximum=Math.max(maximum,walk.net-pay.net)
+  if(pay.hot&&!walk.hot&&pay.extra&&!walk.extra)lostBoth++
+ }
 }
+assert(lostBoth>0)
+console.log(walks+' scelte a piedi (+'+minimum+'–'+maximum+' cent), '+late+' fuori tempo, '+lostBoth+' perdono caldo e Sprint')
 
 // The real first route, with actual brake and gas inputs. Test the
 // late-arrival branch by waiting at departure once the clock starts.

@@ -138,15 +138,26 @@ export function quality(r,time=r.time){
  return Math.max(0,Math.round(100-r.damage-cold))
 }
 
-export function receipt(r,fee=0,delay=0){
- const time=r.time-delay;
- if(time<=0||r.free)return null;
+function gratuity(r,time){
  const grade=quality(r,time);
- const fare=Math.round(200+r.initial*.11);
  const extra=achieved(r,time)?r.job.prize:0;
  const hot=grade>=HOT_QUALITY?HOT_BONUS:0;
  const tip=5*Math.round(45*(grade/100)**1.5)+extra+hot;
- return {fare,tip,extra,hot,fee,net:fare+tip-fee+r.bag,delay,bonus:r.bag,quality:grade}
+ return {grade,extra,hot,tip}
+}
+
+export function receipt(r,fee=0,delay=0){
+ const time=r.time-delay;
+ if(time<=0||r.free)return null;
+ const {grade,extra,hot,tip:base}=gratuity(r,time);
+ const fare=Math.round(200+r.initial*.11);
+ // Doorstep service guarantees 90% of the tip quoted at the curb,
+ // rounded up to five cents. It restores neither heat nor a missed
+ // request. Parking in the marked bay remains the best overall result.
+ const guaranteed=delay?5*Math.ceil(gratuity(r,r.time).tip*.9/5):0;
+ const upstairs=Math.max(0,guaranteed-base);
+ const tip=base+upstairs;
+ return {fare,tip,extra,hot,upstairs,fee,net:fare+tip-fee+r.bag,delay,bonus:r.bag,quality:grade}
 }
 
 export function parking(r){

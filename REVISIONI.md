@@ -64,3 +64,21 @@ Prova WebGL Chrome con DPR simulato 1,25. Intervalli tra render in marcia, esclu
 | Centro storico | 390 × 844 | 3 | 4 | 10.023 | 7,4 / 8,0 | 8 |
 | Pastena, tramonto e deviazione | 844 × 390 | 3 | 9 | 15.936 | 7,4 / 8,1 | 11 |
 | Casa Manzo, guida GPS disattivata | 320 × 568 | 3 | 8 | 18.044 | 7,3 / 7,8 | 12 |
+
+## R3 · Basilico, Neon, 01:18 CET
+
+Giudizio indipendente su 21 immagini, filmato di 21,6 secondi con gesture multi-touch simulate da Chrome, misure dei tre turni, sorgenti e test. Nessun accesso richiesto a confronti o giudizi storici. Neon ha assegnato **5,775** di media ponderata (5,5 / 5 / 6 / 6 / 7,5 / 6,5 / 4,5 / 6,5). La discesa rispetto a Timo è un giudizio nuovo su materiale in parte differente. Non misura direttamente una regressione.
+
+Dopo la consegna dei voti, una verifica tecnica separata di Neon ha confrontato Timo e Basilico. Ha confermato il superamento delle compenetrazioni di passante e cartone, la varietà del traffico e la fisica distinta dei mezzi, ma ha trovato problemi residui sui gesti e sul denaro. Gli interventi seguenti sono da riesaminare.
+
+| Gravità | Critica e riscontro | Risposta |
+|---|---|---|
+| Alta | 4 secondi di rettilineo poco attivo. I sorpassi più rischiosi pagano solo 5 centesimi extra. | Furgoncino del mercato con portellone mobile, precedenze facoltative e premio al semaforo. In prova scia e catene. |
+| Alta | Tre tappe ripetute. | Rivincite per quartiere, Sprint di oggi e registrazione del proprio miglior tempo locale con 3 pizze calde. Su 70 rivincite e 38 sfide nella prova estesa del generatore, tutti i turni sono stati completati dal pilota. |
+| Alta | Pagare domina ancora in 15 incontri su 21. Stallo assente in 7 su 21. | La consegna al piano conserva almeno il 90% della mancia indicata all'arrivo. Su 54.405 scelte fattibili provate dal test, il cammino frutta da 0,50 a 2 € in più. Il parcheggio libero resta preferibile e richiede spazio reale. |
+| Alta | Comando di ripresa tagliato a 320 × 568, HUD affollato. | Pannello GPS adattato allo spazio disponibile, 9 viewport controllate con e senza tappa. A 320 px il bordo del pulsante termina 17 px sopra quello del pannello. Posticipati gli avvisi di raccolta in velocità. |
+| Medio-alta | Valuta senza sbocchi finiti i ricambi, mezzi troppo simili. | Sprint ricorrente, varianti di carrozzeria in sviluppo. Resta il problema della valuta a officina completa. |
+| Media | Il cartone fluttua, artefatti su pendenze, Duomo, arredi. | Ripresa dalle mani del fattorino, arredi distanziati, basamenti e carreggiata corretta. Test su 81.505 campioni di pendenza trasversale, media assoluta dal 10,40% all'1,71%. |
+| Media | Scatti e costo del caricamento. | Misurati anche 3 clienti su renderer software forzato a 320 × 568, 4.034 campioni, 56,3 fps, P95 24,1 ms, P99 28,6 ms, 11 intervalli sopra 33,4 ms. Rimane il collaudo su dispositivo fisico. |
+| Media | Dopo uno swipe fallito o un cambio di pedale non si riattiva il turbo. | Riarmo al ritorno sul pedale, aggiornamento della posizione di partenza e test per carica insufficiente, sterzo e frenata. |
+| Medio-bassa | Tutorial GPS in velocità, rallentamenti, P blu non spiegata. | Istruzione GPS da fermi, rallentamenti ridotti e rimossi all'input, prova di sosta esplicita. |

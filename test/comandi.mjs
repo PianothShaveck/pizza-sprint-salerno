@@ -43,3 +43,17 @@ assert(!pad.swipe(2,286,680));
 assert(pad.swipe(2,335,681));
 assert(!pad.swipe(2,335,679));
 pad.up(2);assert(!pad.swipe(2,335,600));
+
+pad.clear();
+pad.down(8,'gas',300,735);
+assert(!pad.swipe(8,300,667,false));
+assert(pad.swipe(8,300,663,true));
+assert(!pad.swipe(8,300,659,true));
+assert(!pad.swipe(8,300,735,true));
+assert(pad.swipe(8,300,650,true));
+pad.move(8,'brake',230,false,731);
+pad.move(8,'gas',300,false,671);
+assert(!pad.swipe(8,300,666,true));
+assert(pad.swipe(8,300,618,true));
+pad.up(8);
+console.log('Nuovo swipe dopo carica, ritorno sul pedale o frenata OK');

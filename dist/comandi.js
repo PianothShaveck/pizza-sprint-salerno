@@ -30,14 +30,18 @@ export class Controls{
   this.press(key);
   this.fingers.set(id,{key,x,y,steer:0,boosted:false})
  }
- swipe(id,x,y){
+ swipe(id,x,y,ready=true){
   const p=this.fingers.get(id);
-  if(!p||p.key!=='gas'||p.boosted)return false;
+  if(!p||p.key!=='gas')return false;
   const up=p.y-y;
+  // A fresh upward movement starts at the pedal. Returning the thumb
+  // re-arms a swipe without interrupting the throttle.
+  if(up<17)p.boosted=false;
+  if(p.boosted||!ready)return false;
   if(up<49||Math.abs(x-p.x)>up*.62)return false;
   p.boosted=true;return true
  }
- move(id,over,x,oneHand=false){
+ move(id,over,x,oneHand=false,y){
   const touch=this.fingers.get(id);
   if(!touch)return;
   if(direction(touch.key)){
@@ -45,7 +49,7 @@ export class Controls{
     touch.key=over;this.press(over)
    }
   }else if(pedal(over)&&over!==touch.key){
-   touch.key=over;touch.x=x;touch.steer=0
+   touch.key=over;touch.x=x;touch.y=y??touch.y;touch.steer=0;touch.boosted=false
   }else if(touch.key==='gas'&&oneHand){
    // A thumb can rest off-centre. Only the displacement beyond the
    // dead zone counts, without a sudden jump at its boundary.
