@@ -7,6 +7,7 @@ import {architecture} from '../dist/architetture.js'
 import {addresses} from '../dist/indirizzi.js'
 import {addressMatches,validPin} from '../dist/giro.js'
 import {City} from '../dist/citta.js'
+import {Metro,service,stops} from '../dist/metro.js'
 import {tree} from '../dist/quartieri.js'
 import {roadField} from '../dist/pendenza.js'
 import {Batch,TileBatch} from '../dist/forme.js'
@@ -77,7 +78,7 @@ for(const {name,object,lon,lat} of monumenti()){
   assert.equal(position.count%3,0,name);
   assert.equal(position.count,color.count,name);
   assert.equal(position.count,normal.count,name);
-  assert(position.array.every(Number.isFinite)&&normal.array.every(Number.isFinite),name);
+  assert(position.array.every(Number.isFinite)&&(!normal||normal.array.every(Number.isFinite)),name);
   for(let i=0;i<position.count;i++)
    checkClearance(vertex.fromBufferAttribute(position,i).applyMatrix4(o.matrixWorld),name)
  })
@@ -106,7 +107,7 @@ for(const [name,scale] of [['color',255],['normal',32767]]){
 // A job under the scooter must respect the same frame budget as any
 // other job. Force two yields independently of the test machine's speed.
 const city=Object.assign(Object.create(City.prototype),{
- scene:new Scene(),tiles:new Map(),live:new Map(),offshore:new Group(),landmarks:[],frontages:{update(){}},
+ scene:new Scene(),tiles:new Map(),live:new Map(),offshore:new Group(),landmarks:[],frontages:{update(){}},metro:{update(){}},
  *buildTile(cell,q,job){
   if(job){yield;yield}
   const mesh=job?.group||new Group();
@@ -144,7 +145,18 @@ const fronts=new Frontages(),set=new Scene()
 for(const [id,,p] of map.buildings)if(bespoke(id))fronts.add(id,p,Y)
 assert.equal(fronts.places.length,4+architecture.size)
 fronts.addParks(Y)
-assert.equal(new Set(addresses.map(a=>a[1])).size,34)
+const metro=new Metro(map.paths,Y)
+const bridges=metro.parts.filter(p=>p.span)
+const viewCity={cell:()=>({rail:bridges})}
+for(const p of bridges){
+ const [x,,z]=p.middle
+ assert.equal(City.prototype.highView.call(viewCity,x,z),0)
+}
+assert.equal(City.prototype.highView.call(viewCity,3732,1292),1)
+assert.equal(new Set(addresses.map(a=>a[1])).size,39)
+assert.equal(addressMatches(net,'metro').length,6)
+assert.equal(addressMatches(net,'metropolitana').length,6)
+assert.equal(addressMatches(net,'mariconda')[0].name,'Metro Mercatello')
 for(const [id,name,x,z,,,tx,tz] of addresses){
  const result=addressMatches(net,name).find(p=>p.name===name)
  assert(result&&validPin(net,result.pin),name)
@@ -153,6 +165,7 @@ for(const [id,name,x,z,,,tx,tz] of addresses){
  assert(Math.hypot(tx-x,tz-z)<95,name)
  assert((tx-x)*pin.e.dx+(tz-z)*pin.e.dz>0,name)
  const site=fronts.places.find(p=>id?p.id===id:p.draw&&Math.hypot(p.x-tx,p.z-tz)<200)
+  ||metro.items.find(p=>p.stop?.id===id)
  assert(site&&Math.hypot(site.x-tx,site.z-tz)<site.radius,name)
 }
 assert.equal(addressMatches(net,'parco mercatello')[0].name,'Parco del Mercatello')
@@ -188,5 +201,50 @@ try{
   }
  }
  assert.equal(set.children.length,4)
+ // Sample the long edges too. A bridge could have both ends outside a
+ // road but still hit the camera in the middle of the underpass.
+ const railScene=new Scene()
+ for(const item of metro.items){
+  metro.update(railScene,item)
+  const {mesh}=item
+  assert(mesh.visible)
+  mesh.traverse(o=>{
+   if(!o.geometry)return
+   const {position,normal}=o.geometry.attributes
+   assert(position.array.every(Number.isFinite)&&(!normal||normal.array.every(Number.isFinite)))
+   const a=new Vector3(),b=new Vector3()
+   for(let i=0;i<position.count;i++){
+    a.fromBufferAttribute(position,i)
+    b.fromBufferAttribute(position,i%3===2?i-2:i+1)
+    const n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)))
+    for(let k=0;k<n;k++)checkClearance(vertex.lerpVectors(a,b,k/n),'Metro',4.65)
+   }
+  })
+  metro.update(railScene,item)
+  assert.equal(mesh,item.mesh)
+ }
+ metro.update(railScene,away)
+ assert.equal(railScene.children.length,0)
+ const times=[0,88,144,195,292,390]
+ for(const [i,stop] of stops.entries())for(const direction of [1,-1]){
+  for(const dt of [-4,0,4])assert.equal(service(times[i]*direction+dt).s,stop.s)
+ }
+ const ride={free:true,tourTraffic:true}
+ for(const [i,t] of [[3,11],[5,206]]){
+  const [x,,z]=metro.point(stops[i].s)
+  Object.assign(ride,{x,z})
+  metro.run(railScene,ride,t)
+  const [first,second]=metro.trains
+  assert(first.visible)
+  const car=first.children[1],before=car.position.clone()
+  if(i===3){
+   assert(second.visible)
+   assert(before.distanceTo(second.children[1].position)>8)
+  }
+  metro.run(railScene,ride,t+1)
+  assert(before.distanceTo(car.position)<.01)
+ }
+ metro.run(railScene,{...ride,tourTraffic:false},206)
+ assert(metro.trains.every(t=>!t.visible))
 }finally{delete globalThis.document}
-console.log(fronts.places.length-2,'edifici e due parchi, ricerca, ingombri, riuso e rilascio OK')
+console.log(fronts.places.length-2,'edifici, due parchi e sei fermate metro, ricerca, ingombri, treni, riuso e rilascio OK')

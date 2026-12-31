@@ -136,6 +136,7 @@ export class Stage{
   let l=this.look,hd=r.heading;this.theta+=wrap(hd-this.theta)*(1-Math.exp(-dt*12.7));
   if(this.last===null||this.last!==r.zone||dist(this.prev||r,r)>70){this.theta=hd;this.city.update(r,true)}else this.city.update(r);
   this.prev={x:r.x,z:r.z};this.last=r.zone;
+  this.city.metro.run(this.scene,r,t)
   if(home||!r.free||r.v>.12||this.freeLook||this.freePitch||this.lookMode||this.effects.reduced||this.sprint)this.framing=false;
   if(!this.framing)this.orbit=mix(this.orbit,home||r.hold||r.encounter?0:this.freeLook,1-Math.exp(-dt*15));
   // Look through a bend using the bars, never the navigation route.
@@ -147,8 +148,9 @@ export class Stage{
   let h=this.pitch*cos(this.orbit),forward=sin(yaw),front=-cos(yaw),right=cos(yaw),side=sin(yaw);
   const rush=clamp(r.v/24,0,1);
   this.surge=mix(this.surge||0,this.effects.reduced?0:min(1,r.boost*2.7+(r.pulling?.64:0)+r.draft*.15),1-Math.exp(-dt*8));
-  let distCam=mix((landscape?5.79:5.72)+(this.far?2.9:0)+rush*.27+this.surge*.16,landscape?4.48:4.99,l);
-  let height=mix((landscape?3.24:3.55)+(this.far?2.48:0)-rush*.19,landscape?1.93:2.2,l);
+  const high=this.far?this.city.highView(r.x,r.z):0
+  let distCam=mix((landscape?5.79:5.72)+high*2.9+rush*.27+this.surge*.16,landscape?4.48:4.99,l);
+  let height=mix((landscape?3.24:3.55)+high*2.48-rush*.19,landscape?1.93:2.2,l);
   this.shake=max(0,this.shake-dt*1.5);
   let clear=this.city.clearance(r.x,r.z,-forward,-front,distCam+.6)-.55;
   let desired=max(1.25,min(distCam,clear));
@@ -164,7 +166,7 @@ export class Stage{
   let pan=l*(landscape?1.17:0);
   cam.fov=mix((landscape?56:69)+r.v*.235+this.surge*5.4+tight*(landscape?12:8),landscape?44:56,l);cam.updateProjectionMatrix();
   cam.position.set(X-right*pan,up,Z-side*pan);
-  let pitch=mix((landscape?.289:.249)+(this.far?.135:0)-rush*.048,landscape?.165:.155,l)-h;
+  let pitch=mix((landscape?.289:.249)+high*.135-rush*.048,landscape?.165:.155,l)-h;
   if(tight)pitch=mix(pitch,Math.atan((up-r.y-1.36)/distCam),tight);
   if(!this.framing)this.rise=mix(this.rise||0,home||r.encounter||r.hold?0:this.freePitch||0,1-Math.exp(-dt*12));
   pitch-=this.rise;

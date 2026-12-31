@@ -10,7 +10,7 @@ Tre consegne per turno su 419,6 km di strade di Salerno. Puoi cambiare strada, m
 
 Tocca **Giro libero**. Cerca una strada o scegli un punto della mappa, regola Traffico e Persone e premi **Parti**. Nessuna scadenza, nessuna buca. Puoi parlare con i gruppi, scattare foto e trovare cartoline. In corsa riapri la mappa e scegli fra **Tappa GPS** e **Teletrasporto**. Per sfidare il tuo fantasma tocca il cronometro accanto a una destinazione distante almeno 80 m.
 
-Nella ricerca di **Giro libero** puoi scrivere anche «cinema», «Arbostella», «fornace» o «Villa Carrara». [Vedi i 34 riferimenti urbani e le schermate](docs/luoghi.md). Li trovi anche durante le consegne. L'album resta di 14 cartoline.
+Nella ricerca di **Giro libero** scrivi «metro» per trovare le sei fermate da Centrale a Stadio Arechi. Puoi cercare anche «cinema», «Arbostella», «fornace» o «Villa Carrara». [Vedi i 39 riferimenti urbani e le schermate](docs/luoghi.md). Li trovi anche durante le consegne. L'album resta di 14 cartoline.
 
 ## Il primo turno
 

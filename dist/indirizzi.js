@@ -32,7 +32,12 @@ export const addresses=[
  [1458495111,"Leroy Merlin",8557.1,2608.4,0,"",8524,2595],
  [173191914,"Pastificio Antonio Amato",7875.8,3252.9,0,"pasta",7917,3254],
  [93774473,"McDonald’s Mercatello",3397.5,1173.6,0,"mc donalds mcdonalds",3371,1161],
- [50805336,"Stazione Centrale",1017.2,-538.1,0,"stazione ferroviaria salerno",1026,-577],
+ [50805336,"Stazione Centrale",1017.2,-538.1,0,"stazione ferroviaria salerno metro metropolitana",1026,-577],
+ [1575879327,"Metro Torrione",2495.6,-57.5,0,"metropolitana stazione via pietro del pezzo robertelli m4",2532.5,-36.3],
+ [1575879334,"Metro Pastena",3413.8,595,0,"metropolitana stazione rocco cocchia quartiere europa m5",3377.4,573],
+ [1575879328,"Metro Mercatello",3732.1,1292.6,0,"metropolitana stazione mariconda via vito fornari santa maria a mare m6",3755.9,1246],
+ [1575879330,"Metro Arbostella",4472.1,1951.6,0,"metropolitana stazione via salvador allende salerno mare m7",4487.4,2025.7],
+ [1575879331,"Metro Stadio Arechi",5388.4,2475.9,0,"metropolitana stazione san leonardo ospedale m8",5448.6,2436.4],
  [672093589,"Grand Hotel Salerno",1305.9,-248.5,0,"",1347,-253],
  [1158453853,"Le Cotoniere",1462,-3810.8,0,"centro commerciale",1450,-3763]
 ]
