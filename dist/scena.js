@@ -127,7 +127,7 @@ export class Stage{
   if(!view||!r.free||this.effects.reduced)return
   this.framing=true
   this.orbit=clamp(wrap(Math.atan2(view.x-r.x,r.z-view.z)-r.heading),-.99,.99)
-  this.rise=.134
+  this.rise=view.rise??.134
  }
  render(dt,home,braking=false){
   let r=this.r,cam=this.cam,bike=this.bike,Y=this.Y,t=this.t+=dt;

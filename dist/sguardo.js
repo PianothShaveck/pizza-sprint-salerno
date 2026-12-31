@@ -1,6 +1,6 @@
 import {Vector3} from './three.module.js'
 import {clamp} from './corsa.js'
-import {dialogo,passaparola} from './incontri.js'
+import {encounter,attempt} from './battute.js'
 import {icon} from './ui.js'
 import {SCATTI,vicino,inquadratura,cornice} from './fotografo.js'
 
@@ -29,6 +29,7 @@ export class Look{
   const root=this.root=$('#panorama')
   root.innerHTML='<div class="lookTop">'+key('exit','Torna alla guida','left')+
    '<span id="lookPlace"></span>'+key('hide','Nascondi comandi','eye')+'</div>'+
+   '<div id="risposte" hidden><span></span><button data-look="a"></button><button data-look="b"></button></div>'+
    '<button id="speech" data-look="reply"><small></small><span></span>'+icon('right')+'</button>'+
    '<div class="lookBottom">'+key('minus','Allontana','minus')+key('photo','Salva foto','cam')+
     key('plus','Avvicina','plus')+key('bike','Mostra o nascondi scooter','wheel')+'</div>'+
@@ -49,8 +50,10 @@ export class Look{
   root.onpointerup=root.onpointercancel=root.onlostpointercapture=e=>{
    const d=this.drag
    if(!d||e.pointerId!==d.id)return
-   if(e.type==='pointerup'&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<8&&root.classList.contains('clear'))
-    root.classList.remove('clear')
+   if(e.type==='pointerup'&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<8){
+    if(root.classList.contains('clear'))root.classList.remove('clear')
+    else if(this.post&&this.game?.timing&&!this.game.done)this.reply()
+   }
    this.drag=null
   }
   root.onclick=e=>{
@@ -60,6 +63,7 @@ export class Look{
    if(a==='bike')this.bike=!this.bike
    if(a==='photo')this.save()
    if(a==='reply')this.reply()
+   if(a==='a'||a==='b')this.choose(+(a==='b'))
    if(a==='plus'||a==='minus')this.zoom=clamp(this.zoom*(a==='plus'?1.25:.8),.8,2.4)
   }
  }
@@ -96,20 +100,40 @@ export class Look{
    this.b=-.40;this.bike=false
    $('#lookPlace').textContent=this.subject.nome
   }
+  $('#risposte').hidden=true
   $('#speech').hidden=!post
   $('[data-look=bike]').hidden=!!post
   $('#printStatus').textContent=''
   if(post){
    this.stage.incontri.saluta?.(post,this.stage.t)
-   $('#speech small').textContent=post.nome
-   this.lines=dialogo(post,{visite,pioggia:this.stage.r.wet,sera:this.stage.dusk})
-   // A local tip is optional. Following it opens a preview and leaves
-   // the current route untouched until the rider chooses an action.
-   this.next=passaparola(post)
-   if(this.next&&visite%4!==2)this.lines.push(...dialogo(post,{visite:2}))
-   $('#speech span').textContent=this.lines[0]
-   $('#speech svg').outerHTML=icon('right')
+   this.game=encounter(post,visite||0,this.stage)
+   const {choices,timing,prompt}=this.game
+   if(choices){
+    $('#speech').hidden=true
+    $('#risposte').hidden=false
+    $('#risposte span').textContent=choices[0]
+    $('#risposte [data-look=a]').textContent=choices[1]
+    $('#risposte [data-look=b]').textContent=choices[2]
+   }else if(timing)this.speech('0 / 3',prompt,'play')
+   else this.speech(post.nome,this.game.lines[0],'right')
   }
+ }
+ speech(title,text,mark){
+  $('#speech').hidden=false
+  $('#speech small').textContent=title
+  $('#speech span').textContent=text
+  $('#speech svg').outerHTML=icon(mark)
+ }
+ choose(index){
+  if(!this.post||!this.game.choices||$('#risposte').hidden)return
+  const scene=this.stage.incontri.active.get(this.post)
+  scene?.choose?.(index)
+  if(scene)scene.reduced=null
+  $('#risposte').hidden=true
+  this.game.done=true
+  this.game.retry=this.post.id==='scopa'&&index!==this.game.correct
+  this.speech(this.post.nome,this.game.choices[3+index],this.game.retry?'restart':'left')
+  this.stage.incontri.saluta(this.post,this.stage.t,true)
  }
  guide(time){
   const shot=this.subject
@@ -142,17 +166,26 @@ export class Look{
  }
  reply(){
   if(!this.post)return
-  if(this.next&&this.line===this.lines.length-1){
-   this.showGroup(this.next)
-   return
+  const game=this.game
+  if(game.retry){this.open(this.post,0,this.config,this.persist);return}
+  if(game.done){this.exit();return}
+  if(game.timing){
+   const result=attempt(game,this.stage.incontri.active.get(this.post)?.target)
+   if(!result)return
+   if(game.score===3){
+    game.done=true
+    this.speech('3 / 3',game.timing==='impasto'?'Perfetta! Ora metti il pomodoro.':'La pizza la offriamo noi!','trophy')
+   }else this.speech(result+' · '+game.score+' / 3',game.prompt,'play')
+  }else{
+   if(this.line===game.lines.length-1){
+    if(game.next)this.showGroup(game.next)
+    else this.exit()
+    return
+   }
+   this.line++
+   this.speech(game.next?'Mappa · '+game.next.nome:this.post.nome,game.lines[this.line],game.next?'map':'left')
   }
-  this.line=(this.line+1)%this.lines.length
-  $('#speech span').textContent=this.lines[this.line]
-  if(this.next&&this.line===this.lines.length-1){
-   $('#speech small').textContent='Mappa · '+this.next.nome
-   $('#speech svg').outerHTML=icon('map')
-  }
-  this.stage.incontri.saluta?.(this.post,this.stage.t,this.line%2===1)
+  this.stage.incontri.saluta?.(this.post,this.stage.t,true)
  }
  close(){
   this.stage.lookMode=null;this.drag=null;this.root.hidden=true;this.post=null
@@ -163,16 +196,17 @@ export class Look{
   // Drag right to look right. Three.js positive yaw turns to the left.
   const yaw=(this.post?p.yaw:-r.heading)-this.a
   const dx=sin(yaw),dz=cos(yaw)
-  const baseFov=min(78,max(46,360/PI*atan(.44/cam.aspect)))
+  const kite=this.post?.id==='aquilone',toss=this.post?.id==='impasto'
+  const baseFov=kite?75:min(78,max(toss?61:46,360/PI*atan(.44/cam.aspect)))
   cam.fov=baseFov/this.zoom
-  const distance=this.post?max(3.35,1.94/(Math.tan(baseFov*PI/360)*cam.aspect)):5.3
+  const distance=this.post?max(kite?6.45:3.35,1.94/(Math.tan(baseFov*PI/360)*cam.aspect)):5.3
   const d=min(distance,max(1.2,city.clearance(p.x,p.z,dx,dz,distance+.35)-.35))
   const shift=this.post?({bandiere:-.4,gelati:.3,limoni:.3,alici:.3}[p.id]||0):0
   const y=Y(p.x,p.z)
   const slope=(this.post?.14:.29)+this.b
   const x=p.x+dx*d,z=p.z+dz*d
   cam.position.set(x+shift*dz,max(Y(x,z)+.88,y+1.23+d*Math.tan(slope)),z-shift*dx)
-  cam.rotation.set(-atan((cam.position.y-y-1.09)/d),yaw,0,'YXZ')
+  cam.rotation.set(-atan((cam.position.y-y-(kite?2.54:toss?1.38:1.09))/d),yaw,0,'YXZ')
   cam.updateProjectionMatrix()
  }
  save(){

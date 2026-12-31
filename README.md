@@ -10,7 +10,9 @@ Tre consegne per turno su 419,6 km di strade di Salerno. Puoi cambiare strada, m
 
 Tocca **Giro libero**. Cerca una strada o scegli un punto della mappa, regola Traffico e Persone e premi **Parti**. Nessuna scadenza, nessuna buca. Puoi parlare con i gruppi, scattare foto e trovare cartoline. In corsa riapri la mappa e scegli fra **Tappa GPS** e **Teletrasporto**. Per sfidare il tuo fantasma tocca il cronometro accanto a una destinazione distante almeno 80 m.
 
-Nella ricerca di **Giro libero** scrivi «metro» per trovare le sei fermate da Centrale a Stadio Arechi. Puoi cercare anche «cinema», «Arbostella», «fornace» o «Villa Carrara». [Vedi i 39 riferimenti urbani e le schermate](docs/luoghi.md). Li trovi anche durante le consegne. L'album resta di 14 cartoline.
+Nella ricerca di **Giro libero** scrivi «metro» per trovare la stazione Duomo Via Vernieri e le sei fermate da Centrale a Stadio Arechi. Cerca «Trincerone» per partire sul viale sopra la stazione, oppure «Nettuno», «Martucci» o «Parco di Via Fornari». [Vedi i 74 riferimenti urbani e le schermate](docs/luoghi.md). Li trovi anche durante le consegne. L'album resta di 14 cartoline.
+
+In **Giro libero** puoi salutare i gruppi, giocare una mano di scopa, provare tre palleggi o scegliere un colore per la pittrice. A ogni caricamento 11 dei 15 gruppi possono cambiare posto. Se ti fermi al rosso, osserva i pedoni sulle strisce. Partono solo quando prevedono di avere spazio.
 
 ## Il primo turno
 
@@ -48,9 +50,10 @@ I file in `dist/` sono i sorgenti eseguiti direttamente dal browser. Il gioco us
 | Avvio, interfaccia e controlli | `index.html`, `gioco.js`, `style.css`, `comandi.js`, `ui.js`, `mappa.js` |
 | Guida e rete percorribile | `corsa.js`, `viabilita.js`, `incroci.js`, `sosta.js`, `slalom.js` |
 | Consegne e progressione | `ordini.js`, `tempi.js`, `itinerari.js`, `doppia.js`, `maxi.js`, `carriera.js`, `profilo.js`, `officina.js`, `specialita.js`, `sfida.js` |
-| Giro libero | `esplora.js`, `giro.js`, `incontri.js`, `sguardo.js`, `traccia.js` |
+| Giro libero | `esplora.js`, `giro.js`, `incontri.js`, `battute.js`, `sguardo.js`, `traccia.js` |
 | Prove e incontri | `carico.js`, `percorsi.js`, `coppa.js`, `tessera.js`, `soccorso.js`, `notte.js`, `ospite.js` |
 | Cartoline | `luoghi.js`, `album.js`, `cartoline.js` |
+| Facciate e strade | `architetture.js`, `locali.js`, `martucci.js`, `trincerone.js`, `vernieri.js`, `arterie.js` |
 | Città, terreno e monumenti | `citta.js`, `forme.js`, `monumenti.js`, `quartieri.js`, `pendenza.js`, `suolo.js` |
 | Scene, animazioni ed effetti | `scena.js`, `cpu.js`, `veicoli.js`, `mezzi.js`, `consegna.js`, `pioggia.js`, `effetti.js`, `audio.js` |
 | Basi geografiche | `salerno.json`, `relief.json` e script facoltativi in [tools/map](tools/map/README.md) |

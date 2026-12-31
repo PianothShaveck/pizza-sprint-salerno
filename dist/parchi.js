@@ -6,6 +6,19 @@ const pine=0x235943,green=0x4d8751,leaf=0x7aa548,stone=0xe6d7b6,wood=0xb27645,bl
 const {cos,sin,atan2,hypot}=Math
 
 export function gardenWater(c,x,z){
+ if(x<3787&&x+128>3737&&z<1372&&z+128>1289){
+  c.save()
+  c.beginPath();c.moveTo(3739,1293);c.lineTo(3777,1291);c.lineTo(3775,1348)
+  c.lineTo(3758,1354);c.lineTo(3755,1374);c.lineTo(3738,1371)
+  c.fillStyle='#82b85a';c.fill()
+  c.fillStyle='#d9cdb4'
+  c.beginPath();c.moveTo(3741,1368);c.lineTo(3758,1349);c.lineTo(3772,1377);c.lineTo(3740,1385);c.fill()
+  c.fillStyle='#a9624c'
+  for(const dz of [1300,1315,1330])c.fillRect(3746,dz,10,9)
+  c.strokeStyle='#e2d8be';c.lineWidth=2.3
+  c.beginPath();c.moveTo(3736,1320);c.lineTo(3761,1320);c.moveTo(3762,1291);c.lineTo(3760,1347);c.lineTo(3741,1368);c.stroke()
+  c.restore()
+ }
  if(x>3906||x+128<3700||z>933||z+128<843)return
  c.beginPath();c.moveTo(stream[0],stream[1])
  for(let i=2;i<stream.length;i+=2)c.lineTo(stream[i],stream[i+1])
@@ -13,6 +26,8 @@ export function gardenWater(c,x,z){
  c.lineWidth=3.8;c.strokeStyle='#58b6bc';c.stroke()
 }
 export const parks=[
+ {x:3756,z:1324,radius:290,draw:fornari},
+ {x:-540,z:-1242,radius:345,draw:minerva},
  {x:3857,z:1006,radius:525,draw:mercatello},
  {x:4496,z:2008,radius:360,draw:arbostella}
 ]
@@ -55,6 +70,38 @@ export function garden(site,Y,draw,front){
   f.box(0,y+.73,-.28,2.6,.48,.12,wood)
  }
  draw({b,Y,frame,gate,grove,bench,fence})
+}
+function minerva({b,Y,frame}){
+ // Retaining walls step down towards Vicolo Ferrante Sanseverino.
+ const beds=[[-570,-1270,15],[-562,-1262,14],[-553,-1253,13],[-543,-1243,12],[-532,-1234,11],[-520,-1225,11],[-507,-1222,10]]
+ const herb=[0x639544,0x417652,0x9ea858,0x7272ae,0x649850]
+ for(const [i,[x,z,w]] of beds.entries()){
+  const y=Y(x,z)+2.4,f=frame(x,z,-.75,w)
+  f.box(0,y-9,0,w,9,11.8,0xb09272)
+  f.box(0,y-.31,0,w+.3,.31,12,stone)
+  for(const u of [-.22,.22])for(const v of [-2.4,2.4]){
+   f.box(u*w,y,v,w*.34,.34,3.8,0xad6f4a)
+   f.box(u*w,y+.28,v,w*.33,.38,3.7,herb[(i+(v>0?1:0)+(u>0?2:0))%5])
+  }
+  for(const v of [-4,0,4]){
+   const [X,,Z]=f.xyz(-w*.4,0,v)
+   b.pole(X,y,Z,.21,3.36,stone)
+   f.box(-w*.4,y+3.32,v,2.54,.18,.21,wood)
+   b.ball(X,y+3.66,Z,1.8,.7,2.46,green,8)
+  }
+  f.box(-w*.4,y+3.18,0,.24,.21,12,wood)
+  const [X,,Z]=f.xyz(w*.36,0,-3)
+  b.pole(X,y,Z,.18,2.6,wood)
+  b.ball(X,y+3.72,Z,1.17,3.67,1.21,pine,8)
+  if(!i||i===6){
+   b.pole(x,y+.4,z,2.12,.51,stone,2.12,x,z,12)
+   b.pole(x,y+.91,z,1.88,.07,0x45adc2,1.88,x,z,12)
+   const rim=i=>[x+1.88*cos(i*Math.PI/6),y+.98,z+1.88*sin(i*Math.PI/6)]
+   for(let j=0;j<12;j++)b.tri([x,y+.98,z],rim(j+1),rim(j),0x51bdd2)
+   b.pole(x,y+.88,z,.29,1.04,stone)
+   b.pole(x,y+1.79,z,.29,.45,stone,1.12,x,z,10)
+  }
+ }
 }
 function mercatello({b,Y,frame,gate,grove,bench,fence}){
  gate(3935,1150,-.17,'PARCO DEL MERCATELLO')
@@ -123,5 +170,61 @@ function arbostella({b,Y,frame,gate,grove,bench,fence}){
   const goal=frame(x,z,.38+Math.PI/2,5),h=Y(x,z)
   for(const u of [-2.5,2.5])goal.box(u,h-.4,0,.13,2.71,.13,stone)
   goal.box(0,h+2.25,0,5.13,.14,.14,stone)
+ }
+}
+
+// The small play garden beside Santa Maria a Mare, south of the railway.
+function fornari({b,Y,frame,bench}){
+ const lime=0xb3cd38,yellow=0xffc027
+ for(const [x,z,X,Z] of [[3741,1294,3741,1317],[3741,1323,3739,1368],[3741,1294,3773,1294],[3773,1294,3773,1346]]){
+  const n=Math.ceil(hypot(X-x,Z-z)/2),a=atan2(Z-z,X-x),w=hypot(X-x,Z-z)/n
+  for(let i=0;i<n;i++){
+   const u=x+(X-x)*(i+.5)/n,v=z+(Z-z)*(i+.5)/n,h=Y(u,v)
+   const f=frame(u,v,a,w)
+   f.box(0,h-.3,0,w+.03,.73,.31,stone)
+   for(let j=0;j<7;j++)f.panel((j/7-.5)*w,h+.42,0,.053,1.08,pine)
+   for(const y of [.5,1.42])f.panel(0,h+y,0,w,.073,pine)
+  }
+ }
+ for(const x of [3744,3768])for(let i=0;i<4;i++){
+  const z=1299+14*i,y=Y(x,z),h=i===2?5:3.24
+  b.pole(x,y-.26,z,.23,h+.3,wood,.14)
+  for(let j=0;j<13;j++){
+   const a=j*2.4,r=j%2?2.54:1.75
+   const pt=(d,t,w)=>[x+d*cos(a)-w*sin(a),y+h+t,z+d*sin(a)+w*cos(a)]
+   const L=pt(1,1,-.38),R=pt(1,1,.38)
+   b.tri(pt(0,0,0),L,R,pine)
+   b.tri(L,R,pt(r,j%2?-.31:1.59,0),j%3?green:leaf)
+  }
+ }
+ for(let i=0;i<4;i++)bench(3764,1305+11*i,Math.PI/2)
+ const f=frame(3751,1319,0,4),y=Y(3751,1319)
+ for(const x of [-1,1])for(const z of [-1,1])f.box(x,y-.23,z,.19,4.03,.19,wood)
+ f.box(0,y+1.62,0,2.4,.17,2.36,wood)
+ f.box(-1,y+1.89,0,.16,1.18,2,lime)
+ for(const side of [-1,1]){
+  const p=(u,v)=>f.xyz(u,y+4.85-Math.abs(u)*.93,v)
+  b.quad(p(0,-1.3),p(1.48*side,-1.3),p(1.48*side,1.3),p(0,1.3),red)
+ }
+ for(let i=0;i<9;i++){
+  f.box(0,y+1.59-i*.196,1.26+i*.38,1.49,.18,.44,red)
+  for(const side of [-1,1])f.box(side*.72,y+1.64-i*.196,1.26+i*.38,.12,.36,.44,yellow)
+  f.box(0,y+1.56-i*.19,-1.29-i*.21,1.26,.12,.24,wood)
+ }
+ const swing=frame(3751,1335,Math.PI/2,6),h=Y(3751,1335)
+ swing.box(0,h+3.32,0,6,.17,.19,wood)
+ for(const u of [-2.84,2.84])for(const v of [-1.4,1.4]){
+  const [x,,z]=swing.xyz(u,0,v),[X,,Z]=swing.xyz(u,0,0)
+  b.pole(x,h-.16,z,.094,3.54,wood,.094,X,Z)
+ }
+ for(const u of [-1.31,1.31]){
+  swing.box(u,h+.61,0,1.04,.1,.48,pine)
+  for(const d of [-.47,.47])swing.box(u+d,h+.69,0,.045,2.67,.045,pine)
+ }
+ for(let j=0;j<3;j++){
+  const x=3748+2.35*j,z=1303+j,h=Y(x,z),color=[red,lime,stone][j]
+  b.pole(x,h-.21,z,.12,.77,yellow)
+  b.box(x,h+.5,z,.98,.17,.47,color)
+  b.ball(x-.39,h+.94,z,.28,.39,.2,color,5)
  }
 }

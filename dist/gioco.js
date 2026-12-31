@@ -1,3 +1,4 @@
+import {collocaIncontri} from './incontri.js'
 import {train,buySkill,canBuySkill,activeSkill,buy,price,parts,bikes,unlocked,earnStars} from './carriera.js'
 import {profile} from './profilo.js'
 import {garage,summary} from './officina.js'
@@ -42,6 +43,7 @@ let launchAt=0;
 const keyCaps=all('.key');
 let dismissed='',tutorialDone=false,missed=false;
 let returnTo='',view=null,coach='',steerTime=0,lastResize=0,usedPower=false,seenCurve=false,looking=null;
+collocaIncontri()
 const audio=new Sound(config.sound,config.music),stage=new Stage();
 let state='loading',modal='',zone=0,free=false,origin=null,screenMode=false,latest=0,until=0,prompt='',near=[],minimapAt=-200,radarCenter=null,prevKey='',firstBrake=false;
 const progress=$('#loading');

@@ -6,7 +6,9 @@ import {bespoke,Frontages} from '../dist/facciate.js'
 import {architecture} from '../dist/architetture.js'
 import {addresses} from '../dist/indirizzi.js'
 import {addressMatches,validPin} from '../dist/giro.js'
-import {City} from '../dist/citta.js'
+import {express,expressDetails,exits} from '../dist/arterie.js'
+import {trincerone} from '../dist/trincerone.js'
+import {City,nearWay} from '../dist/citta.js'
 import {Metro,service,stops} from '../dist/metro.js'
 import {tree} from '../dist/quartieri.js'
 import {roadField} from '../dist/pendenza.js'
@@ -153,9 +155,9 @@ for(const p of bridges){
  assert.equal(City.prototype.highView.call(viewCity,x,z),0)
 }
 assert.equal(City.prototype.highView.call(viewCity,3732,1292),1)
-assert.equal(new Set(addresses.map(a=>a[1])).size,39)
-assert.equal(addressMatches(net,'metro').length,6)
-assert.equal(addressMatches(net,'metropolitana').length,6)
+assert.equal(new Set(addresses.map(a=>a[1])).size,74)
+assert.equal(addressMatches(net,'metro').length,7)
+assert.equal(addressMatches(net,'metropolitana').length,7)
 assert.equal(addressMatches(net,'mariconda')[0].name,'Metro Mercatello')
 for(const [id,name,x,z,,,tx,tz] of addresses){
  const result=addressMatches(net,name).find(p=>p.name===name)
@@ -164,18 +166,60 @@ for(const [id,name,x,z,,,tx,tz] of addresses){
  assert(Math.hypot(pin.x-x,pin.z-z)<.15,name)
  assert(Math.hypot(tx-x,tz-z)<95,name)
  assert((tx-x)*pin.e.dx+(tz-z)*pin.e.dz>0,name)
+ if(id==='moscati'){
+  assert.equal(pin.e.r[0],'Viale Ruggero Moscati')
+  assert(Y(186.5,-1268.7)-Y(175,-1253.8)>5)
+  continue
+ }
  const site=fronts.places.find(p=>id?p.id===id:p.draw&&Math.hypot(p.x-tx,p.z-tz)<200)
   ||metro.items.find(p=>p.stop?.id===id)
  assert(site&&Math.hypot(site.x-tx,site.z-tz)<site.radius,name)
 }
 assert.equal(addressMatches(net,'parco mercatello')[0].name,'Parco del Mercatello')
 assert.equal(addressMatches(net,'cinema')[0].name,'The Space Cinema')
+for(const [query,name] of [['de sanctis','Liceo Francesco De Sanctis'],['alfano','Liceo Alfano I'],
+ ['monterisi','Scuola Nicola Monterisi'],['bar marconi','Bar Marconi'],['minore','Santa Maria a Mare Minore'],
+ ['nettuno','Bar Gelateria Nettuno'],['conservatorio','Conservatorio Giuseppe Martucci']]){
+ assert.equal(addressMatches(net,query)[0].name,name)
+}
+// Check the furniture, parked cars and lamp bases against every road
+// below and above the covered railway, including the two forks.
+const nearby=roads=>roads.filter(r=>r[4].some((x,i,p)=>!(i%2)&&x>0&&x<675&&p[i+1]>-1450&&p[i+1]<-960))
+const roads=nearby(open),secondary=nearby(closed)
+let avenue=0
+for(let i=0;i<=4;i++)for(let j=-11;j<=-9;j++){
+ const batch=new Batch()
+ trincerone(batch,{i,j,closed:secondary,roads,cross:map.cross,shadows:map.buildings},Y,nearWay,128,2)
+ assert(batch.p.every(Number.isFinite))
+ avenue+=batch.p.length/9
+ for(let k=0;k<batch.p.length;k+=3)checkClearance(vertex.fromArray(batch.p,k),'Trincerone')
+}
+assert(avenue>5000&&avenue<52000)
 const away={x:-2000,z:-4000}
 fronts.update(away,set)
 assert.equal(set.children.length,0)
-const context=new Proxy({canvas:{}},{get:(target,key)=>target[key]??(()=>{})})
+const context=new Proxy({canvas:{},createLinearGradient:()=>({addColorStop(){}})},{get:(target,key)=>target[key]??(()=>{})})
 globalThis.document={createElement:()=>({getContext:()=>context})}
 try{
+ assert(!open.some(r=>express(r[0])))
+ assert.deepEqual(new Set(exits.map(a=>a[4])),new Set(['A2','A3','T']))
+ for(const [x,z,a,w,route,destination] of exits){
+  const road=closed.find(([name,width,,,p])=>{
+   if(w!==width||express(name)!==route)return false
+   for(let j=2;j<p.length;j+=2){
+    const u=x-p[j-2],v=z-p[j-1],dx=p[j]-p[j-2],dz=p[j+1]-p[j-1]
+    const len=Math.hypot(dx,dz),along=(u*dx+v*dz)/len
+    if(along>=-.01&&along<=len+.01&&Math.abs(u*dz-v*dx)<.01*len&&Math.abs(a-Math.atan2(dz,dx))<.001)return true
+   }
+   return false
+  })
+  assert(road,destination)
+  const group=new Group(),batch=new Batch(),tile={i:Math.floor(x/128),j:Math.floor(z/128),closed:[]}
+  expressDetails(batch,group,tile,Y,()=>[99],128,2)
+  assert(group.children.length&&group.children.every(o=>o.userData.unique))
+  for(let i=0;i<batch.p.length;i+=3)checkClearance(vertex.fromArray(batch.p,i),destination)
+  City.prototype.remove.call({scene:set},group)
+ }
  for(const site of fronts.places){
   fronts.update(site,set)
   const {object}=site
@@ -247,4 +291,4 @@ try{
  metro.run(railScene,{...ride,tourTraffic:false},206)
  assert(metro.trains.every(t=>!t.visible))
 }finally{delete globalThis.document}
-console.log(fronts.places.length-2,'edifici, due parchi e sei fermate metro, ricerca, ingombri, treni, riuso e rilascio OK')
+console.log(fronts.places.length-5,'edifici, quattro parchi e sette stazioni, ricerca, ingombri, treni, riuso e rilascio OK')

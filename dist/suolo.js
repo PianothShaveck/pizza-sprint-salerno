@@ -48,6 +48,18 @@ export function terrain(x,z,q,Y){
  for(let i=0;i<p.length;i+=3){
   p[i]+=x;p[i+2]+=z;
   p[i+1]=Y(p[i],p[i+2])
+  // The relief samples bridge across the Martucci forecourt. Cut back
+  // the visual terrain behind the retaining wall, clear of the roadbed.
+  const X=p[i],Z=p[i+2]
+  // The cut is hidden by the station facade and the elevator shaft.
+  if(X>=160&&X<=196&&Z>=-1280&&Z<=-1248){
+   const u=(X-186.8)*.89443+(Z+1258.6)*.44721,v=Z+1258.6-.5*(X-186.8)
+   if(u>=-26&&u<=9&&v>=-2.8&&v<6.2)p[i+1]=Math.min(p[i+1],42.25)
+  }
+  if(X>=-644&&X<=-592&&Z>=-1348&&Z<=(X===-644?-1344:-1336+(X+640)*.43))
+   p[i+1]=Math.min(p[i+1],90.4+(X+644)*.095)
+  if(X>=-532&&X<=-460&&Z<=-1304&&Z>=-1319-(X+529)*.37)
+   p[i+1]=Math.min(p[i+1],80.3)
  }
  return g
 }

@@ -46,6 +46,49 @@ for(const p of lights.points){
   assert.equal(rider.light,null,'Niente segnale in direzione opposta')
 }
 
+// Crossings span the entire road, including the opposite carriageway.
+const crossing=lights.points.filter(p=>p.walk)
+assert.equal(crossing.length,28)
+for(const p of crossing){
+ const display=new Signals(new Scene(),ground,{points:[p]})
+ const {e,walk}=p,rider={heading:e.dir,v:0,x:p.x-e.dx*7,z:p.z-e.dz*7,free:true}
+ const item=display.near[0]
+ let centre=false
+ for(let frame=0;frame<=320;frame++){
+  const t=frame/30
+  rider.seconds=20-p.offset+Math.min(4,t)
+  rider.signalWait=Math.max(0,t-4)
+  display.update(rider)
+  const {position,children}=item.person
+  assert(position.toArray().every(Number.isFinite))
+  if(t<4.6)assert.equal(position.x,walk.side)
+  if(t>=9.8)assert(Math.abs(position.x+walk.far)<.00001)
+  if(Math.abs(position.x)<.4){
+   assert.equal(item.state,'red')
+   assert.equal(position.z,-walk.along)
+   if(Math.abs(children[2].rotation.x)>.05)centre=true
+  }
+ }
+ assert(centre,'Passi sulle strisce per '+e.b.i)
+ const {x,z}=item.person.getWorldPosition(new Vector3())
+ for(const f of net.streetAt(x,z)){
+  const u=x-f.a.x,v=z-f.a.z,s=Math.max(0,Math.min(f.l,u*f.dx+v*f.dz))
+  assert(Math.hypot(u-f.dx*s,v-f.dz*s)>f.w*.5+.69,'Marciapiede di arrivo')
+ }
+ rider.tourPeople=false
+ display.update(rider)
+ assert.equal(item.person.visible,false)
+}
+{
+ const p=crossing.find(p=>p.e.b.i===21201),{e,walk}=p
+ const display=new Signals(new Scene(),ground,{points:[p]})
+ const car={x:p.x+e.dx*walk.along,z:p.z+e.dz*walk.along,speed:0,length:2,dir:e.dir}
+ for(let frame=0;frame<300;frame++){
+  display.update({x:p.x,z:p.z,heading:e.dir,v:0,seconds:20-p.offset+frame/30,cars:[car]})
+  assert.equal(display.near[0].person.position.x,walk.side,'Passaggio occupato davanti al Marconi')
+ }
+}
+
 // Ride from the real Torrione spawn, using the same steering and brake as
 // the game. Stop for the first red and resume the entire three-order shift.
 function start(){

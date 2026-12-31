@@ -4,11 +4,38 @@ Apri **Giro libero**, tocca la lente e scrivi parte del nome. **Parti** ti porta
 
 <img src="cinema.png" width="230" alt="The Space visto da viale Antonio Bandiera"> <img src="mercatello.png" width="230" alt="Ingresso del parco da via Fiume"> <img src="fratte.png" width="230" alt="La Sacra Famiglia a Fratte">
 
-Schermate di Chrome con schermo simulato da 390 × 760 pixel.
+Schermate di Chrome con schermo simulato da 390 × 760 pixel, oppure 390 × 684 per il viale.
+
+## Trincerone e Duomo Via Vernieri
+
+Cerca **Trincerone** per percorrere viale Ruggero Moscati tra la pensilina di largo Erchemperto e l'edicola verso via dei Principati. Cerca **Stazione Duomo Via Vernieri** per vedere il piano inferiore da via Matteo Polito. Girando lo sguardo a sinistra si vedono la scala e la torre dell'ascensore.
+
+<img src="trincerone.png" width="230" alt="Viale Moscati, stalli e lampioni"> <img src="vernieri.png" width="230" alt="Ingresso ferroviario sotto viale Moscati">
+
+In questa zona la griglia del terreno, con campioni a 40 m, fonde i due livelli. Il gioco interpola un dislivello di circa sei metri presso la stazione, stimato dalle foto di riferimento. La correzione è condivisa da scooter, traffico e scena. La stazione ha un esterno, senza interni né binari sotterranei visitabili. Il servizio animato resta limitato a Centrale–Arechi.
+
+## Dal centro a Mercatello
+
+| Zona | Cosa cercare |
+|---|---|
+| Centro storico | Conservatorio Giuseppe Martucci, Auditorium Umberto I, Fondazione EBRIS, Giardino della Minerva, Museo Archeologico Provinciale |
+| Locali | Bar Gelateria Nettuno, Bar Marconi, Pasticceria Romolo, Bar Rosa 1966, Vicolo della Neve |
+| Caserme e comandi | Pisacane, Guardia di Finanza, Carabinieri Via Mauri, Vigili del Fuoco |
+| Licei | De Sanctis, Alfano I, da Procida, Severi, Regina Margherita, Sabatini Menna, Classico Europeo |
+| Altre scuole, cultura | Monterisi, Matteo Mari, Don Milani, Medaglie d’Oro, Galilei Di Palo, Virtuoso, Biblioteca Provinciale, Teatro Nuovo |
+| Presso la metro di Mercatello | Parco di Via Fornari, Santa Maria a Mare, Santa Maria a Mare Minore, scuola Rita Levi Montalcini |
+
+<img src="nettuno.png" width="230" alt="Bar Nettuno dal Lungomare Trieste"> <img src="martucci.png" width="230" alt="Portale del Conservatorio"> <img src="fornari.png" width="230" alt="Parco giochi di via Fornari accanto alla ferrovia">
+
+Dal lato di via de Renzi si intravedono i terrazzamenti del [Giardino della Minerva](https://www.comune.salerno.it/luogo/giardino-della-minerva). La ricerca di **Martucci** inquadra il portale, quella di **Auditorium** mostra la [facciata superiore](https://www.consalerno.it/images/Conservatorio-Martucci.jpg). Per orientarsi a Mercatello sono utili la [foto del parco di via Fornari](https://www.comune.salerno.it/novita/inaugurato-il-parco-di-fornari) e la [scheda della chiesa antica](https://catalogo.cultura.gov.it/detail/ArchitecturalOrLandscapeHeritage/1500047524).
+
+Le insegne e gli arredi di [Nettuno](https://www.barnettuno.it/), [Romolo](https://www.pasticceriaromolo.it/homeromolo/bar/) e degli altri locali sono interpretazioni stilizzate. Le foto di riferimento restano fuori dal pacchetto di gioco.
+
+Nelle strade di contesto le indicazioni verdi distinguono A2 e A3 da quelle blu della tangenziale. Si vedono anche spartitraffico e corsie. Queste strade rimangono fuori dalla rete percorribile.
 
 ## La metropolitana
 
-Cerca **metro** in Giro libero per selezionare Stazione Centrale, Torrione, Pastena, Mercatello, Arbostella o Stadio Arechi. Per vedere l'ingresso di via Vito Fornari, cerca **Metro Mercatello**. Sul lato opposto della ferrovia c'è l'accesso verso il parco.
+Cerca **metro** in Giro libero per selezionare Duomo Via Vernieri, Stazione Centrale, Torrione, Pastena, Mercatello, Arbostella o Stadio Arechi. Per vedere l'ingresso di via Vito Fornari, cerca **Metro Mercatello**. Sul lato opposto della ferrovia c'è l'accesso verso il parco.
 
 <img src="metro-mercatello.png" width="230" alt="Ingresso della metro da via Vito Fornari con treni sul rilevato"> <img src="metro-arbostella.png" width="230" alt="La fermata dietro il Parco Arbostella">
 
@@ -16,7 +43,7 @@ I treni si fermano alle banchine, si incrociano a Mercatello e invertono la marc
 
 Il percorso segue i binari di OpenStreetMap. Le quote dei rilevati, i binari paralleli, gli arredi e i tempi dei treni sono ricostruzioni per il gioco. Per le fermate abbiamo consultato [Salerno Mobilità](https://www.salernomobilita.it/index.php/metropolitana-di-salerno/) e per gli accessi le foto di [Le Strade Ferrate](https://www.lestradeferrate.it/62arechi/62mercatello.htm). Le foto di riferimento non sono incluse nel gioco.
 
-## Altri 30 luoghi
+## Altri luoghi
 
 | Dove guardare | Cosa cercare |
 |---|---|

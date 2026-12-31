@@ -1,5 +1,7 @@
 /* Each key is the OSM way in salerno.json. Wall numbers follow the surveyed
    polygon. Make the characteristic profile legible before adding lettering. */
+import {martucci,ebris} from './martucci.js'
+import {locale} from './locali.js'
 const cream=0xffefd0,stone=0xd6c6ad,slate=0x263e50,glass=0x44708a,blue=0x235594,
  brick=0xa94e36,gold=0xf5b541,coal=0x202935,white=0xf9fcf6
 const {min,max,cos,sin,PI,floor}=Math
@@ -7,6 +9,15 @@ const {min,max,cos,sin,PI,floor}=Math
 // The street strips are wider than the surveyed kerbs on some corners.
 // Recess the render mesh only, keeping camera and map footprints intact.
 const setbacks=new Map([
+ [240370379,[[1,.46,-.38],[2,.74,-.62],[3,.65,-.42],[4,.66,-.42],[5,.49,-.28]]],
+ [109262291,[[10,.09,.44],[11,.73,.7],[12,.8,.24],[13,.27,.39],[14,.04,.47],[15,-.2,.46],[16,-.34,.38]]],
+ [1217794055,[[0,1.28,-1.92],[7,1.75,-1.56]]],
+ [109373059,[[0,.87,.36],[1,.87,.36],[2,-.55,-.22],[3,-.56,-.22]]],
+ [1489612209,[[4,-.36,1.08],[5,.68,.94],[6,.72,.28]]],
+ [274914957,[[3,.64,-.25],[4,.62,-.38]]],
+ [672485063,[[3,-.82,.38],[4,-.51,.24]]],
+ [672359787,[[3,.3,-.28]]],
+ [93233206,[[2,.34,-.6],[18,.33,-.43],[19,.33,-.61],[20,.32,-.6]]],
  [103494310,[[0,.7,.25],[1,-.8,-.4],[2,-1,.4],[3,-.25,.67],[6,.7,.25]]],
  [109372946,[[1,-.76,-.34],[2,-.76,-.34]]],
  [109373060,[[0,.86,-.35],[2,.27,-.8],[3,.27,-.8],[4,.1,-.3],[6,-.64,-.9],[7,-.85,-.37],[8,.85,.37]]],
@@ -24,9 +35,53 @@ export function recess(id,p){
 }
 // Follow the entrance grade on sloping plots.
 export const entranceWall=new Map([[278197917,13],[93566559,3],[103494310,0],[124049466,9],[124115551,1],
+ [1217794055,7],[109373059,3],[677091112,3],[1489612209,5],[671123970,2],
+ [238164427,7],[240370379,1],[238160385,13],
+ [1135382990,13],[671045691,1],[109262291,9],[160840152,11],
+ [274914957,5],[672485063,3],[221897693,19],[672359787,32],[93233206,5],[93233205,0],[1040832073,18],
+ [240366958,0],[672772879,8],[93386677,10],[160840155,4],[160840137,2],[280665255,3],[124076284,1],[275037403,9],[93535968,2],
  [195208566,3],[195154617,6],[109373058,7],[109259984,3],[109372946,2]])
 
 export const architecture=new Map([
+ [238164427,[11.2,0xf6efde,santaMaria]],
+ [240370379,[8.6,0xfffaeb,cappella]],
+ [238160385,[11.6,0xe5ae96,s=>campus(s,13,'RITA LEVI MONTALCINI',0x815042,'comprensivo')]],
+ [1135382993,[10.4,0xd4b997,s=>walls(s,(f,w)=>{
+  f.box(0,10.2,0,w,.44,.73,brick)
+  for(let u=1.6-w/2;u<w/2-1;u+=3.14){
+   f.panel(u,5,.05,2.52,3.8,glass)
+   f.panel(u,5,.08,.14,3.8,cream)
+   f.box(u-1.42,-3,.03,.33,13.3,.4,brick)
+  }
+ })]],
+ [1135382990,[16.2,0xe3d3bd,deSanctis]],
+ [671045691,[18.1,0xe1ad82,s=>palace(s,1,'LICEO REGINA MARGHERITA',3,'columns')]],
+ [109262291,[15.3,0xeed3a1,s=>palace(s,9,'LICEO CLASSICO EUROPEO',3,'school')]],
+ [160840152,[10.7,0xf5dfaa,s=>campus(s,11,'DON MILANI',0x355f87,'primary')]],
+ [93233206,[16.7,0xf2d594,s=>campus(s,5,'G. DA PROCIDA',0x953c30,'brick')]],
+ [1040832073,[13.7,0xe5d5ba,s=>campus(s,18,'F. SEVERI',blue,'severi')]],
+ [240366958,[14.4,0xe8c98d,s=>campus(s,0,'ALFANO I',0x264f87,'steps')]],
+ [672772879,[13.9,0xcac1b2,s=>campus(s,8,'SABATINI MENNA',0x116c73,'art')]],
+ [93386677,[12.2,0xf3cf88,s=>campus(s,10,'MEDAGLIE D’ORO',0xa94536,'primary')]],
+ [160840155,[14,0xd4d8d1,s=>campus(s,4,'GALILEI · DI PALO',0x246079,'tech')]],
+ [160840137,[13.5,0xe2be91,s=>campus(s,2,'N. MONTERISI',0x31776e,'middle')]],
+ [280665255,[14.5,0xf3ca8a,s=>palace(s,3,'SCUOLA MATTEO MARI',2,'school')]],
+ [124076284,[12,0xffe6c6,s=>campus(s,1,'R. VIRTUOSO',0x9a3e36,'hotel')]],
+ [93233205,[13.8,0xf3d7af,s=>palace(s,0,'BIBLIOTECA PROVINCIALE',2,'columns')]],
+ [275037403,[15.3,0xf2cf9a,s=>museum(s)]],
+ [93535968,[8,0xd8bd96,s=>theatre(s,2,'TEATRO NUOVO',0x932138)]],
+ [672485063,[17.3,0xe6bf8c,s=>barracks(s,3,'POLIZIA STRADALE',blue)]],
+ [221897693,[17.6,0xe8debd,s=>barracks(s,19,'GUARDIA DI FINANZA',0x326447)]],
+ [239565092,[16.9,0xe2dac6,s=>barracks(s,11,'CARABINIERI',0x1b2c4d)]],
+ [239565093,[12.5,0xf2ecdb,s=>barracks(s,-1,'',0x1b2c4d)]],
+ [672359787,[10.7,0xd3c7b9,s=>barracks(s,32,'VIGILI DEL FUOCO',0xa42a24)]],
+ [1217794055,[20.3,0xf0dfc9,s=>locale(s,7,'marconi')]],
+ [109373059,[22,0xeabfae,s=>locale(s,3,'nettuno')]],
+ [677091112,[22,0xecdac2,s=>locale(s,3,'romolo',12,'ROMOLO',0x532e23)]],
+ [1489612209,[18,0xedc997,s=>locale(s,5,'vicolo',-4,'VICOLO DELLA NEVE',0x7d2c28)]],
+ [671123970,[18,0xf6d8b2,s=>locale(s,2,'rosa',0,'BAR ROSA   1966',0x852f4a)]],
+ [279712203,[23.8,0xefdcb4,s=>martucci(s,arch)]],
+ [274914957,[22.8,0xffeee0,s=>ebris(s,arch)]],
  [224374507,[13,0x30374c,cinema]],
  [103494310,[18,0xedc17d,s=>palace(s,0,'PROVINCIA DI SALERNO',3,'province')]],
  [109259984,[21,0xe7a888,s=>palace(s,3,'PALAZZO NATELLA',4,'liberty')]],
@@ -531,4 +586,237 @@ function kiosk(s){
   f.box(0,1,.18,w,.14,.53,cream)
  })
  s.b.pole(3846,2.84,1051,5.64,1.9,0xb75732,.35,3846,1051,8)
+}
+
+function flags(s,f,y,v){
+ for(const side of [-1,1]){
+  const u=side*1.6,[x,,z]=f.xyz(u,0,v)
+  s.b.pole(x,y,z,.045,2.9,slate)
+  for(let i=0;i<3;i++){
+   const k=u+i*.39
+   const pt=(d,h)=>f.xyz(d,y+h-.23*(d-u),v+.06+.12*sin(4*(d-u)))
+   s.b.quad(pt(k,1.9),pt(k+.39,1.9),pt(k+.39,2.77),pt(k,2.77),side<0?[0x13734b,white,0xcf382c][i]:blue)
+  }
+ }
+}
+// The entrance on Via Stanzione is across a sloping courtyard from
+// the classrooms. Follow its grade independently of the school floor.
+function deSanctis(s){
+ const red=0x9b3b33
+ walls(s,(f,w)=>{
+  f.panel(0,16,.21,w,.34,cream)
+  if(w<2.1)return
+  const n=Math.ceil(w/4.7),d=w/n
+  for(let j=0;j<n;j++){
+   const u=(j-(n-1)/2)*d
+   f.panel(u-d/2+.18,-2,.15,.35,18,red)
+   for(let y=1;y<15;y+=4){
+    f.panel(u,y,.08,d-.43,2.52,slate)
+    f.panel(u,y+.19,.11,d-.72,2,glass)
+    f.panel(u,y,.13,.09,2.41,cream)
+    f.panel(u,y-.19,.17,d-.35,.16,stone)
+   }
+  }
+ })
+ const gate=s.frame(2790,-470,1.22,40),h=s.Y(2790,-470)
+ for(const side of [-1,1]){
+  gate.box(side*6,h-2,0,.82,6.32,.82,red)
+  for(let j=0;j<20;j++){
+   const u=side*(6.54+j*.59),[x,,z]=gate.xyz(u,0,0),y=s.Y(x,z)
+   gate.panel(u,y-.73,0,.62,1.18,stone)
+   gate.panel(u,y+.43,0,.088,1.61,slate)
+   gate.panel(u,y+1.92,0,.62,.1,slate)
+  }
+ }
+ gate.box(0,h+3.45,0,13.4,1.5,.9,red)
+ label(s,gate,'LICEO  F. DE SANCTIS',0,h+3.6,13,1.19,red,white,.47)
+ // A planted strip on each side frames the walk to the school.
+ for(const x of [2798,2808,2818,2828,2838]){
+  for(const z of [-481,-457]){
+   const y=s.Y(x,z)
+   s.b.box(x,y-.8,z,6.41,1.13,2.4,stone)
+   s.b.box(x,y+.27,z,6.05,.57,2.17,0x538449)
+   s.b.pole(x,y+.52,z,.23,3.54,0x835d43,.15,x,z,6)
+   s.b.ball(x,y+4.49,z,2.76,2.33,2.36,x%4?0x527b44:0x6a9448,6)
+  }
+ }
+ const path=(x,z)=>[x,s.Y(x,z)+.16,z]
+ for(let x=2786;x<2850;x+=4){
+  const z=-470+(x-2790)*.112
+  s.b.quad(path(x,z-5),path(x,z+5),path(x+4,z+5.448),path(x+4,z-4.552),0xc7b19c)
+ }
+}
+function campus(s,main,name,color,kind){
+ const h=s.height,art=kind==='art',primary=kind==='primary',tech=kind==='tech',severi=kind==='severi'
+ const palette=[0xffb028,0xcd5240,0x307e98,0x48a08d]
+ walls(s,(f,w,i)=>{
+  f.box(0,h-.3,0,w,.34,.58,cream)
+  f.panel(0,-5,.03,w,5.93,stone)
+  if(w<3)return
+  const n=max(1,floor(w/(tech?7.4:5.54))),span=w/n,rows=h>15?4:3
+  const level=(h-.91)/rows
+  for(let j=0;j<n;j++){
+   const u=(j-(n-1)/2)*span
+   if(art||kind==='brick'||tech)f.box(u-span/2+.24,-2,.05,.43,h+1.6,.38,art?palette[j%4]:tech?slate:brick)
+   for(let k=0;k<rows;k++){
+    const y=1.2+k*level
+    f.panel(u,y,.07,span-.84,level*.69,severi?0x782d2c:primary?palette[(j+k)%4]:color)
+    f.panel(u,y+.13,.097,span-1.11,level*.69-.31,(j+k)%3?slate:glass)
+    const div=severi?5:3
+    for(let d=1;d<div;d++)f.panel(u+(span-1.11)*(d/div-.5),y+.08,.126,.09,level*.69-.19,severi?brick:stone)
+    if(primary||art)f.panel(u,y-.31,.129,span-.84,.41,palette[(j+3*k)%4])
+   }
+   if(tech&&i===1){
+    const p=(a,y)=>f.xyz(u+a,y,.27)
+    s.b.quad(p(-span/2,h),p(-span/2+.27,h),p(span/2,1.3),p(span/2-.27,1.3),cream)
+   }
+  }
+  if(i!==main)return
+  const width=min(15.8,w-.9),d=kind==='steps'?2.15:1.04
+  f.box(0,-2,.15,width,6.51,.32,color)
+  for(const a of [-1,0,1])door(f,a*3.23,2.99,3.55,.34)
+  for(const side of [-1,1])f.box(side*(width*.5-.37),-1.3,d-.18,.38,4.91,.37,color)
+  f.box(0,3.45,d/2,width+.42,1.51,d,color)
+  const school={comprensivo:'I.C.',severi:'LICEO SCIENTIFICO',steps:'LICEO STATALE',primary:'SCUOLA PRIMARIA',brick:'LICEO SCIENTIFICO',tech:'ISTITUTO TECNICO',middle:'SCUOLA MEDIA',art:'LICEO ARTISTICO',hotel:'ALBERGHIERO'}[kind]
+  label(s,f,school+'   '+name,0,3.58,width-.12,1.22,white,color,d+.04)
+  if(kind==='steps')for(let k=0;k<4;k++)f.box(0,-.5,k*.46+.61,10.1,1.07-.14*k,.47,stone)
+  if(art)for(let k=0;k<6;k++)f.box((k-2.5)*1.85,h-.4,-1.7,1.42,1.5+sin(k*.91),2.88,palette[k%4])
+  flags(s,f,4.85,d-.17)
+ })
+}
+function barracks(s,main,text,color){
+ const fire=main===32,h=s.height
+ walls(s,(f,w,i)=>{
+  f.box(0,h-.24,0,w,.27,.54,cream)
+  f.panel(0,-3,.03,w,4.15,stone)
+  if(w<3.2)return
+  const n=max(1,floor(w/4.7))
+  for(let j=0;j<n;j++){
+   const u=(j-(n-1)/2)*w/n
+   for(let y=1.38;y<h-2.1;y+=3.96){
+    if(main===3)arch(s,f,u,y,1.82,2.75,slate)
+    else f.panel(u,y,.09,2.67,2.08,glass)
+    f.panel(u,y,.13,.11,2.13,stone)
+    f.panel(u,y-.22,.13,2.79,.22,cream)
+   }
+  }
+  if(fire&&[26,27,28,30,32,33,18,19,20].includes(i)){
+   const doors=floor(w/5)
+   for(let j=0;j<doors;j++){
+    const u=(j-(doors-1)/2)*w/doors
+    f.panel(u,-.58,.22,4.72,5.81,color)
+    for(let k=1;k<11;k++)f.panel(u,k*.46,.24,4.65,.05,0x71302a)
+    for(const a of [-1,0,1])f.panel(u+a*1.44,2.8,.26,1.33,.75,slate)
+   }
+  }
+  if(i!==main)return
+  const d=main===3?.28:1.12,y=fire?5.25:3.72
+  if(!fire){
+   f.box(0,-2,.16,9,6.24,.39,stone)
+   door(f,0,5.28,3.71,.38)
+   for(let j=-7;j<=7;j++)f.panel(j*.35,-.84,.49,.06,4.49,ironColor)
+  }
+  f.box(0,y,d/2,12.4,1.72,d,color)
+  f.panel(0,y+.04,d+.04,12.32,.14,main===19?gold:0xd43a3b)
+  label(s,f,text,0,y+.25,12.01,1.31,color,white,d+.063)
+  flags(s,f,y+1.72,d-.15)
+  if(main===19||main===11)for(const side of [-1,1]){
+   const u=side*6.92
+   f.box(u,-1,8,1,4.48,1,stone)
+   f.box(u,-.52,4,.34,1.31,8,stone)
+   f.box(u+side*2.9,-.51,8,5.63,1.39,.42,stone)
+   f.box(u,3.41,8,1.16,.33,1.16,color)
+   for(let j=0;j<23;j++)f.box(u+side*(.57+j*.22),-.81,8,.084,3.9,.11,ironColor)
+   f.box(u+side*2.9,2.93,8,5.59,.12,.19,ironColor)
+  }
+ })
+}
+const ironColor=0x505c60
+function museum(s){
+ walls(s,(f,w,i)=>{
+  f.box(0,14.96,0,w,.41,.61,cream)
+  if(w<3)return
+  const n=max(1,floor(w/4.26))
+  for(let j=0;j<n;j++){
+   const x=(j-(n-1)/2)*w/n
+   arch(s,f,x,-1,2.88,6,0x755543)
+   arch(s,f,x,6.92,1.86,3.64,slate)
+   f.box(x,6.71,.1,2.16,.25,.49,cream)
+   f.panel(x,12.22,.06,1.65,1.47,ironColor)
+  }
+  if(i===9||i===1){
+   f.box(0,-1,.21,6,6,.47,stone)
+   arch(s,f,0,-1,3.92,5.42,slate,.51)
+   label(s,f,'MUSEO ARCHEOLOGICO',0,4.72,10.38,1.45,0x762f32,white,.56)
+   for(const side of [-1,1])f.panel(side*4.83,6.32,.32,1.28,6.62,0x97393b)
+  }
+ })
+}
+
+// Mercatello. The glazed lantern sits above the shorter nave, visible
+// over the palms from the play area and from the metro approach.
+function santaMaria(s){
+ const roof=0x465b62,plaster=0xfff8ea,blueGlass=0x39567b
+ function lights(f,w,n,y,h){
+  const pitch=w/n
+  for(let i=0;i<n;i++){
+   const x=(i+.5)*pitch-w/2
+   const pt=(u,v,d)=>f.xyz(x+u*pitch,y+h*v,d)
+   s.b.quad(pt(-.23,0,.1),pt(.23,0,.1),pt(.36,.88,.1),pt(-.36,.88,.1),blueGlass)
+   s.b.tri(pt(-.36,.88,.1),pt(.36,.88,.1),pt(0,.94,.1),blueGlass)
+   f.panel(x,y,.13,.057,h*.91,slate)
+   s.b.tri(pt(-.74,-.24,.19),pt(-.28,-.24,.19),pt(-.5,1.31,.19),stone)
+   s.b.tri(pt(-.5,-.24,.2),pt(-.28,-.24,.2),pt(-.5,1.31,.2),plaster)
+  }
+ }
+ walls(s,(f,w,i)=>{
+  f.box(0,10.89,0,w,.33,.41,plaster)
+  f.panel(0,-3,.03,w,4,stone)
+  lights(f,w,Math.round(w/3.3),6.36,3.98)
+  if(i===7){
+   f.box(0,4.78,.78,15.2,.37,2.1,plaster)
+   for(const j of [-1,0,1]){
+    f.panel(4.4*j,.12,.08,3.52,4.59,slate)
+    for(const k of [-1,1])f.panel(4.4*j+k*.82,.17,.11,1.57,4.41,0x714431)
+   }
+   for(const x of [-7,-2.16,2.16,7])f.box(x,-1,1.48,.46,5.82,.46,plaster)
+   for(let j=0;j<5;j++)f.box(0,-1.4,1.03+j*.55,16.3,1.72-.11*j,.59,stone)
+   label(s,f,'SANTA MARIA A MARE',0,5.22,10,.91,plaster,slate)
+  }
+ })
+ const a=1.22,x=3786,z=1357
+ s.b.box(x,11.1,z,13.3,4.97,13.3,plaster,a)
+ for(let i=0;i<4;i++){
+  const angle=a+i*PI/2
+  const side=s.frame(x-sin(angle)*6.66,z+cos(angle)*6.66,angle,13.3)
+  lights(side,12.76,7,11.2,4.13)
+  side.box(0,15.86,0,13.96,.29,.69,cream)
+  for(let j=0;j<14;j++){
+   const p=u=>side.xyz(u,16.14,.28)
+   s.b.tri(p(j-7),p(j-6),[x,23.49,z],j%2?roof:0x52686c)
+  }
+ }
+ s.b.pole(x,23.3,z,.093,2.87,slate)
+ s.b.box(x,25.25,z,1.55,.14,.14,slate,a)
+}
+function cappella(s){
+ const f=s.wall(1),w=f.length
+ walls(s,(wall,l,i)=>{
+  wall.panel(0,-3,.023,l,4,stone)
+  wall.box(0,8.52,0,l,.19,.3,cream)
+  if(i!==1&&l>6)arch(s,wall,0,4.72,1.88,2.89,slate)
+ })
+ for(const side of [-1,1])f.box(side*(w*.5-.51),-.9,.015,.71,9.43,.35,0xede0c7)
+ f.panel(0,-.32,.08,3.9,4.55,stone)
+ for(const side of [-1,1])f.panel(side*.85,-.22,.13,1.66,4.1,0x2a5446)
+ arch(s,f,0,5.13,2.83,2.61,slate,.15)
+ for(let j=-4;j<=4;j++)f.panel(j*.29,5.13,.19,.052,2.55-j*j*.04,stone)
+ for(const depth of [0,-14])gable(s,f,0,8.6,w,2.51,0xfff6df,depth)
+ for(const side of [-1,1]){
+  const p=(u,v)=>f.xyz(u,11.16-Math.abs(u)*5/w,v)
+  const u=side*(w*.5+.17)
+  s.b.quad(p(0,.16),p(u,.16),p(u,-14),p(0,-14),brick)
+ }
+ f.box(0,11,-.1,.145,1.94,.145,slate)
+ f.box(0,12.24,-.1,1.11,.14,.14,slate)
 }

@@ -4,6 +4,18 @@
 const {min,max,floor,sqrt,abs}=Math;
 const smooth=t=>t*t*(3-2*t);
 
+// The DEM averages the deck with Via Polito, only 17 m away. Recreate
+// both levels on the same lattice as the scooter, tapering at the ends.
+function trincerone(x,z){
+ if(x<=73||x>=286||z< -1360||z> -1160)return 0
+ const v=(z+1362.1-.5*x)*.89443
+ const ramp=t=>smooth(max(0,min(1,t)))
+ const deck=ramp((x-73)/78)*ramp((286-x)/86)
+ const street=ramp((x-73)/78)*ramp((245-x)/45)
+ return 2.45*deck*ramp((v+14)/9)*ramp((11-v)/5)
+  -2.35*street*ramp((v-7)/5)*ramp((54-v)/30)
+}
+
 function roadbed(raw,net,x,z,work){
  const edges=net.streetAt(x,z);
  if(!edges.length)return null;
@@ -26,8 +38,8 @@ function roadbed(raw,net,x,z,work){
    sum+=delta*weight*influence;weights+=weight
   }
   const shift=weights?max(-2.5,min(2.5,sum/weights)):0;
-  work[k]=shift;
-  if(abs(shift)>.00001)changed=true
+  work[k]=shift+trincerone(X,Z);
+  if(abs(work[k])>.00001)changed=true
  }
  if(!changed)return null;
  const grid=new Float32Array(81);

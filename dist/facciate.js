@@ -1,3 +1,4 @@
+import {vernieri} from './vernieri.js'
 import {Group,ShapeUtils,Vector2,MeshBasicMaterial} from './three.module.js'
 import {Batch,tela,texture} from './forme.js'
 import {architecture,entranceWall,recess} from './architetture.js'
@@ -214,7 +215,7 @@ function cotoniere(site){
  }
 }
 
-export function building(id,polygon){
+export function building(id,polygon,Y){
  const [height,color,details]=designs.get(id),n=polygon.length/2
  const b=new Batch(),signs=new Batch(),object=new Group()
  const points=[]
@@ -233,7 +234,7 @@ export function building(id,polygon){
   const dx=v.x-u.x,dz=v.y-u.y,k=area>0?-1:1
   return front(site,(u.x+v.x)/2,(u.y+v.y)/2,atan2(k*dz,k*dx),hypot(dx,dz))
  }
- const site={b,signs,n,wall,name,height,single:architecture.has(id)}
+ const site={b,signs,n,wall,name,height,Y,single:architecture.has(id),frame:(...args)=>front(site,...args)}
  for(let i=0;i<n;i++){
   const frame=wall(i)
   frame.panel(0,-10,0,frame.length,height+10,color)
@@ -253,7 +254,7 @@ export function assemble(site,object=new Group()){
 export class Frontages{
  constructor(){this.places=[]}
  addParks(Y){
-  for(const park of parks)this.places.push({...park,y:0,Y})
+  for(const park of [...parks,vernieri])this.places.push({...park,y:0,Y})
  }
  add(id,p,Y){
   let x=p[0],z=p[1],radius=550
@@ -264,11 +265,12 @@ export class Frontages{
   }
   // Use the seafront entrance elevation rather than the hill behind it.
   let y
-  if(entranceWall.has(id)){
+  if(id===279712203)y=80.7 // Martucci courtyard, cut into the hillside
+  else if(entranceWall.has(id)){
    const j=entranceWall.get(id)*2,k=(j+2)%p.length
    y=Y((p[j]+p[k])/2,(p[j+1]+p[k+1])/2)
   }else y=id===672093589?Y(1347,-253):id===1158453853?Y(1450,-3763):Y(x,z)
-  this.places.push({x,y,z,p:recess(id,p),id,radius})
+  this.places.push({x,y,z,Y,p:recess(id,p),id,radius})
  }
  update(r,scene){
   for(const place of this.places){
@@ -279,7 +281,7 @@ export class Frontages{
      const site={b:new Batch(),signs:new Batch(),name,single:true}
      garden(site,place.Y,place.draw,front)
      place.object=assemble(site)
-    }else place.object=building(id,p)
+    }else place.object=building(id,p,(X,Z)=>place.Y(X,Z)-y)
     const object=place.object
     object.position.y=y
     scene.add(object)
