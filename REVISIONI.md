@@ -112,3 +112,18 @@ Revisione alla cieca di 29 immagini, video con l'audio del gioco, misure, codice
 | Medio-bassa | Dopo lo scambio delle consegne il GPS mostrava la via corrente vicino alla distanza della destinazione. | La riga riporta la via del bersaglio. Zoom a due dita e prova di trascinamento senza tappe spurie. |
 
 In seguito ai voti, una verifica tecnica separata è stata incaricata di confrontare le segnalazioni con il codice in lavorazione. Non partecipa alla media.
+
+### Riscontro tecnico dopo R5
+
+Un incarico distinto a Neon, privo di voti, ha controllato una copia del codice delle 01:59. Ha tenuto separati i fotogrammi della sessione iniziata alle 01:50. L'ispezione del CSS conferma lo spostamento degli avvisi a 320 e 844 px e individua un margine insufficiente a 375 px. L'anteprima del parcheggio chiarisce le alternative. Aggiunto anche il costo in secondi sul cronometro dello Sprint.
+
+| Severità | Rilievo riprodotto | Risposta |
+|---|---|---|
+| Alta | Scadenza 140 m prima del cliente passando dall'Embarcadero. | Riserva di orientamento al primo cliente del Centro storico, 68 s sul percorso di prova. Il test iniziale passa senza modifiche. Sui 18 semi aggiuntivi, 18 arrivi. |
+| Alta | Dopo un fotogramma da almeno 50 ms il fantasma poteva risultare salvato ma illeggibile. | Campione a t=0 anche dopo il passaggio al prossimo cliente. Controllo di salvataggio e rilettura con 100 ms iniziali mancanti in ciascuna tratta. |
+| Alta | Cambiare scooter in pausa recuperava retroattivamente il calore della pizza. | L'officina resta disponibile prima di partire in consegna o tra due clienti da fermo. Nessun cambio durante lo Sprint. |
+| Media | Il test di carriera si arrestava a 328,80 € di acquisti su 348,30 €. | Tarati raffreddamento e stelle, provata anche una carriera che visita le pizzerie. Con album completo, 18 vittorie su 19 e 348,30 € spesi. Partendo senza cartoline, 9 trovate, 12 ricambi e 5 kit nello stesso scenario. |
+| Media | Record giornalieri e statistiche della pizzeria si sovrapponevano. | Sprint separato dai record economici e dalle stelle della pizzeria. Solo la classe Open concede progressi nelle specialità. |
+| Residuo | Il pilota centrale completa regolarmente a 63 km/h. | Su 35 partenze per profilo, 4 turni da tre stelle contro 11 della guida preventiva, 15,68 € contro 20,96 €. Tra 21 itinerari a 43,2 km/h, rispettivamente 18 e 21 successi. Il pilota centrale sterza e frena per affrontare le curve. Non è una prova a gas bloccato. |
+
+In condizioni simulate a 30 Hz, senza turbo, il Pomodoro di serie ottiene 11 record su 38 date distinguendo le buche anche nei vicoli. In Open, con ricambi al massimo e pilota preventivo standard, Pomodoro Termico ne registra 31 e Granata Assetto 32. I risultati dipendono dalla strategia del pilota. Non sono tassi di riuscita di persone reali.

@@ -59,7 +59,7 @@ export function buySkill(cfg){
 // during a shift cannot transfer earlier deliveries or manoeuvres.
 export function train(cfg,r,k,value){
  const s=skills[cfg.bike];
- if(!s||r.free||r.sprint||!value||!unlocked(cfg,bikes[cfg.bike]))return null;
+ if(!s||r.free||r.stock||!value||!unlocked(cfg,bikes[cfg.bike]))return null;
  const count=cfg.mastery[s.key]||0;
  if(count>=s.target)return null;
  let earned=false;

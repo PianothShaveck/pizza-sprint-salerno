@@ -1,0 +1,11 @@
+{
+ "name": "Pizza Sprint Salerno",
+ "short_name": "Pizza Sprint",
+ "lang": "it",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#112642",
+ "theme_color": "#143552",
+ "icons": [{"src":"pizza.svg","type":"image/svg+xml","sizes":"any","purpose":"any"}]
+}

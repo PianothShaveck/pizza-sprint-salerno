@@ -11,30 +11,50 @@ const smooth=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
 function squall(dusk){
  const w=640,h=240,c=tela(w,h),pixels=c.createImageData(w,h);
  const random=rng(2107),field=Float32Array.from({length:128*128},()=>random());
- function noise(u,v,n){
-  const x=u*n,y=v*n*2.35,i=floor(x),j=floor(y)&127;
-  const a=smooth(x-i),b=smooth(y-floor(y)),l=i&(n-1),r=(i+1)&(n-1);
-  const t=j*128,k=((j+1)&127)*128;
-  return (field[t+l]*(1-a)+field[t+r]*a)*(1-b)+(field[k+l]*(1-a)+field[k+r]*a)*b
+ // Successive scanlines of a cloud octave share the same two lattice
+ // rows. Cache their horizontal interpolation for the first weather switch.
+ function layer(n){
+  let low=new Float64Array(w),high=new Float64Array(w),last=-2;
+  const result=new Float64Array(w);
+  function row(out,j){
+   const off=(j&127)*128;
+   for(let x=0;x<w;x++){
+    const u=x/w*n,i=floor(u),a=smooth(u-i);
+    out[x]=field[off+i]*(1-a)+field[off+((i+1)&(n-1))]*a
+   }
+  }
+  return v=>{
+   const y=v*n*2.35,j=floor(y),b=smooth(y-j);
+   if(j!==last){
+    if(j===last+1){const temp=low;low=high;high=temp}
+    else row(low,j);
+    row(high,j+1);last=j
+   }
+   for(let x=0;x<w;x++)result[x]=low[x]*(1-b)+high[x]*b;
+   return result
+  }
  }
+ const [bank,cloud,mist,wisp,detail,rays]=[4,8,16,32,64,64].map(layer);
  const high=dusk?[48,51,86]:[55,83,114],light=dusk?[175,135,156]:[184,207,218];
  const shade=dusk?[46,47,75]:[59,82,110],glow=dusk?[255,171,109]:[237,234,212];
- for(let y=0,k=0;y<h;y++)for(let x=0;x<w;x++){
-  const u=x/w,v=y/h,a=noise(u,v,4),b=noise(u,v,8);
-  const d=.49*a+.28*b+.15*noise(u,v,16)+.08*noise(u,v,32);
-  const rim=.28+.25*d+.06*noise(u,v,64);
-  const deck=smooth((rim-v)*17+.38)*(.28+.62*b);
-  const haze=smooth(v*2.6-.15)*(.78+.22*a);
-  const dx=wrap(u-.107,1),dy=v-.48;
-  const silver=max(0,1-abs(rim-v)*18)*.14;
-  const sun=(dusk?.91:.53)*max(0,1-29*dx*dx-37*dy*dy)**2;
-  const veil=smooth((v-.38)*7)*noise(u,v*.043,64)*.08;
-  for(let i=0;i<3;i++){
-   const base=high[i]+(light[i]-high[i])*haze;
-   const cloud=base+(shade[i]-base)*deck;
-   pixels.data[k++]=cloud+(glow[i]-cloud)*(sun+silver)+(d-.5)*53+veil*170
+ for(let y=0,k=0;y<h;y++){
+  const v=y/h,A=bank(v),B=cloud(v),C=mist(v),D=wisp(v),E=detail(v),F=rays(v*.043);
+  const dy=v-.48,fade=smooth(v*2.6-.15),strength=smooth((v-.38)*7);
+  for(let x=0;x<w;x++){
+   const dx=wrap(x/w-.107,1),d=.49*A[x]+.28*B[x]+.15*C[x]+.08*D[x];
+   const rim=.28+.25*d+.06*E[x];
+   const deck=smooth((rim-v)*17+.38)*(.28+.62*B[x]);
+   const haze=fade*(.78+.22*A[x]);
+   const silver=max(0,1-abs(rim-v)*18)*.14;
+   const sun=(dusk?.91:.53)*max(0,1-29*dx*dx-37*dy*dy)**2;
+   const veil=strength*F[x]*.08;
+   for(let i=0;i<3;i++){
+    const base=high[i]+(light[i]-high[i])*haze;
+    const tone=base+(shade[i]-base)*deck;
+    pixels.data[k++]=tone+(glow[i]-tone)*(sun+silver)+(d-.5)*53+veil*170
+   }
+   pixels.data[k++]=255
   }
-  pixels.data[k++]=255
  }
  c.putImageData(pixels,0,0);
  const sky=texture(c);sky.wrapS=T.RepeatWrapping;return sky

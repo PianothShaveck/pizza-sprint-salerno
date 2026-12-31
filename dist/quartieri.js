@@ -64,7 +64,7 @@ export function tree(b,x,y,z,type,seed,detail,raw){
 let relief;
 const heights=new Float32Array(19*19);
 export function hillside(c,x,z,Y){
- if(Math.max(Y(x,z),Y(x+128,z),Y(x,z+128),Y(x+128,z+128),Y(x+64,z+64))<24)return;
+ if(Math.max(Y(x,z),Y(x+128,z),Y(x,z+128),Y(x+128,z+128),Y(x+64,z+64))<23)return;
  if(!relief){
   const canvas=document.createElement('canvas');
   canvas.width=canvas.height=17;

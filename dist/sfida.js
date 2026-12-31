@@ -39,6 +39,9 @@ export class Sprint{
   const leg=this.legs[r.done];
   if(!leg||r.hold||r.encounter||r.finished||leg.length>=cap-stride)return;
   const t=r.seconds-this.last;
+  // A slow frame can already contain motion before the first sample.
+  // Keep the relative origin even when the caller missed the stop event.
+  if(!leg.length)leg.push(...pose(r,0));
   if(leg.length&&Math.round(t*10)<leg[leg.length-stride]+2)return;
   leg.push(...pose(r,t))
  }

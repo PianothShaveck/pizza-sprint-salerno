@@ -544,15 +544,29 @@ export class City{
   for(const [,w,,,p] of t.closed){
    stroke(p,w+.58,'#b1aa9c');stroke(p,w,'#c7bcac')
   }
-  for(let r of roads)stroke(r[4],r[1]+4,'#b1aa9c');
-  for(let r of roads)stroke(r[4],r[1]+3.7,centro?'#eed3ad':'#dfcebc');
-  if(quality===2){
-   c.setLineDash([.095,1.12]);
-   for(let r of roads)stroke(r[4],r[1]+3.65,'#645a474d');
-   c.setLineDash([])
+  // Width is the only difference between sidewalks in each pass. Build
+  // each centreline once and replay the paths for all five curb layers.
+  const widths=new Map();
+  for(const [,w,,,p] of roads){
+   let path=widths.get(w);
+   if(!path){path=new Path2D();widths.set(w,path)}
+   path.moveTo(p[0],p[1]);
+   for(let i=2;i<p.length;i+=2)path.lineTo(p[i],p[i+1])
   }
-  for(let r of roads)stroke(r[4],r[1]+.76,'#fff0d6');
-  for(let r of roads)stroke(r[4],r[1]+.31,'#45404c');
+  const borders=(extra,ink)=>{
+   c.strokeStyle=ink;
+   for(const [w,path] of widths){c.lineWidth=w+extra;c.stroke(path)}
+  };
+  borders(4,'#b1aa9c');
+  borders(3.7,centro?'#eed3ad':'#dfcebc');
+  if(quality===2){
+   c.lineCap='butt';
+   c.setLineDash([.095,1.12]);
+   borders(3.65,'#645a474d');
+   c.setLineDash([]);c.lineCap='round'
+  }
+  borders(.76,'#fff0d6');
+  borders(.31,'#45404c');
   if(job&&performance.now()>=job.until)yield;
   for(let r of roads){
    let slow=r[1]<=4.65,old=slow&&centro,lungo=r[0].startsWith('Lungomare'),roma=r[0]==='Via Roma';
@@ -672,6 +686,7 @@ export class City{
     c.restore()
    }
    for(let [id,h,p] of t.shadows){
+    if(job&&performance.now()>=job.until)yield;
     c.fillStyle='#23335940';c.save();c.translate(h*1.52,-h*1.2);linea(p,c);c.fill();c.restore();
     c.fillStyle='#423b303d';linea(p,c);c.fill();
     if((this.Y.raw||this.Y)(p[0],p[1])>32){
@@ -679,6 +694,7 @@ export class City{
     }
    }
    for(let [x,z,a,k] of t.plants){
+    if(job&&performance.now()>=job.until)yield;
     c.fillStyle='#1d374d55';c.strokeStyle='#2936494f';c.lineWidth=.25;c.beginPath();c.moveTo(x,z);c.lineTo(x+2.7,z-2.2);c.stroke();
     if(!k)for(let i=0;i<12;i++){
      c.beginPath();c.ellipse(x+3.1+1.14*cos(i*2.4),z-2.5+.89*sin(i*2.4),1.37,.31,i*2.4,0,7);c.fill()

@@ -117,7 +117,7 @@ h1{font:1.95rem/1.15 Race;letter-spacing:-.025em;margin:0}p{margin:8px 0 12px;li
 @media(max-width:374px){
  :root{--edge:9px;--d:42px}
  #launch{gap:10px}.disc.large{width:46px;height:46px}.primary{min-width:152px;font-size:1.6rem;padding:13px 20px}
- #steer,#pedals{gap:6px}.key{width:14vw}#pedals .key{width:13vw}
+ #steer,#pedals{gap:6px}.key{width:14vw}#pedals .key{width:max(44px,13vw)}
  #speed{width:18vw;padding-top:14px;bottom:calc(var(--bottom) + 9px)}#speed strong{font-size:1.56rem}
 }
 @media(max-height:550px){
@@ -508,7 +508,7 @@ h1{font:1.95rem/1.15 Race;letter-spacing:-.025em;margin:0}p{margin:8px 0 12px;li
 #coach i{flex:none;padding:4px;border-radius:50%;color:#bed1e3;background:#ffffff15}
 #combo{left:var(--edge);bottom:calc(var(--bottom) + clamp(82px,21vw,100px) + 60px);min-width:52px;height:34px;overflow:hidden;padding:0 5px 3px;color:#ffdb58;font:1.28rem Race}
 @media (orientation:portrait) and (max-width:375px){
- #notice{max-width:calc(100vw - 134px);bottom:calc(var(--bottom) + 95px)}
+ #notice{max-width:calc(100vw - 116px - 2 * var(--edge));bottom:calc(var(--bottom) + 95px)}
  #coach,#flash{padding:6px 8px;font-size:.78rem}
 }
 @media (orientation:landscape){

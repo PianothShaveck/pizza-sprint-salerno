@@ -40,6 +40,17 @@ const p=race.ghost({seconds:.1,done:0})
 assert(Math.abs(p.x-1)<.01&&Math.abs(p.heading)>3)
 assert.equal(race.ghost({seconds:10,done:0}),null)
 assert.equal(race.ghost({seconds:.1,done:0,encounter:{}}),null)
+// Worst case fallback: no sample until after the first 100 ms of each leg.
+const slowStore={getItem(){return this.value},setItem(_,v){this.value=v}}
+const slow=new Sprint(day,slowStore)
+for(let i=0;i<3;i++){
+ const r={done:i,seconds:i*5+.1,x:10,z:4,heading:1.9,roll:.1}
+ slow.track(r)
+ r.seconds=(i+1)*5;r.done++
+ slow.deliver(r,{quality:99})
+}
+assert.equal(slow.saved,true)
+assert.equal(readRecord(day,slowStore).time,15)
 const bad={getItem(){throw Error()},setItem(){throw Error()}}
 assert.equal(record(30,100,bad).saved,false)
 for(const corrupt of ['{','null','1',JSON.stringify({day,legs:[[1],[1],[1]]})]){

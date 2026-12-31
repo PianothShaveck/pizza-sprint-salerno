@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs'
 import {field,streets} from '../dist/corsa.js'
 import {Group,Scene,Vector3} from '../dist/three.module.js'
 import {City} from '../dist/citta.js'
+import {tree} from '../dist/quartieri.js'
 import {roadField} from '../dist/pendenza.js'
 import {Batch,TileBatch} from '../dist/forme.js'
 import {roadSections} from '../dist/viabilita.js'
@@ -38,8 +39,8 @@ const relief=JSON.parse(readFileSync(new URL('../dist/relief.json',import.meta.u
 const Y=roadField(field(relief),net);
 // Keep low vertices of custom buildings off the rideable strips. This
 // also catches rotated geometry and changes to a landmark's map anchor.
-function checkClearance({x,y,z},name){
- if(y>Y(x,z)+4.5)return;
+function checkClearance({x,y,z},name,clearance=4.5){
+ if(y>Y(x,z)+clearance)return;
  const cell=net.key(x,z);
  if(!cells.has(cell))cells.set(cell,net.streetAt(x,z));
  for(const e of cells.get(cell)){
@@ -47,6 +48,15 @@ function checkClearance({x,y,z},name){
   const u=Math.max(0,Math.min(e.l,e.dx*dx+e.dz*dz));
   if((dx-e.dx*u)**2+(dz-e.dz*u)**2<(e.w/2)**2)
    assert.fail(`${name} invade ${e.r[0]} a ${x},${z}`)
+ }
+}
+// Downhill verges on Via Benedetto Croce and Via Ennio D'Aniello.
+// In each case a fork used to extend into the camera's path.
+for(const [x,z,type,seed] of [[-1973.561,-489.608,1,234956],[2197.029,-930.408,8,219254]]){
+ for(const detail of [false,true]){
+  const b=new Batch();
+  tree(b,x,Y(x,z),z,type,seed,detail,Y.raw);
+  for(let i=0;i<b.p.length;i+=3)checkClearance(vertex.fromArray(b.p,i),'Chioma',3.3)
  }
 }
 for(const {name,object,lon,lat} of monumenti()){

@@ -3,10 +3,11 @@ import {Ride,rng,field,streets,wrap,clamp,zones,nearbyOrders} from '../dist/cors
 import {Controls} from '../dist/comandi.js'
 import {bikes,skills,restore,train,activeSkill,buy,unlocked,price,buySkill,earnStars,parts,tierPrices} from '../dist/carriera.js'
 import {creditSkill,dropSkill,turboSeconds,preciseStop} from '../dist/specialita.js'
-import {HOT_BONUS} from '../dist/ordini.js'
+import {HOT_BONUS,quality} from '../dist/ordini.js'
 import {load,Driver} from './driver.mjs'
+import {preventivo} from './pilota.mjs'
 import {itinerary} from '../dist/itinerari.js'
-import {createPlaces} from '../dist/luoghi.js'
+import {createPlaces,discover} from '../dist/luoghi.js'
 
 const data=load('salerno'),events=[],net=streets(data),ground=field(load('relief'))
 const r=new Ride(net,ground,(name,value)=>{if(name==='collect')events.push(value)})
@@ -21,10 +22,10 @@ function start(id,installed,zone=0){
 
 // Drive the same opening stretch with and without each kit. The controlled
 // obstacle sequence gives reproducible inputs at the two lane changes.
-function seafront(id,installed,stop=18){
+function seafront(id,installed,stop=18,earlyBoost=false){
  start(id,installed)
  const controls=new Controls(),taps=[[55,'left'],[110,'right']]
- let turbo=0,window=0,loss=0
+ let turbo=0,window=0,loss=0,boosted=0
  for(let i=0;i<60*60&&!r.done;i++){
   if(r.encounter){
    const {pay,walk}=r.encounter
@@ -40,7 +41,9 @@ function seafront(id,installed,stop=18){
    controls.down(1,taps.shift()[1],100)
    controls.up(1)
   }
-  if(!turbo&&(id===5&&r.chain>=2||id===4&&r.range<90)&&r.turbo())turbo=r.boost
+  const ready=id===5&&(earlyBoost?r.odometer>=105:r.chain>=2)||id===4&&r.range<90
+  if(!turbo&&ready&&r.turbo())turbo=r.boost
+  if(r.boost)boosted++
   const brake=r.range<stop||id===0&&i>0&&i<21*60
   const prior=r.crashes,speed=r.v
   r.step(1/60,{steer:controls.steering(controls.read(),1/60,r),gas:!brake,brake})
@@ -51,7 +54,7 @@ function seafront(id,installed,stop=18){
  assert.equal(r.done,1)
  assert.equal(r.money,r.fares+r.tips+r.bonus-r.fees)
  assert.equal(r.chainLimit,7)
- const result={stop:r.range,grade:r.quality,hot:r.bill.hot,skill:r.bill.skill,turbo,window,loss}
+ const result={stop:r.range,grade:r.quality,hot:r.bill.hot,skill:r.bill.skill,turbo,window,loss,duration:boosted/60}
  assert(r.depart())
  result.next=r.charge
  return result
@@ -78,6 +81,10 @@ assert.equal(perfect.next,1)
 assert(early.next<.8&&ordinary.next<.8)
 assert.equal(seafront(5,false).turbo,2.55)
 assert.equal(seafront(5,true).turbo,3.8)
+const rolling=seafront(5,true,18,true)
+assert.equal(rolling.turbo,2.55)
+assert(Math.abs(rolling.duration-3.8)<.02)
+assert.equal(events.filter(x=>x.skill==='Cometa').length,1)
 
 // Torrione. Accelerate, line up and react to the drafting cue after
 // 300 ms. For a regular pass spend the boost earlier, before drafting.
@@ -112,6 +119,17 @@ assert.equal(nearFull.charge,1)
 assert.equal(dropSkill({skill:'recupero',charge:0,done:3,range:5}),null)
 assert.equal(turboSeconds({skill:'cometa',chain:1,chainTime:6}),1.95)
 assert.equal(turboSeconds({skill:'cometa',chain:2,chainTime:0}),1.95)
+const comet={setup:bikes[5],skill:'cometa',chain:2,chainTime:1}
+comet.boost=turboSeconds(comet)
+assert.equal(creditSkill(comet,'pass',false),null)
+assert.equal(comet.boost,3.8)
+comet.chainTime=0
+comet.boost=turboSeconds(comet)
+assert.equal(comet.boost,2.55)
+comet.chainTime=7
+assert.equal(creditSkill(comet,'curve',false),'Cometa')
+assert.equal(creditSkill(comet,'curve',false),null)
+assert.equal(comet.boost,3.8)
 console.log('Sei specialità a confronto con lo stesso scooter senza kit, sul Lungomare e a Torrione')
 
 // Isolate each chassis on level ground with no traffic or kits. Sample
@@ -157,8 +175,8 @@ for(const [level,wet] of [[0,false],[3,false],[3,true]]){
 
 // Optional economy check. Follow the driver's turns and use steering
 // to move away from hazards or pull out of another vehicle's slipstream.
-function pilot(r){
- const driver=new Driver();let until=0,desired=0
+function pilot(r,scan){
+ const driver=new Driver();let until=0,desired=0,next=0
  for(let i=0;i<60*350&&!r.finished;i++){
   if(r.encounter)r.resolveParking(true)
   const input=driver.input(r)
@@ -186,18 +204,24 @@ function pilot(r){
    input.gas=ahead>0&&r.range>r.setup.stopTarget-1;input.brake=!input.gas
   }
   r.step(1/60,input)
+  if(scan&&r.odometer>=next){next=r.odometer+2;scan(r)}
  }
  return r.done===3
 }
 
-if(process.argv.includes('--esteso')){
- // The rider has already explored Salerno in free mode. The album is
- // full but the wallet, star counter and workshop start empty.
- const cfg=restore(null),purchases=[]
+if(process.argv.includes('--esteso')||process.argv.includes('--scoperte')){
+ // --esteso begins after free exploration. --scoperte starts from an
+ // empty album and scans the actual streets as the rider goes past.
+ const fresh=process.argv.includes('--scoperte'),sights=createPlaces(net)
+ const cfg=restore(null),purchases=[],cards=[]
  const places=[...new Map(data.pizzerie.filter(p=>p[2]).map(p=>[p[2],net.near(p)])).entries()]
   .sort((a,b)=>a[0].localeCompare(b[0],'it'))
- for(const p of createPlaces(net))cfg.found[p.id]=true
+ if(!fresh)for(const p of sights)cfg.found[p.id]=true
  let gross=0,turns=0,late=0
+ const scan=fresh?r=>{
+  const place=discover(sights,r,cfg.found)
+  if(place){cfg.found[place.id]=true;cards.push(place.id+' '+(turns+1))}
+ }:null
  const ride=new Ride(net,ground,(k,value)=>{
   if(k==='collect'||k==='drop')train(cfg,ride,k,value)
   if(k==='drop'){cfg.bank+=value.net;gross+=value.net}
@@ -219,7 +243,7 @@ if(process.argv.includes('--esteso')){
   ride.reset(zone,false,null,orders)
   // Only successful shifts unlock stars. A timeout still leaves each
   // earlier paid delivery in the wallet, as it does in the game.
-  if(pilot(ride))earnStars(cfg,record,ride)
+  if(pilot(ride,scan))earnStars(cfg,record,ride)
   else{
    assert(ride.finished&&ride.time<=0,record+' #'+round)
    late++
@@ -230,11 +254,81 @@ if(process.argv.includes('--esteso')){
   const part=cfg.tune.indexOf(Math.min(...cfg.tune))
   if(!cfg.tune[part]||cfg.bank>price(cfg,part)+1500||purchases.length===skills.length)buy(cfg,part)
   assert.deepEqual(restore(JSON.stringify(cfg)),cfg)
-  if(cfg.tune.every(v=>v===3)&&purchases.length===skills.length)break
+  if(cfg.tune.every(v=>v===3)&&purchases.length===bikes.filter(b=>unlocked(cfg,b)).length)break
  }
- const cost=parts.reduce((sum,p)=>sum+p[3],0)*tierPrices.reduce((sum,m)=>sum+m,0)+skills.reduce((sum,s)=>sum+s.cost,0)
+ const available=skills.filter((_,i)=>unlocked(cfg,bikes[i]))
+ assert(available.length>=(fresh?5:6))
+ const cost=parts.reduce((sum,p)=>sum+p[3],0)*tierPrices.reduce((sum,m)=>sum+m,0)+available.reduce((sum,s)=>sum+s.cost,0)
  assert.equal(gross-cfg.bank,cost)
  assert(turns<=24&&late<=turns*.2)
- console.log((turns-late)+'/'+turns+' turni vinti, album già completo, ricambi e kit acquistati per '+cost/100+' €, residuo '+cfg.bank/100+' €')
+ if(fresh)console.log('Turni di scoperta · '+cards.join(', '))
+ console.log((turns-late)+'/'+turns+' turni vinti, '+Object.keys(cfg.found).length+' cartoline, ricambi e kit acquistati per '+cost/100+' €, residuo '+cfg.bank/100+' €')
  console.log('Turni di acquisto · '+purchases.join(', '))
+}
+
+// Optional 84-shift comparison on the seven original delivery routes.
+// The same driver brakes for bends and opens the throttle on straights.
+// Count actual kit effects separately from the scooter's innate tuning.
+if(process.argv.includes('--confronto')){
+ // The tutorial's two taps must still work when replayed with a
+ // restored save, including a fully tuned Limone or Golfo.
+ for(const hz of [45,60,90])for(const level of [0,3])for(const [id,bike] of bikes.entries()){
+  r.tune=Array(4).fill(level);start(id,level>0)
+  const taps=[[55,'left'],[110,'right']],pad=new Controls()
+  for(let i=0;i<hz*40&&!r.done;i++){
+   if(r.encounter){assert(r.resolveParking(true));break}
+   if(taps.length&&r.odometer>=taps[0][0]){
+    pad.down(1,taps.shift()[1],100);pad.up(1)
+   }
+   const brake=r.range<6+r.v**2/(2*r.brakes)
+   r.step(1/hz,{steer:pad.steering(pad.read(),1/hz,r),gas:!brake,brake})
+  }
+  assert(r.done===1&&r.crashes===0&&r.passes>=1&&r.dodges>=2,bike.name+' '+level+' '+hz+' Hz')
+ }
+ console.log('36 consegne di prova con due tocchi a 45, 60 e 90 Hz')
+ const rows=[]
+ let uses
+ const ride=new Ride(net,ground,(name,value)=>{
+  if(value?.skill)uses++
+  if(name==='turbo'&&ride.cometBoost)uses++
+  if(name==='drop'&&ride.skill==='termico'&&quality({...ride,skill:null})<value.quality)uses++
+ })
+ for(const level of [0,3])for(const [id,bike] of bikes.entries()){
+  let won=0,seconds=0,stars=0,score=0,money=0,crashes=0,peak=0
+  uses=0
+  ride.setup=bike;ride.tune=Array(4).fill(level);ride.skill=level?skills[id].key:null
+  for(let zone=0;zone<zones.length;zone++){
+   ride.random=rng(827+zone);ride.roundIndex=0;ride.intro=false
+   ride.reset(zone,false,null,itinerary(net,zone,0))
+   const driver=new Driver()
+   for(let i=0;i<30*300&&!ride.finished;i++){
+    if(ride.encounter)ride.resolveParking(true)
+    const pad=preventivo(ride,driver.input(ride))
+    if(!ride.hold&&ride.range>30&&ride.e.w>=5.1&&driver.path[driver.index]?.e===ride.e){
+     const d=driver.path[driver.index].start+ride.s
+     const next=driver.turns.find(t=>t.at>d-8)
+     const open=Math.min(next?next.at-d:Infinity,ride.range)
+     if(open>Math.max(28,ride.v**2/(1.6*ride.brakes)+12)&&Math.abs(wrap(ride.heading-ride.e.dir))<.2){
+      pad.gas=true;pad.brake=false
+      if(open>85&&!ride.hint&&!ride.draftSide&&ride.v>=7&&ride.v<23)ride.turbo()
+     }
+    }
+    if(bike.stopTarget&&ride.range<13&&ride.v<7){
+     const ahead=(ride.goal.x-ride.x)*Math.sin(ride.heading)-(ride.goal.z-ride.z)*Math.cos(ride.heading)
+     pad.gas=ahead>0&&ride.range>bike.stopTarget-1;pad.brake=!pad.gas
+    }
+    ride.step(1/30,pad)
+    peak=Math.max(peak,ride.v*3.6)
+   }
+   assert(ride.finished&&Number.isFinite(peak))
+   if(ride.skill==='assetto')uses+=ride.crashes
+   if(ride.done<3)continue
+   won++;stars+=ride.stars;seconds+=ride.seconds;money+=ride.money;score+=ride.pts/3;crashes+=ride.crashes
+  }
+  assert(won>=5,bike.name)
+  const mean=q=>+(q/won).toFixed(2)
+  rows.push({livello:level,scooter:bike.name,vittorie:won,stelle:stars,secondi:mean(seconds),
+   euro:mean(money/100),qualità:mean(score),urti:mean(crashes),usi:uses,'km/h':+peak.toFixed(1)})
+ }
+ console.table(rows)
 }

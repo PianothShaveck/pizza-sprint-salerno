@@ -50,13 +50,17 @@ for(const [id,s] of skills.entries()){
  assert.equal(activeSkill(all),null);
  assert(!buySkill(all));
  assert.equal(all.bank,wallet);
- for(const rejected of [{free:true},{sprint:true}])assert.equal(train(all,rejected,kind,payload),null);
+ for(const rejected of [{free:true},{daily:true,stock:true}]){
+  assert.equal(train(all,{...ride,...rejected},kind,payload),null);
+  assert.equal(all.mastery[s.key],undefined);
+ }
  train(all,ride,'collect',{kind:'bonus',chain:2});
  train(all,{damage:5,range:6.01},'drop',{hot:0});
  assert.equal(all.mastery[s.key],undefined);
  for(let i=1;i<=s.target;i++){
   assert(!canBuySkill(all));
-  assert.equal(train(all,ride,kind,payload),i===s.target?s.name:null);
+  const session=i===1?{...ride,daily:true,stock:false}:ride;
+  assert.equal(train(all,session,kind,payload),i===s.target?s.name:null);
   assert.equal(all.mastery[s.key],i)
  }
  assert.equal(train(all,ride,kind,payload),null);

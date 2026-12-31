@@ -1,5 +1,6 @@
 import {train,buySkill,canBuySkill,activeSkill,restore,saveKey,buy,price,parts,bikes,unlocked,earnStars} from './carriera.js'
 import {garage,summary} from './officina.js'
+import {offlineLabel,toggleOffline} from './archivio.js'
 import {canHire,hireRack,PREMIUM,HIRE} from './maxi.js'
 import {mapGestures,mapScale} from './mappa.js'
 import {preciseStop} from './specialita.js'
@@ -58,6 +59,7 @@ const points=zones.map(z=>net.near(z[1]));
 const places=[...new Map(data.pizzerie.filter(p=>p[2]).map(p=>[p[2],net.near(p)])).entries()].sort((a,b)=>a[0].localeCompare(b[0],'it'));
 let shop=-1,orders=null,daily=null,sprint=null,openClass=false;
 const stock=()=>!!sprint&&!sprint.open;
+const inWorkshop=()=>state!=='ride'||ride.finished||free||!sprint&&!ride.move&&!ride.hold&&!ride.encounter;
 const dayEntry=()=>{
  const challenge=dailyChallenge(net,places);if(!challenge)return '';
  const best=readRecord(challenge.key,undefined,openClass);
@@ -142,7 +144,7 @@ function start(replay=false){
  sprint=daily?new Sprint(daily.key,undefined,openClass):null;
  stage.sprint=sprint;stage.ghostOn=config.ghost;
  equip();
- ride.daily=!!daily;ride.random=daily?rng(daily.seed):null;
+ ride.daily=!!daily;ride.stock=stock();ride.random=daily?rng(daily.seed):null;
  ride.intro=config.school<9&&!daily;
  ride.roundIndex=daily?daily.roundIndex:replay?ride.roundIndex:config.wins[recordId()]||0;
  if(zone===0&&shop<0&&ride.intro)ride.roundIndex=0;
@@ -159,7 +161,7 @@ function start(replay=false){
 }
 function backHome(){
  if(daily){shop=-1;zone=0;free=false}
- stage.sprint=sprint=daily=null;ride.daily=false;ride.random=null;ride.offerDouble=false;ride.roundIndex=0;
+ stage.sprint=sprint=daily=null;ride.daily=ride.stock=false;ride.random=null;ride.offerDouble=false;ride.roundIndex=0;
  equip();ride.intro=false;ride.reset(0);weather();stage.pitch=0;stage.orbit=0;
  stage.last=null;stage.look=1;stage.scale=1;stage.resize();stage.city.update(ride,true);stage.render(.016,true);
  show('home')
@@ -188,12 +190,13 @@ function signal(k,value){
  }
  if(k==='finish'||k==='timeout'){
   audio.fx(k==='finish'?'finish':'late');
-  if(k==='finish'){
+  if(k==='finish'&&!sprint){
    result=earnStars(config,recordId(),ride);save()
   }
   openPanel(k);return
  }
  if(k==='next'){
+  sprint?.track(ride);
   clearMeeting();firstBrake=false;prompt='';dismissed='';missed=false;return
  }
  if(k==='parking'){
@@ -207,9 +210,9 @@ function signal(k,value){
   $('#walked').textContent=value.walk?'+'+euro(value.walk.net):'Fuori tempo';
   $('#walkedQuality').textContent=parkingGrade(value.walk);
   const ceiling=choice=>ride.rating(ride.pts+choice.quality+100*(2-ride.done),ride.jobsWon||choice.extra||ride.done<2);
-  const different=value.walk&&ceiling(value.pay)!==ceiling(value.walk);
+  const different=!sprint&&value.walk&&ceiling(value.pay)!==ceiling(value.walk);
   $('.choiceLabel').textContent=different?'Incasso netto · Stelle possibili':
-   sprint&&value.pay.hot&&!value.walk?.hot&&value.walk?'Al piano perdi il record':
+   sprint&&value.walk?(value.pay.hot&&!value.walk.hot?'Al piano perdi il record':'Al piano · +'+value.wait+' s sul cronometro'):
    value.walk?.quality<91&&value.pay.quality>=91?'Per 3 ★ serve il 91% di media':'Incasso netto · Qualità';
   for(const [el,option] of [['#paidQuality',value.pay],['#walkedQuality',value.walk]]){
    const text=$(el);
@@ -329,7 +332,7 @@ function openPanel(mode){
    row('cam',config.far?'Visuale alta':'Visuale vicina','cam')+
    row('light',config.dusk?'Tramonto':'Giorno',config.dusk?'moon':'sun')+
    (state==='home'||ride.free?row('rain','Pioggia · +1 € a pizza','rain',icon(config.rain?'on':'off')):'')+
-   (config.school<9?row('skip','Termina tutorial','close'):'')+row('help','Comandi','help')+'<button class="small" data-act="about">Mappa e crediti</button>'
+   (config.school<9?row('skip','Termina tutorial','close'):'')+row('help','Comandi','help')+(state==='home'&&offlineLabel()?row('offline',offlineLabel(),'box'):'')+'<button class="small" data-act="about">Mappa e crediti</button>'
  }else if(mode==='help'){
   title.textContent='Comandi';
   content=(state==='home'?row('learn','Ripeti il tutorial','play'):'')+controlsHelp(phone)
@@ -340,14 +343,14 @@ function openPanel(mode){
   title.textContent='Pausa';
   content='<div class="row">'+icon('map')+'<span>'+safeRound()+'</span><b>'+(free?metric(ride.odometer):euro(ride.money))+'</b></div>'+
    (ride.job?'<div class="orderInfo"><b>'+ride.customer.order+' · '+ride.customer.name+'</b><p>'+ride.job.help+' +'+euro(ride.job.prize)+'</p></div>':'')+
-   (sprint?.best?row('ghost','Il tuo fantasma','clock',icon(config.ghost?'on':'off')):'')+(free?'':account()+'<p class="center">Calda da '+HOT_QUALITY+'% · +'+euro(HOT_BONUS)+'<br>★★ 72% · ★★★ 91%, massimo un urto e almeno una richiesta riuscita</p>')+(ride.encounter||ride.hold||stock()?'':row('garage','Officina','spanner','<b>'+euro(config.bank)+'</b>'))+row('album','Cartoline','picture','<b>'+album.progress+'</b>')+row('options','Opzioni e comandi','settings')+row('restart','Ricomincia','restart')+
+   (sprint?.best?row('ghost','Il tuo fantasma','clock',icon(config.ghost?'on':'off')):'')+(free?'':account()+'<p class="center">Calda da '+HOT_QUALITY+'% · +'+euro(HOT_BONUS)+(sprint?'<br>Record con tre pizze calde':'<br>★★ 72% · ★★★ 91%, massimo un urto e almeno una richiesta riuscita')+'</p>')+(!inWorkshop()?'':row('garage','Officina','spanner','<b>'+euro(config.bank)+'</b>'))+row('album','Cartoline','picture','<b>'+album.progress+'</b>')+row('options','Opzioni e comandi','settings')+row('restart','Ricomincia','restart')+
    '<div class="end">'+btn('home','Menu','home')+btn('close','Riprendi','play','primary')+'</div>'
  }else{
   const won=mode==='finish';card.className='resultsCard';
-  title.textContent=won?'Turno finito!':'Tempo scaduto';
+  title.textContent=won?sprint?(sprint.hot===3?'Tre calde!':'Sprint finito'):'Turno finito!':'Tempo scaduto';
   $('[data-act=close]').hidden=true;
-  content=(won?'<div class="star">'+stars(ride.stars)+'</div>':'')+'<div class="amount">'+euro(ride.money)+'</div><p class="center">'+safeRound()+' · '+ride.done+'/3 · '+metric(ride.odometer)+'</p>'+
-   summary(config,ride,result)+ratingDetail(ride)+account()+row('garage','Officina','spanner','<b>'+euro(config.bank)+'</b>')+(sprint?dayScore():!result?.newBest&&config.best[recordId()]?'<p class="center">Record '+euro(config.best[recordId()])+'</p>':'')+
+  content=(won&&!sprint?'<div class="star">'+stars(ride.stars)+'</div>':'')+'<div class="amount">'+euro(ride.money)+'</div><p class="center">'+safeRound()+' · '+ride.done+'/3 · '+metric(ride.odometer)+'</p>'+
+   summary(config,ride,result)+(sprint?'':ratingDetail(ride))+account()+row('garage','Officina','spanner','<b>'+euro(config.bank)+'</b>')+(sprint?dayScore():!result?.newBest&&config.best[recordId()]?'<p class="center">Record '+euro(config.best[recordId()])+'</p>':'')+
    '<div class="end">'+btn('home','Menu','home')+(won?btn('restart','Riprova','restart')+btn('next',shop>=0?'Nuovi ordini':'Avanti','play','primary'):btn('restart','Riprova','restart','primary'))+'</div>'
  }
  body.innerHTML=content;
@@ -433,6 +436,7 @@ document.addEventListener('click',async e=>{
    ride.via(place.node);config.guide=true;save();show('ride');flash(place.name,1500,'good');break
   }
   case 'garage':case 'unlocked':case 'bikes':case 'parts':
+   if(!inWorkshop())break;
    bikeTab=a==='bikes'||a==='unlocked';openPanel('garage');break;
   case 'rack':{
    if(modal!=='garage'||!canHire(config))break;
@@ -500,6 +504,9 @@ document.addEventListener('click',async e=>{
   case 'career':case 'free':shop=-1;free=a==='free';if(free)origin=points[zone];openPanel('zones');break;
   case 'uturn':ride.reverse();break;
   case 'cam':camera();break;
+  case 'offline':await toggleOffline(()=>{
+   const label=$('[data-act=offline] span');if(label)setText(label,offlineLabel())
+  });break;
   case 'rain':config.rain=!config.rain;weather();stage.render(0,state==='home');save();openPanel('options');break;
   case 'light':config.dusk=!config.dusk;stage.weather(false);stage.light(config.dusk);stage.weather(ride.wet);stage.render(0,state==='home');save();openPanel('options');break;
   case 'music':config.music=audio.music=!audio.music;audio.mix();save();openPanel('options');break;

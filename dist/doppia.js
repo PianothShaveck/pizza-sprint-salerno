@@ -24,10 +24,10 @@ export function twoDoors(net,stops){
  const first=toA.seconds+ab.seconds,second=toB.seconds+ba.seconds;
  // The shorter choice should be discoverable rather than obligatory.
  if(Math.max(first,second)>Math.min(first,second)*1.63)return null;
- const pace=Math.min(first,second);
+ const pace=Math.min(first,second),firstDrive=Math.max(toA.seconds,toB.seconds);
  return {
   alt:b,deadline:Math.ceil(pace+Math.min(14,Math.abs(second-first))*.25+4),
-  firstLimit:Math.ceil(24+Math.max(toA.seconds,toB.seconds)*1.48),
+  firstDrive,
   fareMetres:Math.round((toA.distance+toB.distance)/2),
   reverse:false
  }

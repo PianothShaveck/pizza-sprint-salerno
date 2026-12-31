@@ -1,66 +1,64 @@
 # Pizza Sprint · Salerno
 
-Gioco 3D di consegne di pizza in scooter, giocabile su browser mobile e desktop.
-Questa esportazione contiene il sorgente completo della versione 2 pubblicata,
-corrispondente al commit `60732c6994ab4bf6dac1444517736c0e6824b7b1`.
+[**Gioca nel browser**](https://PianothShaveck.github.io/pizza-sprint-salerno/) · [Prove, prestazioni e revisioni](REVISIONI.md)
+
+Tre consegne per turno su 419,6 km di strade di Salerno. Puoi cambiare strada, mettere una tappa sulla mappa, spegnere il GPS o partire senza ordini. La partita e i progressi restano sul dispositivo.
+
+## Il primo turno
+
+Tieni il pedale giallo per accelerare. Tocca brevemente una freccia per schivare, tienila per curvare. Scorri dal gas al freno per fermarti alla casa rossa. La P blu consente di evitare il parcheggiatore. Fuori dalla P puoi pagare oppure impiegare qualche secondo per servire il cliente al piano.
+
+- **Guida** · In scia aspetta il segnale dorato e supera il veicolo sul lato libero. Le manovre pulite in serie caricano il turbo. Per usarlo scorri in alto sul gas o tocca il fulmine.
+- **Mappa** · Trascina e ingrandisci con due dita. Un tocco imposta una tappa. Negli ordini doppi puoi scegliere il primo dei due clienti. Per una passeggiata apri la mappa iniziale e scegli Libero, oppure scegli una cartolina.
+- **Carriera** · Sette quartieri e 39 pizzerie. Una pizza almeno all'85% vale una mancia extra. Per tre stelle servono il 91% medio, al massimo un urto e una richiesta riuscita. Stelle e cartoline sbloccano sei scooter. Puoi cambiare mezzo tra due consegne, prima di dare gas.
+- **Turno Maxi** · Dopo tre consegne puoi prenotare il portapizze in Officina. Al primo gas del turno paghi 3 €. Ogni tratta senza urti o pieghe estreme aggiunge 2,50 €. Se il carico si inclina, raddrizza o rallenta.
+- **Sprint di oggi** · Dalla mappa scegli Di serie per correre senza potenziamenti, oppure Open per usare la tua configurazione. Tre pizze calde registrano il tempo e il fantasma personale della categoria. Percorso e record cambiano alla mezzanotte locale.
+- **Tastiera** · Frecce o WASD, spazio per frenare, Maiusc per il turbo, U per invertire da fermo, M per la mappa, C per la visuale ed Esc per la pausa.
+
+Per usare il gioco senza rete apri **Opzioni → Gioca offline** e attendi la conferma. La funzione richiede un browser con service worker e un'origine sicura, come GitHub Pages o localhost. Il browser può liberare lo spazio occupato dalla copia. La rimozione nelle Opzioni conserva i progressi. Cancellare i dati del sito elimina anche i salvataggi.
 
 ## Avvio in locale
 
-Non occorrono servizi esterni, chiavi API o una fase di compilazione.
-Dalla radice del progetto, con Python 3:
+Servono solo un browser e un server HTTP statico. Dalla radice del progetto esegui
 
 ```bash
 python -m http.server 8000 --directory dist
 ```
 
-Su Windows si può usare `py -m http.server 8000 --directory dist`.
-Aprire http://localhost:8000/ nel browser. Su telefono collegato alla stessa
-rete Wi-Fi, usare l'indirizzo IP locale del computer al posto di localhost.
-Per il corretto caricamento dei moduli e della mappa serve HTTP: aprire
-direttamente index.html dal file system non è sufficiente.
+Su Windows puoi usare `py` al posto di `python`. Apri [localhost sulla porta 8000](http://localhost:8000/). Per un telefono sulla stessa rete usa l'IP locale del computer. Aprendo direttamente il file HTML mancheranno i moduli e i dati geografici.
 
 ## Struttura
 
-| File | Funzione |
+I file in `dist/` sono i sorgenti eseguiti direttamente dal browser. Il gioco usa Three.js con fallback software, Web Audio e localStorage. Non richiede chiavi, pacchetti npm o un server applicativo.
+
+| Componente | File principali in `dist/` |
 |---|---|
-| dist/index.html, style.css | Interfaccia responsive |
-| dist/gioco.js | Ciclo di gioco, input, tutorial, menu, progressione e salvataggi |
-| dist/corsa.js | Guida libera, fisica, rete stradale, GPS, traffico, collisioni, turni ed economia |
-| dist/scena.js | Camera e orchestrazione della scena Three.js |
-| dist/citta.js, forme.js, monumenti.js | Terreno, palazzi, strade, vegetazione e monumenti |
-| dist/veicoli.js, parcheggio.js, imprevisti.js | Modelli 3D e animazioni |
-| dist/cpu.js | Renderer software di riserva |
-| dist/ui.js | Radar, mappa, icone ed effetti sonori |
-| dist/salerno.json | Rete stradale, confine comunale, edifici, aree, punti di interesse e parcheggi |
-| dist/relief.json | Modello altimetrico ricampionato |
-| dist/three.module.js e file .woff2 | Libreria Three.js e font già inclusi |
-| test/ | Test automatici della logica di gioco e driver di collaudo |
-| tools/map/ | Script opzionali di elaborazione dei dati geografici |
+| Avvio, interfaccia e controlli | `index.html`, `gioco.js`, `style.css`, `comandi.js`, `ui.js`, `mappa.js` |
+| Guida e rete percorribile | `corsa.js`, `viabilita.js`, `incroci.js`, `sosta.js` |
+| Consegne e progressione | `ordini.js`, `tempi.js`, `itinerari.js`, `doppia.js`, `maxi.js`, `carriera.js`, `officina.js`, `specialita.js`, `sfida.js` |
+| Cartoline | `luoghi.js`, `album.js`, `cartoline.js` |
+| Città, terreno e monumenti | `citta.js`, `forme.js`, `monumenti.js`, `quartieri.js`, `pendenza.js`, `suolo.js` |
+| Scene, animazioni ed effetti | `scena.js`, `cpu.js`, `veicoli.js`, `mezzi.js`, `consegna.js`, `pioggia.js`, `effetti.js`, `audio.js` |
+| Basi geografiche | `salerno.json`, `relief.json` e script facoltativi in [tools/map](tools/map/README.md) |
 
-I file in `dist/` sono i sorgenti direttamente eseguiti dal browser.
-I progressi del giocatore sono salvati in localStorage e sono specifici
-dell'origine web utilizzata. Non c'è un server applicativo.
+Il salvataggio conserva la chiave della versione 2 per mantenere i progressi a parità di origine web. Browser, profili o domini diversi hanno portafogli e record indipendenti.
 
-## Test
+## Verifica e pubblicazione
 
-Con Node.js 22 o successivo, dalla radice:
+Usa Node.js 22 o successivo. Il comando di base è `npm test`. Per approfondire il bilanciamento e ripetere le simulazioni più lunghe esegui i singoli comandi dalla radice.
 
 ```bash
-npm test
+node test/bilanciamento.mjs --rivincite
+node test/bilanciamento.mjs --andature
+node test/sosta.mjs --esteso
+node test/tempi.mjs --esteso
+node test/itinerari.mjs --esteso
+node test/specialita.mjs --confronto
+node test/specialita.mjs --scoperte
+node test/specialita.mjs --esteso
 ```
 
-I test eseguono turni, consegne, deviazioni, frenate, sterzo, sorpassi,
-potenziamenti e incontri con parcheggiatori. Non richiedono un browser
-o pacchetti npm aggiuntivi. La verifica grafica e le prestazioni su
-dispositivi fisici richiedono un collaudo separato.
-
-## Pubblicazione su GitHub
-
-Il progetto è indipendente dall'hosting privato originario.
-Su un hosting statico pubblicare il contenuto di `dist/`.
-Per GitHub Pages è possibile usare un workflow che carica `dist/` come
-artifact Pages oppure copiare quel contenuto sulla branch di pubblicazione.
-Non occorre modificare gli import relativi.
+Prima di pubblicare una modifica esegui `node tools/offline.mjs` per aggiornare la lista e la versione della copia locale. `node tools/offline.mjs --check` verifica che corrisponda ai file attuali. Su GitHub Pages il ramo `gh-pages` contiene la radice di `dist/`. Conserva gli import relativi e i file delle licenze.
 
 ## Dati e licenze
 
@@ -77,3 +75,6 @@ Non occorre modificare gli import relativi.
 - Gli ordini, gli incidenti, i clienti e gli incontri sono fittizi.
   Gli edifici sono stilizzati. Il gioco non deve essere usato per navigare
   o come fonte sulla viabilità reale.
+
+- La musica originale `brezza.mp3` è stata generata per il gioco con Sound. Gli effetti di guida sono sintetizzati nel browser.
+- La versione di partenza è l'esportazione della v2 indicata come `60732c6994ab4bf6dac1444517736c0e6824b7b1`. Il primo commit di questo repository ne conserva i file.

@@ -14,9 +14,9 @@ export function deliveryLimit(r){
  for(const e of route)if(e.w<5.4)narrow+=e.l
  if(first?.w<5.4)narrow-=first===r.e?r.s:r.e.l-r.s
  const road=r.initial/(replay?14.1:13.5)+Math.min(18,r.turns)*(replay?1.55:1.75)+narrow/85
- // Two addresses can be visited in either order. The estimate already
- // used to price this leg includes the longer of the two approaches.
- const driving=r.duo?.alt?(r.duo.firstLimit-24)*.67:road
+ // Both addresses must be reachable before the same deadline, even
+ // if the rider visits the more distant one first.
+ const driving=r.duo?.alt?r.duo.firstDrive:road
  const allowance=(replay?10:11)+(r.done===0?1:0)+(r.meet===r.done?4:0)
  // The first Centro route is entirely one-way. A missed turn by the
  // pier adds a 436 m loop before the rider can enter Via dei Mercanti.
