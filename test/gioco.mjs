@@ -1,19 +1,23 @@
 import {Ride,streets,field,zones,rng,dist,wrap} from '../dist/corsa.js'
 import {load,drive,Driver} from './driver.mjs'
+import {inBay} from '../dist/sosta.js'
 import assert from 'node:assert/strict'
 const net=streets(load('salerno')),y=field(load('relief'))
 Math.random=rng(144)
-const events=[],r=new Ride(net,y,(k,payload)=>events.push({k,payload}))
+const events=[],r=new Ride(net,y,(k,payload)=>events.push({k,payload,blue:k==='drop'&&inBay(r)}))
 const count=kind=>events.filter(e=>e.k===kind).length
 let bonus=0,passes=0,crashes=0
 
 for(const manual of [true,false]){
+  let attended=0
   for(let i=0;i<zones.length;i++){
     events.length=0
     r.reset(i)
     r.assist=!manual
     const completed=drive(r,{parking(ride){
       const {money,time,done,encounter:{wait,fee}}=ride
+      assert(ride.bay&&!inBay(ride)&&ride.meet===done)
+      attended++
       ride.step(1,{gas:true})
       assert.equal(ride.time,time)
       assert.equal(ride.money,money)
@@ -24,17 +28,23 @@ for(const manual of [true,false]){
       assert.equal(ride.time,manual?time:Math.max(0,time-wait))
     }})
     assert(completed,zones[i][0]+' consegne '+r.done+' di 3')
-    assert.equal(count('parking'),1)
     assert.equal(count('drop'),3)
     assert.equal(count('next'),2)
     assert.equal(events.at(-1).k,'finish')
-    const receipts=events.filter(e=>e.k==='drop').map(e=>e.payload)
+    const drops=events.filter(e=>e.k==='drop')
+    const receipts=drops.map(e=>e.payload)
+    const stop=drops[r.meet]
+    assert.equal(count('parking'),stop.blue?0:1)
+    assert.equal(!!stop.payload.freeParking,stop.blue)
+    if(stop.blue)assert.equal(stop.payload.fee+stop.payload.delay,0)
+    assert(drops.every((e,j)=>j===r.meet||!e.blue&&!e.payload.freeParking))
     assert.equal(r.money,receipts.reduce((sum,b)=>sum+b.net,0))
     assert.equal(r.money,r.fares+r.tips+r.bonus-r.fees)
     assert.equal(r.bonus,events.filter(e=>e.k==='collect').reduce((sum,e)=>sum+e.payload.amount,0))
     assert(r.money>0&&r.stars>0)
     bonus+=r.bonus;passes+=r.passes;crashes+=r.crashes
   }
+  assert(attended>0,manual?'Almeno un pagamento':'Almeno una consegna a piedi')
 }
 assert(bonus>0&&passes>0&&crashes>0)
 

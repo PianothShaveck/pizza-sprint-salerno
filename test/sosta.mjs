@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
-import {Ride,rng,field,streets,dist,STOP_RADIUS,zones} from '../dist/corsa.js'
-import {load} from './driver.mjs'
-import {inBay} from '../dist/sosta.js'
+import {Ride,rng,field,streets,dist,STOP_RADIUS,zones,wrap,clamp,nearbyOrders} from '../dist/corsa.js'
+import {Driver,load} from './driver.mjs'
+import {preventivo} from './pilota.mjs'
+import {itinerary} from '../dist/itinerari.js'
+import {inBay,parkingBay} from '../dist/sosta.js'
 import {Controls} from '../dist/comandi.js'
-const net=streets(load('salerno')),ground=field(load('relief')),r=new Ride(net,ground)
+const map=load('salerno'),net=streets(map),ground=field(load('relief')),r=new Ride(net,ground)
 let free
 for(const hz of [45,60,90])for(const at of [0,275,302]){
  Math.random=rng(827);r.reset(0)
@@ -29,6 +31,7 @@ for(const hz of [45,60,90])for(const at of [0,275,302]){
 let count=0
 for(let zone=0;zone<zones.length;zone++)for(let turns=0;turns<3;turns++){
  r.intro=false;r.roundIndex=turns;r.reset(zone)
+ assert.equal(!!r.bay,r.meet===0)
  if(!r.bay)continue
  const b=r.bay
  const original=r.goal
@@ -41,5 +44,97 @@ for(let zone=0;zone<zones.length;zone++)for(let turns=0;turns<3;turns++){
  assert(inBay(b,b))
  count++
 }
-assert(count>=4)
-console.log('Sosta gratuita tramite sterzo e freno a 45/60/90 Hz, alternative e GPS OK')
+assert.equal(count,zones.length)
+
+// Verify the physical road mask for every possible directed arrival. Short
+// links may require looking up another edge on the approach to the door.
+const index=new Map(),cell=(x,z)=>Math.floor(x/32)+Math.floor(z/32)*2048
+let links=0
+for(const goal of net.nodes){
+ const edges=net.streetAt(goal.x,goal.z)
+ for(const e of goal.inc){
+  const b=parkingBay({net,goal,route:[e],meet:0,done:0})
+  assert(b,'Stallo mancante al nodo '+goal.i)
+  assert(!inBay(goal,b),'Deve rimanere disponibile la zona gialla')
+  assert(b.width>=.64&&b.half>=1.55)
+  assert(dist(b,goal)>=3&&dist(b,goal)<=11)
+  for(const u of [-b.half,b.half])for(const v of [-b.width,b.width]){
+   const x=b.x+b.dx*u-b.dz*v,z=b.z+b.dz*u+b.dx*v
+   assert(inBay({x,z},b)&&dist({x,z},goal)<=STOP_RADIUS)
+   assert(edges.some(f=>{
+    const dx=x-f.a.x,dz=z-f.a.z,s=clamp(dx*f.dx+dz*f.dz,0,f.l)
+    return Math.hypot(dx-s*f.dx,dz-s*f.dz)<=f.w*.5-.35
+   }),'Angolo fuori asfalto al nodo '+goal.i)
+  }
+  const key=cell(b.x,b.z)
+  if(!index.has(key))index.set(key,[])
+  index.get(key).push(b)
+  links++
+ }
+}
+
+// Independent check against building polygons. Clip each wall segment
+// to both axes of the bay and check whether it encloses the parking sign.
+function wall(b,p){
+ let inside=false
+ for(let i=0;i<p.length;i+=2){
+  const j=(i+2)%p.length,x=p[i]-b.x,z=p[i+1]-b.z,dx=p[j]-p[i],dz=p[j+1]-p[i+1]
+  if((z>0)!==(z+dz>0)&&x-z*dx/dz>0)inside=!inside
+  let lo=0,hi=1
+  for(const [u,s,h] of [[x*b.dx+z*b.dz,dx*b.dx+dz*b.dz,b.half],[z*b.dx-x*b.dz,dz*b.dx-dx*b.dz,b.width]]){
+   if(Math.abs(s)<1e-8){if(Math.abs(u)>h+.15)hi=-1;continue}
+   const a=(-h-.15-u)/s,c=(h+.15-u)/s
+   lo=Math.max(lo,Math.min(a,c));hi=Math.min(hi,Math.max(a,c))
+  }
+  if(lo<=hi)return true
+ }
+ return inside
+}
+for(const [,,p] of map.buildings){
+ const xs=p.filter((_,i)=>!(i%2)),zs=p.filter((_,i)=>i%2)
+ const x1=Math.min(...xs)-5,x2=Math.max(...xs)+5,z1=Math.min(...zs)-5,z2=Math.max(...zs)+5
+ for(let i=Math.floor(x1/32);i<=Math.floor(x2/32);i++)for(let j=Math.floor(z1/32);j<=Math.floor(z2/32);j++){
+  for(const b of index.get(i+j*2048)||[]){
+   if(b.x>=x1&&b.x<=x2&&b.z>=z1&&b.z<=z2)assert(!wall(b,p),'Stallo su una facciata')
+  }
+ }
+}
+const lane=streets({points:[[0,0],[30,0]],roads:[['Vicolo',4.3,1]],edges:[[0,1,0,0]],parking:[],
+ buildings:[[1,6,[18,.2,29,.2,29,3,18,3]]]})
+const opposite=parkingBay({net:lane,goal:lane.nodes[1],route:lane.nodes[0].out,meet:0,done:0})
+assert(opposite.z<0,'Se il bordo destro è occupato, usare il sinistro')
+
+// Drive all the way from departure. Aim for the far half of the blue space
+// to allow the scooter to straighten after the last sharp turn. Do not stop
+// for the bay on the other carriageway before the turn on Via Allende.
+let parked=0
+function park(zone,index,stops){
+ r.random=rng(827);r.roundIndex=index;r.reset(zone,false,null,stops)
+ const driver=new Driver()
+ for(let i=0;i<30*300&&!r.finished&&r.done<=r.meet&&!r.encounter;i++){
+  const keys=preventivo(r,driver.input(r))
+  if(r.bay&&r.range<43&&r.left<43&&!r.hold){
+   const b=r.bay,x=b.x-r.x,z=b.z-r.z,delta=wrap(b.dir-r.heading)
+   const front=x*b.dx+z*b.dz+Math.min(2.2,b.half*.62),side=z*b.dx-x*b.dz
+   if(Math.abs(delta)<.88&&front> -1.6){
+    const speed=Math.min(13,Math.sqrt(Math.max(0,20*(front-.1))))
+    keys.gas=r.v<speed-.05;keys.brake=r.v>speed+.1||front<.25
+    keys.steer=clamp(.68*side+2*delta,-1,1)
+   }else if(Math.hypot(x,z)<2.1||front<-.5&&r.range<11&&Math.abs(delta)<1.45){
+    keys.gas=false;keys.brake=true
+   }
+  }
+  r.step(1/30,keys)
+ }
+ assert(r.bill?.freeParking&&inBay(r),'Sosta non raggiunta '+zone+' #'+index+' nodo '+r.goal.i)
+ assert.equal(r.bill.fee+r.bill.delay,0)
+ assert.equal(r.done,r.meet+1)
+ parked++
+}
+for(let zone=0;zone<zones.length;zone++)for(let i=0;i<3;i++)park(zone,i,itinerary(net,zone,0))
+if(process.argv.includes('--esteso')){
+ const shops=map.pizzerie.filter(q=>q[2])
+ for(const [i,p] of shops.entries())park(zones.length,0,nearbyOrders(net.near(p),rng(439+i)))
+ for(let zone=0;zone<zones.length;zone++)for(let i=1;i<=10;i++)park(zone,i,itinerary(net,zone,i))
+}
+console.log(links+' ingressi su asfalto, '+parked+' soste raggiunte, tutorial a 45/60/90 Hz, alternative e GPS OK')

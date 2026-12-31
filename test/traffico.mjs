@@ -246,7 +246,9 @@ function opening(hz,at,back=Infinity,duration=.225,end=252){
 }
 const [early]=opening(60,35,Infinity,.41,85)
 assert.equal(early.close,false)
-assert.equal(early.amount,15)
+assert.equal(r.passes,1,'Lo scarto anticipato supera lo scooter del mercato')
+assert.equal(early.chain,2)
+assert.equal(early.amount,20)
 opening(60,Infinity)
 assert.equal(r.crashes,2)
 assert.equal(r.bestChain,0)
@@ -254,11 +256,13 @@ assert.equal(r.damage,23)
 for(const hz of [45,60,90])for(const at of [44,55,61,65]){
   const [first,second]=opening(hz,at,at+58)
   assert.equal(first.close,true)
-  assert.equal(first.amount,early.amount+30)
+  const earlyPass=at===44
+  assert.equal(first.amount,earlyPass?50:45)
+  assert.equal(first.amount-(first.chain===2?5:0),early.amount-5+30)
   assert.equal(second.close,true)
   assert.equal(r.dodges,2)
-  assert.equal(r.passes,1)
-  assert.equal(r.bestChain,3)
+  assert.equal(r.passes,earlyPass?2:1)
+  assert.equal(r.bestChain,earlyPass?4:3)
   assert.equal(r.crashes,0)
 }
 Math.random=rng(829);r.intro=false;r.reset(0)

@@ -1,5 +1,7 @@
 // All amounts are cents. A request changes the optional tip, never the
 // delivery radius, legal routes or the time available for the delivery.
+import {coolingScale} from './specialita.js'
+import {bonusTime} from './doppia.js'
 export const HOT_QUALITY=85, HOT_BONUS=125;
 export const HANDOFF=1.15, STOP_RADIUS=13.7;
 const requests={
@@ -72,7 +74,7 @@ function possible(r,kind){
   return true
  });
  return r.events.some(q=>{
-  if(q.hit||q.spent||!['buca','lavori','incidente'].includes(q.kind))return false;
+  if(q.hit||q.spent||!['buca','lavori','incidente','portiera'].includes(q.kind))return false;
   if(!starts.has(q.e)&&!starts.has(q.e.rev))return false;
   const d=starts.has(q.e)?starts.get(q.e)+q.s:starts.get(q.e.rev)+q.e.l-q.s;
   return d>30&&d<r.initial-25&&q.e.w>=5.4
@@ -84,7 +86,7 @@ export function newOrder(r){
  const shop=r.zone>=districts.length;
  const district=shop?r.trafficZone:r.zone,round=r.roundIndex||0;
  const id=((shop?r.stops[0].i:district)*3+r.done+round*5)%names.length;
- const customer={name:names[id],variant:id%4,order:'Margherita'};
+ const customer={name:names[id],variant:id,order:'Margherita'};
  if(r.intro!==false&&r.zone===0&&!r.done)return {job:null,customer};
  const index=(r.done+(shop?r.stops[0].i:0)+Math.floor(round/2))%3;
  const choices=[districts[district][index],'clean','precision','time'];
@@ -104,6 +106,7 @@ export function newOrder(r){
 function achieved(r,time){
  const j=r.job;
  switch(j?.kind){
+  case 'double':return r.done===2&&bonusTime(r,time)>=0;
   case 'clean':return r.damage===0;
   case 'time':return r.limit-time<=j.deadline+1e-8;
   case 'pass':return r.passes-j.start>=j.target;
@@ -118,6 +121,10 @@ function achieved(r,time){
 export function objective(r){
  const j=r.job;
  if(!j)return null;
+ if(j.kind==='double'&&!r.bill){
+  const sec=Math.ceil(bonusTime(r)),name=r.done===1?'Doppia ⇄':'Doppia';
+  return {state:sec>0?'active':'lost',text:sec>0?name+' '+sec+' s':name}
+ }
  if(r.bill)return {state:r.bill.extra?'won':'lost',text:j.label};
  const ok=achieved(r,r.time);
  let state='active',text=j.label;
@@ -134,7 +141,7 @@ export function quality(r,time=r.time){
  if(r.free)return 100;
  // At 42% elapsed the pizza starts cooling. Walking has the same cost as
  // riding for that duration, so both alternatives use the same formula.
- const cold=Math.max(0,58-100*time/r.limit);
+ const cold=Math.max(0,58-100*time/r.limit)*coolingScale(r);
  return Math.max(0,Math.round(100-r.damage-cold))
 }
 
@@ -150,7 +157,7 @@ export function receipt(r,fee=0,delay=0){
  const time=r.time-delay;
  if(time<=0||r.free)return null;
  const {grade,extra,hot,tip:base}=gratuity(r,time);
- const fare=Math.round(200+r.initial*.11);
+ const fare=Math.round(200+r.initial*.11)+(r.wet?100:0);
  // Doorstep service guarantees 90% of the tip quoted at the curb,
  // rounded up to five cents. It restores neither heat nor a missed
  // request. Parking in the marked bay remains the best overall result.

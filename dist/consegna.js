@@ -1,3 +1,4 @@
+import {preciseStop} from './specialita.js'
 import * as T from './three.module.js'
 import {Part,tela,texture} from './forme.js'
 import {clamp,mix,sin,cos,PI} from './corsa.js'
@@ -57,7 +58,7 @@ export class StopZone {
  update(r,visible,t){
   this.mesh.visible=visible;
   if(!visible)return;
-  const precision=r.job?.kind==='precision'?r.job.target:0;
+  const precision=preciseStop(r);
   if(r.goal!==this.goal||precision!==this.precision||r.bay!==this.bay)this.prepare(r.goal,r.net,precision,r.bay);
   const m=this.mesh.material;
   const ready=r.range<=(precision||this.radius)&&r.v<1.6;
@@ -119,10 +120,24 @@ export function customer(variant){
   [0xe8a274,0x542a22,0x138580,0xffd151,0x24364e],
   [0xc6825d,0x3c2525,0xc43259,0xffda73,0x1b4051],
   [0xe9ad80,0xcac0b2,0x315580,0xd86044,0x6a483d],
-  [0xf3b682,0xa13d28,0xffac29,0x197e93,0x2d4863]
+  [0xf3b682,0xa13d28,0xffac29,0x197e93,0x2d4863],
+  [0xc77f50,0x39211b,0x174d87,0x71d7e8,0x32353a],
+  [0xf1ba8c,0x392233,0x7d3470,0xffb040,0x213859],
+  [0x965136,0x302724,0x379569,0xd7f0e2,0x3f3542],
+  [0xdf976b,0x4b291a,0xe76429,0xf6d670,0x133754],
+  [0xe29b6a,0x873a1d,0xc93232,0xfae185,0x302b34],
+  [0x84462c,0x221933,0x0b7f91,0xeadc96,0x432733],
+  [0xe5a982,0x5c3025,0xa4314e,0xefe9d7,0x263855],
+  [0xf0af84,0xeb964b,0x1e5864,0xff7c58,0x363140],
+  [0xe6a66f,0x2d1f24,0xf1e3ba,0x233d71,0x39516c],
+  [0xba7a58,0x47312b,0x7c2651,0x8be4dd,0x252942],
+  [0xd59172,0xb7af98,0x14445e,0xf19b45,0x504342],
+  [0xffc399,0x61351c,0x55af84,0xffed96,0x263e5a]
  ][variant];
  const group=new T.Group(),body=new Part(),face=new Part(),arms=[],hands=[];
- const woman=variant%2===1,old=variant===2;
+ const woman=variant%2===1,old=variant===2||variant===14;
+ const glasses=old||[4,5,11,13].includes(variant);
+ const curls=[4,6,7,9,10,12,15].includes(variant);
  for(const s of [-1,1]){
   let x=.116*s,z=s*.055;
   body.box(x,0,z+.045,.146,.069,.28,ivory);
@@ -144,7 +159,14 @@ export function customer(variant){
  }
  face.oval(0,.131,.013,.126,.159,.129,skin,10);
  face.oval(0,.212,-.018,.142,.118,.145,hair,10);
- if(woman){
+ if(curls){
+  for(let i=0;i<11;i++){
+   const a=i*PI/5.5;
+   face.oval(.108*sin(a),.238+.028*sin(3*a),.094*cos(a)-.01,.058,.075,.061,hair)
+  }
+  if(variant===9||variant===15)face.oval(.015,.307,-.038,.16,.12,.17,hair,10);
+  if(!woman&&variant!==4)face.oval(0,.034,.052,.11,.08,.08,hair);
+ }else if(woman){
   face.oval(0,.069,-.088,.154,.229,.101,hair);
   if(variant===1)face.oval(.039,.32,-.051,.1,.095,.089,hair)
  }else if(!old){
@@ -152,8 +174,12 @@ export function customer(variant){
   face.oval(0,.219,.124,.148,.016,.101,accent,10)
  }else{
   face.oval(0,.04,.067,.1,.093,.077,hair);
-  face.box(0,.143,.148,.046,.01,.009,ink)
  }
+ if(glasses)face.box(0,.143,.148,.046,.01,.009,ink);
+ if(variant===8||variant===12){
+  for(let k=-2;k<=2;k++)body.box(0,1.04+k*.057,.149,.38,.018,.012,accent);
+ }
+ if(variant===3||variant===13)for(let k=-3;k<=3;k++)body.oval(k*.034,1.263+.007*k*k,.151,.015,.015,.014,ivory);
  face.oval(0,.105,.139,.026,.026,.021,skin,6);
  const eyes=new Part(),lips=new Part();
  // A curved smile with raised corners. Its height changes on the handoff.
@@ -169,8 +195,8 @@ export function customer(variant){
    face.oval(.116*s,.177,.045,.035,.089,.056,hair);
    face.oval(.134*s,.084,.024,.015,.022,.015,accent,6)
   }
-  if(old)face.oval(.054*s,.141,.129,.043,.039,.013,ink);
-  eyes.oval(.054*s,0,.132,old?.035:.028,old?.032:.025,old?.016:.012,ivory,10);
+  if(glasses)face.oval(.054*s,.141,.129,.043,.039,.013,ink);
+  eyes.oval(.054*s,0,.132,glasses?.035:.028,glasses?.032:.025,glasses?.016:.012,ivory,10);
   eyes.oval(.052*s,-.001,.145,.015,.019,.009,0x633827);
   eyes.oval(.052*s,0,.151,.011,.014,.006,ink);
   eyes.oval(.048*s,.007,.155,.005,.006,.004,0xffffff,6);
@@ -202,12 +228,13 @@ export function customer(variant){
  group.userData.animate=(t,receive,quality)=>{
   const take=clamp(receive*2.35,0,1),wave=sin(t*6+variant),happy=quality>=75;
   const blink=Math.abs(((t+variant*.53)%3.7)-1.2);
-  gaze.scale.y=old?1:clamp(blink*15,.12,1);
+  gaze.scale.y=glasses?1:clamp(blink*15,.12,1);
   mouth.scale.y=happy?.45+take*(.58+.18*sin(receive*PI*7)):.45-take*.37;
   mouth.scale.x=happy?.82+.29*take:.72;
   gaze.position.y=.141-.005*take;
   head.rotation.x=(.055*sin(t*2.7))+(happy?.14*sin(receive*PI*4):.25)*take;
-  head.rotation.y=.125*sin(t*2.8)*(1-take);
+  head.rotation.y=.125*sin(t*2.8)*(1-take)+take*.082*sin(receive*PI*2+variant);
+  group.rotation.z=take*(happy?.023:-.015)*sin(receive*PI*3+variant);
   head.rotation.z=take*(happy?.045:.17);
   arms[0].rotation.z=mix(-.29,-.05,take);
   arms[1].rotation.z=mix(1.47+wave*.12,.05,take);
@@ -241,20 +268,22 @@ export function handoff(cam,client,pizza,hands,progress,landscape){
  const reach=ease((progress-.025)/.42),release=ease((progress-.46)/.34);
  const angle=client.rotation.y,dx=sin(angle),dz=cos(angle);
  const {x,y,z}=client.position;
- const depth=landscape?1.54:1.55+maxNarrow(cam.aspect);
+ const depth=landscape?1.77:1.8+maxNarrow(cam.aspect);
  const high=1.505-.036*reach+.027*release;
- const back=depth+.11*(1-reach)+.04*release;
- cam.position.set(x+dx*back,y+high,z+dz*back);
- cam.rotation.set(-Math.atan2(high-(landscape?1.27:1.215),back),angle,0,'YXZ');
- cam.fov=landscape?49:66;cam.updateProjectionMatrix();
- const along=.345+(1-reach)*.475,up=1.133-.057*(1-reach)+.068*sin(PI*reach);
+ const back=depth+.12*(1-reach)+.08*release;
+ const sway=.13+.08*release;
+ cam.position.set(x+dx*back+dz*sway,y+high,z+dz*back-dx*sway);
+ cam.rotation.set(-Math.atan2(high-(landscape?1.28:1.205),back),angle+Math.atan2(sway,back),0,'YXZ');
+ cam.fov=landscape?47:61;cam.updateProjectionMatrix();
+ const along=.345+(1-reach)*.475,up=1.133-.123*(1-reach)+.053*sin(PI*reach);
  pizza.rotation.set(0,angle,0);
  pizza.position.set(x+dx*along,y+up,z+dz*along);
  for(let i=0;i<hands.length;i++){
   const hand=hands[i],side=i?1:-1;
   hand.visible=release<.985;
-  const offset=side*(.161+.154*release),forward=along+.127+.453*release;
-  hand.rotation.set(-release*.22,angle,-side*release*.31);
+  const offset=side*(.171+.18*release+.011*sin(PI*reach)),forward=along+.127+.64*release;
+  hand.scale.set(1,1,1+.74*reach);
+  hand.rotation.set(-release*.17,angle+side*(.08+.31*release),-side*(release*.35+.058*sin(PI*reach)));
   hand.position.set(x+dz*offset+dx*forward,y+up-.30*release,z-dx*offset+dz*forward)
  }
 }

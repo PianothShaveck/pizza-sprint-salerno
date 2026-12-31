@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import {restore,earnStars,totalStars,bikes,unlocked,price,buy,parts} from '../dist/carriera.js'
+import {restore,earnStars,totalStars,bikes,unlocked,price,buy,parts,train,skills,canBuySkill,buySkill,activeSkill} from '../dist/carriera.js'
+import {garage} from '../dist/officina.js'
 const cfg=restore(JSON.stringify({bank:800,stars:{0:1,p5:2},tune:[0,2,3,1],sound:false}));
 assert.equal(totalStars(cfg),3);
 assert(unlocked(cfg,bikes[1])&&!unlocked(cfg,bikes[2]));
@@ -23,4 +24,55 @@ for(let i=0;i<parts.length;i++){
  assert(!buy(all,i))
 }
 assert.equal(all.bank,0);
-console.log('Salvataggi v1, dati invalidi, 12 acquisti, stelle, record e sblocchi OK')
+assert.equal(all.rain,false);
+assert.equal(restore('{"rain":true}').rain,true);
+assert.equal(restore('{"rain":"true"}').rain,false);
+assert.deepEqual(cfg.mastery,{});
+assert.equal(activeSkill(cfg),null);
+
+// Each action is credited to the equipped model. A pickup during a
+// series or a race in free mode cannot train another ability.
+all.rain=true;
+all.stars={0:3,1:3,2:3,3:3,4:3,5:1};
+for(let i=0;i<14;i++)all.found['sito-'+i]=true;
+const fees=skills.reduce((sum,s)=>sum+s.cost,0)
+all.bank=fees;
+const maneuvers=[
+ ['drop',{hot:125}],['collect',{kind:'dodge'}],['collect',{kind:'pass'}],
+ ['drop',{}],['drop',{}],['collect',{kind:'curve',chain:2}]
+];
+for(const [id,s] of skills.entries()){
+ all.bike=id;
+ const [kind,payload]=maneuvers[id],ride={damage:0,range:6};
+ const wallet=all.bank;
+ assert.equal(activeSkill(all),null);
+ assert(!buySkill(all));
+ assert.equal(all.bank,wallet);
+ for(const rejected of [{free:true},{sprint:true}])assert.equal(train(all,rejected,kind,payload),null);
+ train(all,ride,'collect',{kind:'bonus',chain:2});
+ train(all,{damage:5,range:6.01},'drop',{hot:0});
+ assert.equal(all.mastery[s.key],undefined);
+ for(let i=1;i<=s.target;i++){
+  assert(!canBuySkill(all));
+  assert.equal(train(all,ride,kind,payload),i===s.target?s.name:null);
+  assert.equal(all.mastery[s.key],i)
+ }
+ assert.equal(train(all,ride,kind,payload),null);
+ assert.equal(all.mastery[s.key],s.target);
+ const low={...all,bank:s.cost-1};
+ assert(!buySkill(low));
+ assert(canBuySkill(all));
+ assert(garage(all,false).includes(s.name));
+ assert(garage(all,false,true).includes('Specialità sospese'));
+ assert(buySkill(all));
+ assert(!buySkill(all));
+ assert.equal(all.bank,wallet-s.cost);
+ assert.equal(activeSkill(all),s.key);
+ assert.deepEqual(restore(JSON.stringify(all)),all)
+}
+assert.equal(all.bank,0);
+const tampered=restore('{"kits":{"termico":true,"scia":true},"mastery":{"termico":-1,"scia":5,"test":12}}');
+assert.equal(activeSkill(tampered),null);
+assert.deepEqual(tampered.mastery,{});
+assert.deepEqual(tampered.kits,{});
+console.log('Salvataggi v1, meteo, 12 ricambi, 6 specialità, stelle e sblocchi OK ('+(14900+fees)/100+' € totali)')

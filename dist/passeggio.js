@@ -4,8 +4,8 @@ import {PI,clamp,sin,cos,min,max,rng} from './corsa.js'
 
 // Each neighbourhood tile owns one animated mesh. Limbs rotate about
 // shoulders and hips without allocating a Scene node per moving part.
-function walker(b,seed){
- const top=[0xb83f41,0xf5ddb7,0x266691,0xffb538,0x16877c,0xed7139][seed%6];
+function walker(b,seed,supporter){
+ const top=supporter?(seed%3===0?0xffeed9:0x8e263c):[0xb83f41,0xf5ddb7,0x266691,0xffb538,0x16877c,0xed7139][seed%6];
  const pants=[0x304462,0x345975,0x534038,0x323340][(seed>>2)%4];
  const skin=[0xe9a577,0xaf6848,0xffbf89,0xe39764][(seed>>4)%4];
  const hair=[0x412b27,0x4c3025,0x211c23,0xa95c2e,0xeccd8d,0xcac1aa][(seed>>5)%6];
@@ -16,6 +16,11 @@ function walker(b,seed){
  b.loft(0,1.4,-.014,[[.16,.128,.145],[.239,.132,.138],[.305,.084,.085],[.324,0,0]],hair,7);
  if(seed%3===0)b.pole(0,1.348,-.079,.115,.251,hair,.106,0,-.071,7);
  if(seed%4===0)b.box(0,1.557,.116,.229,.027,.194,top);
+ if(supporter){
+  b.pole(0,1.286,0,.165,.099,0x9c2841,.15);
+  b.box(-.093,1.02,.148,.073,.32,.034,0x792136);
+  for(let i=0;i<3;i++)b.box(-.093,1.04+i*.089,.165,.074,.025,.01,0xffecd4)
+ }
  if(seed%3===1){
   b.box(0,1.004,-.163,.298,.283,.15,0x534233);
   b.box(0,1.183,-.174,.302,.093,.13,0xa95538);
@@ -60,7 +65,7 @@ export class Pedestrians{
    const dx=cos(a),dz=sin(a),R=rng(seed);
    const lo=walkLength(x,z,-dx,-dz,t,city,nearWay),hi=walkLength(x,z,dx,dz,t,city,nearWay);
    const radius=(lo+hi)*.5;
-   people.push({x,z,dx,dz,a,seed,parts:walker(b,seed),radius:radius>1?radius:0,
+   people.push({x,z,dx,dz,a,seed,parts:walker(b,seed,side===7),radius:radius>1?radius:0,
     mid:radius>1?(hi-lo)*.5:0,speed:.86+R()*.54,scale:.91+R()*.18})
   }
   this.mesh=b.mesh();

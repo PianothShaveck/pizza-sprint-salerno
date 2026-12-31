@@ -5,9 +5,9 @@ import * as THREE from './three.module.js';
 export function monumenti(){
   const out=[], P=Math.PI, sin=Math.sin, cos=Math.cos;
   const colors=new Map(), mat=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
-  // The largest monument has fewer than 20k triangles. Reuse scratch
+  // The largest monument has fewer than 25k triangles. Reuse scratch
   // storage rather than growing arrays for each building on a phone.
-  let xyz=new Float32Array(180000),rgb=new Float32Array(180000),count=0;
+  let xyz=new Float32Array(9*25000),rgb=new Float32Array(9*25000),count=0;
   let cx=0,cz=0,ca=1,sa=0;
   function local(x,z,a=0){cx=x;cz=z;ca=cos(a);sa=sin(a)}
   function vertex(x,y,z,c){
@@ -139,6 +139,16 @@ export function monumenti(){
     const travertine=0xf5dfb9,plaster=0xf0cd91,tufa=0xcb9b6b,brick=0xa6644b;
     const bronze=0x304741,glass=0x354854,deep=0x483a39,roof=0xbf6445;
     const cornice=(x,y,z,w,c=travertine)=>box(x,y,z,w,.29,.47,c);
+    // Two-tone stone inlays, modelled in the plane of the masonry.
+    function rosette(x,y,z,r){
+      const p=(a,d,h=0)=>[x+r*d*cos(a),y+r*d*sin(a),z+h];
+      for(let j=0;j<16;j++){
+        const a=j*P/8,b=a+P/8;
+        tri([x,y,z],p(a,.81),p(b,.81),j%2?bronze:0x895445);
+        quad(p(a,.82),p(a,1),p(b,1),p(b,.82),j%2?travertine:0xe5b781);
+        if(j%2===0)tri(p(a-.46,.14,.012),p(a,.78,.012),p(a+.46,.14,.012),travertine)
+      }
+    }
     function opening(x,z,r,spring,top){
       const rim=(i,R,v)=>[x+R*cos(i*P/14),spring+R*sin(i*P/14),z+v];
       for(let j=0;j<14;j++){
@@ -162,12 +172,33 @@ export function monumenti(){
         for(let l=0;l<3;l++)rect(x,3.05+l*.72,-1.018,1.69,.06,0xb99471);
         cornice(x,2.16,-1.11,2.28);
         rect(x,8.48,-1.05,1.63,1.25,deep);
-        for(let l=-1;l<=1;l++)rect(x+l*.41,8.48,-1.02,.083,1.25,tufa)
+        for(let l=-1;l<=1;l++)rect(x+l*.41,8.48,-1.02,.083,1.25,tufa);
+        cornice(x,8.24,-1.11,2.08);
+        box(x,9.76,-1.03,1.98,.12,.32,travertine);
+        for(const d of [-1,1]){
+          box(x+d*.875,8.46,-1.03,.12,1.31,.24,travertine);
+          box(x+d*.89,2.37,-1.01,.14,2.71,.31,travertine);
+          box(x+d*.89,4.87,-.97,.28,.14,.43,0xe5bd8a)
+        }
+        box(x,5.63,-1.01,.37,.45,.32,travertine);
+        if(j<2){
+          const v=x+2.145*s;
+          box(v,.52,-1.108,.37,10.48,.29,0xe7be86);
+          box(v,1.29,-1.087,.58,.29,.37,travertine);
+          box(v,6.91,-1.05,.51,.22,.46,travertine);
+          box(v,10.49,-1.12,.66,.28,.45,tufa)
+        }
       }
+      box(s*10.67,6.75,-1.053,13.07,.15,.46,travertine);
+      box(s*10.67,7.01,-1.076,13.07,.09,.38,tufa);
       for(const x of [3.38,4.21,16.91]){
         box(s*x,.18,-1.04,.59,10.89,.48,travertine);
         box(s*x,10.41,-1.02,.88,.52,.73,tufa);
-        box(s*x,.04,-1.02,.91,1.29,.71,travertine)
+        box(s*x,.04,-1.02,.91,1.29,.71,travertine);
+        box(s*x,1.29,-.99,.86,.23,.69,0xd1a87c);
+        box(s*x,10.19,-1.01,.73,.19,.61,0xe4c49c);
+        box(s*x,10.87,-.98,1.09,.24,.86,travertine);
+        for(let j=-1;j<=1;j++)rect(s*x+j*.14,1.61,-.793,.035,8.54,0xd9ba9c)
       }
       // Wrought-iron lanterns, set forward of the moulded portal.
       const u=s*3.86;
@@ -196,10 +227,29 @@ export function monumenti(){
     for(let i=0;i<8;i++)box(0,-1.52,1.08-i*.29,4.89,1.52+i*.185,.31,0xecd2ab);
     box(0,-2.1,-2.67,5.04,3.41,3.4,travertine);
     opening(0,-1.09,2.51,5.28,11.44);
+    // Carved archivolt over the open gate. Keep the centre unobstructed
+    // so the courtyard is still visible from Piazza Alfano Primo.
+    const ring=(a,r,z)=>[cos(a)*r,5.28+sin(a)*r,z];
+    for(let i=0;i<19;i++){
+      const a=i*P/19,b=a+P/19-.009;
+      quad(ring(a,2.55,-.91),ring(a,3,-.89),ring(b,3,-.89),ring(b,2.55,-.91),i%2?0xd4a974:travertine);
+      quad(ring(a,2.5,-.87),ring(a,2.57,-.87),ring(b,2.57,-.87),ring(b,2.5,-.87),bronze);
+      quad(ring(a,2.94,-.84),ring(a,3.05,-.84),ring(b,3.05,-.84),ring(b,2.94,-.84),travertine)
+    }
+    for(const s of [-1,1]){
+      box(2.777*s,1.34,-.99,.49,3.97,.29,0xd3af7b);
+      box(2.59*s,1.35,-.84,.12,3.98,.13,travertine);
+      box(2.83*s,5.05,-.94,.72,.26,.56,travertine);
+      rosette(2.38*s,7.68,-.93,.36)
+    }
+    box(0,7.77,-.88,.5,.61,.41,travertine);
     cornice(0,11.32,-1.13,35.06);cornice(0,11.69,-1.19,35.27);
-    rect(0,8.5,-1.015,4.8,1.68,travertine);
-    for(let j=-1;j<=1;j++)rect(0,9.24+j*.31,-.993,3.35-.44*Math.abs(j),.071,0x987655);
+    box(0,8.54,-1.038,4.84,1.69,.32,travertine);
+    box(0,10.18,-.97,5.18,.19,.63,tufa);
+    for(let j=-1;j<=1;j++)rect(0,9.32+j*.29,-.868,3.28-.31*Math.abs(j),.062,0x80614c);
+    for(const s of [-1,1])rosette(s*2.03,9.33,-.83,.24);
     tri([-5.3,11.96,-1.14],[0,15.42,-1.14],[5.3,11.96,-1.14],plaster);
+    rosette(0,13.34,-.93,1.06);
     for(const s of [-1,1])quad([s*5.45,11.86,-1.05],[0,15.37,-1.05],[0,15.81,-1.05],[s*5.45,12.27,-1.05],travertine);
     box(0,15.4,-1.46,.17,1.99,.18,bronze);box(0,16.52,-1.46,1.23,.16,.18,bronze);
 
@@ -213,6 +263,26 @@ export function monumenti(){
     box(19.45,-4,-15.31,31.12,14.13,5.13,plaster);
     box(19.45,-4,15.62,31.12,14.13,5.67,plaster);
     box(15.71,-4,21.69,21.82,13.43,7.46,0xd3a571);
+    // Blind arcade and paired openings on the north side of the atrium.
+    local(19.45,-15.31,P);
+    for(let j=-3;j<=3;j++){
+      const x=j*4.29;
+      arch(x,1.13,2.593,3.41,6.49,0xd4a772,travertine,.16);
+      arch(x,1.16,2.63,2.94,6.14,0xe2bb85,tufa,.11);
+      for(const s of [-1,1]){
+        arch(x+s*.594,3.42,2.69,.88,2.65,glass,travertine,.115);
+        rect(x+s*.594,4.54,2.72,.87,.064,tufa)
+      }
+      cornice(x,3.17,2.64,2.71);
+      rosette(x,6.69,2.7,.35);
+      for(let i=0;i<6;i++)rect(x,1.34+i*.29,2.68,2.93,.028,0xc2996e)
+    }
+    for(let j=0;j<8;j++){
+      const x=(j-3.5)*4.29;
+      box(x,-2,2.6,.41,10.61,.53,travertine);
+      box(x,5.66,2.65,.63,.24,.7,tufa)
+    }
+    cornice(0,8.44,2.67,31.23);cornice(0,9.85,2.67,31.4);
     for(const s of [-1,1]){
       local(19.49,0,s===1?P:0);
       for(let j=0;j<7;j++){
@@ -401,7 +471,10 @@ export function monumenti(){
           front(u+.13,u+.16,94.12,1.05,4.49,0x274659);
           front(u+.32,u+.339,94.12,1.05,4.49,0x2d4d60);
           front(u,u+.4,94.12,3.83,.12,0xc0ad8e);
-          front(u+.06,u+.125,94.135,2.44,1.29,0xeac292)
+          front(u+.06,u+.125,94.135,2.44,1.29,(i+k)%3?0xeac292:0x84a6ac);
+          front(u,u+.4,94.14,1.24,.15,0x304f5c);
+          front(u+.02,u+.37,94.145,1.41,.4,i%3?0x849b9b:0xc2a984);
+          front(u+.17,u+.19,94.15,2.06,1.09,0xbca16e)
         }
         front(i+.02,i+.98,94.17,5.51,.49,i%4===0?0x315965:0x655a54);
         front(i+.07,i+.93,94.18,5.51,.067,0xffdb94);
@@ -412,6 +485,25 @@ export function monumenti(){
       if(opening){
         strip(i,i+1,77.8,95,H-.35,.73,roof,true);
         for(let j=1;j<=4;j++)strip(i,i+1,78.25,95,H+j*2.9,.26,roof)
+        // The tall openings through the outer perimeter lead to the
+        // sea-facing piazza. Recessed soffits give each one real depth.
+        for(let j=0;j<5;j++){
+          const r=80+j*3.4;
+          strip(i,i+1,r,r+.38,H-.61,.29,shadow);
+          front(i+.39,i+.61,r+.42,H-.65,.15,0xffdda3)
+        }
+        for(const k of [.085,.915])strip(i+k-.045,i+k+.045,94.55,95.34,-5.5,H+5.25,roof,true)
+      }
+      // The public pavement on Via Stabia falls almost four metres from
+      // the podium to the western end. Follow the curve down in treads
+      // rather than leaving a blank wall below the shop windows.
+      if(i<17){
+        const n=20-Math.floor(i*.93);
+        for(let j=0;j<n;j++){
+          const r=95.41+j*.232,y=.38-j*.207;
+          front(i,i+1,r+.232,y-.215,.215,j%4?0xb4a089:0x9d8d79);
+          quad(pt(i,r,y),pt(i+1,r,y),pt(i+1,r+.234,y),pt(i,r+.234,y),j%3?stone:roof)
+        }
       }
       for(let f=0;f<5;f++){
         const y=7.1+f*4.12;
@@ -424,12 +516,23 @@ export function monumenti(){
           const tint=[glass,0x598391,0x73949d,0x436a80][(i*7+f*5+k)%4];
           front(left,right,79.61,y+.46,3.07,tint);
           front(left+.042,right-.042,94.28,y+.45,3.07,tint);
-          front(left,right,79.56,y+2.94,.39,0x8eabb3)
+          front(left,right,79.56,y+2.94,.39,0x8eabb3);
+          const blind=(i*17+f*7+k*3)%11;
+          front(left+.041,right-.041,94.32,y+2.79,.73,0x819ca4);
+          if(blind<3)front(left+.041,right-.041,94.34,y+1.96+blind*.36,1.56-blind*.36,blind?0xe4d6be:0xbdad95);
+          front(left+.181,left+.205,94.38,y+.46,3.05,0xe6d6bc)
         }
         front(i,i+1,78.03,y+.4,.77,0x92aeb3);
         front(i,i+1,78.01,y+1.16,.11,stone);
         front(i,i+1,94.86,y+.42,.72,0x8b9fa1);
-        front(i,i+1,94.88,y+1.14,.11,stone)
+        front(i,i+1,94.88,y+1.14,.11,stone);
+        front(i+.476,i+.524,94.92,y+.41,.76,0xdacdb7);
+        if((i*3+f*7)%9<2){
+          const left=i+(f%2?.18:.55);
+          front(left,left+.24,95.01,y+.96,.34,0xad6c51);
+          front(left-.042,left+.273,95.02,y+1.3,.26,0x447958);
+          front(left+.054,left+.22,95.03,y+1.54,.12,(i+f)%3?0x71924d:0xdf7671)
+        }
       }
       strip(i,i+1,77.8,95.34,27.56,.63,roof);
       strip(i,i+1,78.12,95.01,28.18,.23,shadow);
@@ -452,6 +555,21 @@ export function monumenti(){
       const x=s>0?101:-24,z=s>0?-32:107;
       local(x,z,.692);
       box(0,-5,0,12.5,34.8,25.9,stone);
+      for(const side of [-1,1]){
+        local(x,z,.692+side*P/2);
+        for(let j=-2;j<=2;j++){
+          const q=j*4.77;
+          rect(q,.37,6.29,4.48,5.56,deep);
+          for(let k=-1;k<=1;k++)rect(q+k*1.35,.64,6.32,1.23,4.93,glass);
+          for(let f=0;f<5;f++){
+            const y=7.21+f*4.11;
+            rect(q,y,6.32,4.12,3.41,shadow);
+            for(let k of [-.89,.89])rect(q+k,y+.14,6.34,1.72,3.06,k>0?glass:0x668392)
+          }
+        }
+        for(let f=0;f<6;f++)box(0,6.68+f*4.11,6.33,25.93,.44,.81,roof);
+        for(let k of [-1,1])box(k*12.23,-4,6.35,.93,33.71,1.1,stone)
+      }
       for(const d of [0,P]){
         local(x,z,.692+d);
         rect(0,-1.03,13.07,10.26,7.23,deep);

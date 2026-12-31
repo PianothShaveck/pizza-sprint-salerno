@@ -4,21 +4,30 @@ import {PI,cos,sin,min,hypot,rng} from './corsa.js'
 // landmarks below are keyed to local OSM paths, in metres east and south.
 function castleSteps(b,Y){
  const x=-396.37,z=-1561.71,dx=-401.3-x,dz=-1573.7-z;
- const l=hypot(dx,dz),a=Math.atan2(dz,dx),nx=-dz/l,nz=dx/l,n=32;
- const p=(j,s,h=0)=>{
-  const X=x+dx*j/n+s*nx,Z=z+dz*j/n+s*nz;
-  return [X,Y(X,Z)+h,Z]
- };
+ const l=hypot(dx,dz),a=Math.atan2(dz,dx),nx=-dz/l,nz=dx/l,n=40;
+ // Straight flights on an uneven hillside. Constant risers and deeply
+ // embedded sides prevent the terrain from swallowing individual steps.
+ const bottom=Y(x,z)+.39,rise=(Y(x+dx,z+dz)+.42-bottom)/n;
+ const p=(j,s,h=0)=>[x+dx*j/n+s*nx,bottom+rise*j+h,z+dz*j/n+s*nz];
  for(let j=0;j<n;j++){
   const [X,H,Z]=p(j+.5,0);
-  b.box(X,H-.42,Z,l/n+.017,.7,1.82,j%3?0xc0ad8e:0xd9bd91,a)
+  b.box(X,H-1.6,Z,l/n+.015,1.6,2.1,j%3?0xac8965:0xb69274,a);
+  b.box(X,H-.049,Z,l/n+.067,.06,2.12,j%4?0xf6d8a8:0xe4c49e,a)
  }
- for(const side of [-.88,.88]){
-  for(let j=0;j<=n;j+=4){
-   const [X,H,Z]=p(j,side);
-   b.pole(X,H-.16,Z,.054,1.43,0x483e36,.064,X,Z,5);
+ for(const side of [-1,1]){
+  for(let j=0;j<=n;j+=5){
+   const [X,H,Z]=p(j,side*1.16);
+   b.box(X,H-1.36,Z,.31,1.71,.38,0xc79970,a);
+   b.box(X,H+.35,Z,.36,.085,.425,0xe9ca99,a);
+   b.pole(X,H+.4,Z,.046,.74,0x3e403c,.042,X,Z,5);
    if(j===n)continue;
-   for(const h of [.73,1.18])b.quad(p(j,side,h),p(j+4,side,h),p(j+4,side,h+.094),p(j,side,h+.094),0x6a4836)
+   for(const s of [1.035,1.28]){
+    const o=s*side;
+    b.quad(p(j,o,-1.62),p(j+5,o,-1.62),p(j+5,o,.26),p(j,o,.26),j%2?0xa58060:0xbb9270);
+    b.quad(p(j,o,.26),p(j+5,o,.26),p(j+5,o,.335),p(j,o,.335),0xf5dfab)
+   }
+   b.quad(p(j,1.035*side,.335),p(j,1.28*side,.335),p(j+5,1.28*side,.335),p(j+5,1.035*side,.335),0xf3d79a);
+   for(const h of [.68,1.06])b.quad(p(j,side*1.16,h),p(j+5,side*1.16,h),p(j+5,side*1.16,h+.069),p(j,side*1.16,h+.069),0x493c34)
   }
  }
  for(const [X,Z,h] of [[-410,-1560,7],[-416.5,-1564,8.5]]){
@@ -26,6 +35,12 @@ function castleSteps(b,Y){
   b.pole(X,y-.37,Z,.147,1.9,0x735640);
   b.ball(X,y+h*.54,Z,.95,h*.515,1.04,0x264f40,8);
   b.ball(X-.14,y+h*.68,Z,.76,h*.46,.74,0x447749,7)
+ }
+ for(const [X,Z] of [[-406,-1561],[-407,-1561.9],[-407.7,-1560.8],[-395,-1563.7],[-395.6,-1564.9],[-396.4,-1565.5]]){
+  const y=Y(X,Z);
+  b.ball(X,y+.14,Z,.81,.65,.76,0x46673d,7);
+  b.ball(X+.22,y+.4,Z,.58,.47,.56,0x729342);
+  for(let k=0;k<4;k++)b.ball(X+.33*cos(k*2),y+.74,Z+.33*sin(k*2),.15,.095,.15,0xf8c74a,4)
  }
 }
 
@@ -134,15 +149,24 @@ export function beachHut(b,x,y,z,color){
 export function forecourt(c){
  // The coloured lanes match the 9.5 m spacing of the stadium gates.
  c.save();c.translate(5374.8,2718.05);c.rotate(-.402);
- c.fillStyle='#cec1ac';c.fillRect(-120,-65,46,130);
+ c.fillStyle='#b9b2a7';c.fillRect(-151,-105,83,210);
+ c.fillStyle='#d2c4ae';c.fillRect(-140,-95,72,190);
  for(let i=-6;i<=6;i++){
   const z=i*9.5;
-  c.fillStyle=i%3?'#dacdbb':'#9d4e54';c.fillRect(-120,z-2.8,46,5.6);
+  c.fillStyle=i%3?'#dacdbb':'#9d4e54';c.fillRect(-134,z-2.8,60,5.6);
   c.fillStyle='#f9ead5';
-  for(const s of [-1,1])c.fillRect(-120,z+s*2.7,46,.18)
+  for(const s of [-1,1])c.fillRect(-134,z+s*2.7,60,.18)
  }
- c.fillStyle='#6054493d';
- for(let i=0;i<15;i++)c.fillRect(-119+i*3,-65,.12,130);
+ for(let i=-3;i<=3;i++){
+  const z=i*28.5+14.25;
+  c.fillStyle='#a29079';c.fillRect(-127,z-4.9,14,9.8);
+  c.fillStyle='#8c9f5d';c.fillRect(-126.5,z-4.4,13,8.8)
+ }
+ c.fillStyle='#6054493f';
+ for(let i=0;i<28;i++)c.fillRect(-151+i*3,-105,.13,210);
+ for(let i=-35;i<=35;i++)c.fillRect(-151,i*3,.13+83,.13);
+ c.fillStyle='#936462';c.fillRect(-138,-95,.64,190);c.fillRect(-137,-95,.24,190);
+ c.fillStyle='#fff0cd';c.fillRect(-138.5,-95,.24,190);
  c.restore()
 }
 

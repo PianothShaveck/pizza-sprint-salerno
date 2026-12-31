@@ -29,12 +29,16 @@ export class Sound{
    const src=ac.createBufferSource(),bp=ac.createBiquadFilter(),wind=ac.createGain();
    src.buffer=buf;src.loop=true;src.connect(bp);bp.type='bandpass';bp.frequency.value=650;
    bp.connect(wind);wind.gain.value=0;wind.connect(this.bus);this.wind=wind.gain;src.start();
+   const drops=ac.createBiquadFilter(),rain=ac.createGain();
+   drops.type='highpass';drops.frequency.value=2050;drops.Q.value=.15;
+   src.connect(drops);drops.connect(rain);rain.connect(this.bus);rain.gain.value=0;this.rain=rain.gain;
    this.mix()
   }catch{this.ctx?.close().catch(()=>{});this.ctx=null}
  }
  mix(){
   const ac=this.ctx;if(!ac)return;
   const audible=this.active&&this.on;
+  this.rain.setTargetAtTime(this.wet?.064:0,ac.currentTime,.25);
   this.bus.gain.setTargetAtTime(audible?.55:0,ac.currentTime,.028);
   this.musicBus.gain.setTargetAtTime(this.music?(this.ride?.68:.34):0,ac.currentTime,.18);
   if(!audible||!this.music||this.song||this.pending)return;

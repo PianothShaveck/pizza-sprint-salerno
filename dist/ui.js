@@ -17,6 +17,8 @@ const lines={
  mute:'M3 9h4l5-4v14l-5-4H3zM16 9l6 6m-6 0 6-6',
  fullscreen:'M9 4H4v5M15 4h5v5M4 15v5h5m6 0h5v-5',
  minimize:'M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5',
+ rain:'M6 14H5a4 4 0 1 1 1-8 6 6 0 0 1 11 1 4 4 0 1 1 1 7h-1M8 16l-2 4m7-5-3 7m8-6-2 4',
+ swap:'M4 7h15l-4-4m4 4-4 4M20 17H5l4-4m-4 4 4 4',
  clock:'M20 13a8 8 0 1 1-16 0 8 8 0 0 1 16 0M12 9v4l3 2M10 2h4M18 7l2-2',
  cam:'M3 8a2 2 0 0 1 2-2h3l2-3h4l2 3h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
  settings:'M9.6 2h4.8l.6 2.6 2.2 1.2 2.6-.7 2.1 3.8-1.9 1.9v2.4l1.9 1.9-2.1 3.8-2.6-.7-2.2 1.2-.6 2.6H9.6L9 19.4l-2.2-1.2-2.6.7-2.1-3.8L4 13.2v-2.4L2.1 8.9l2.1-3.8 2.6.7L9 4.6ZM15.6 12a3.6 3.6 0 1 1-7.2 0 3.6 3.6 0 0 1 7.2 0',
@@ -46,6 +48,8 @@ export function drawMap(canvas,d,r,opt={}){
  if(!mini&&!atlas){
   let x0=r.x,x1=r.x,z0=r.z,z1=r.z;
   if(r.goal||r.waypoint)for(let {b} of r.route){x0=Math.min(x0,b.x);x1=Math.max(x1,b.x);z0=Math.min(z0,b.z);z1=Math.max(z1,b.z)}
+  const other=r.duo?.alt;
+  if(other){x0=Math.min(x0,other.x);x1=Math.max(x1,other.x);z0=Math.min(z0,other.z);z1=Math.max(z1,other.z)}
   x=(x0+x1)/2;z=(z0+z1)/2;
   scale=Math.min(w/Math.max(450,(x1-x0)*1.3+110),h/Math.max(330,(z1-z0)*1.38+95));
   if(opt.view){x=opt.view.x;z=opt.view.z;scale=opt.view.scale}
@@ -108,6 +112,13 @@ export function drawMap(canvas,d,r,opt={}){
    ctx.restore()
   }
  }
+ if(r.duo?.alt&&!atlas){
+  dot(r.duo.alt,mini?10:17,'#ffcb3e');
+  if(!mini){
+   ctx.save();ctx.translate(r.duo.alt.x,r.duo.alt.z);
+   ctx.font=(24*m)+'px Bar';ctx.fillStyle='#19273e';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('2',0,0);ctx.restore()
+  }
+ }
  if(r.goal&&!atlas){
   ctx.beginPath();ctx.arc(r.goal.x,r.goal.z,m*11,0,7);ctx.lineWidth=m*4;ctx.strokeStyle='#fff9dc';ctx.stroke();ctx.fillStyle='#ff5a37';ctx.fill()
  }
@@ -156,7 +167,7 @@ function labelMap(ctx,d,r,x,z,w,h,m){
  if(m>3.1)return;
  let used=[],names=new Set;
  const spot=(p)=>[(p.x-x)/m+w/2,(p.z-z)/m+h/2];
- for(let p of [r,r.goal,r.waypoint])if(p)used.push([...spot(p),34,34]);
+ for(let p of [r,r.goal,r.waypoint,r.duo?.alt])if(p)used.push([...spot(p),34,34]);
  ctx.save();ctx.resetTransform();ctx.textAlign='center';ctx.textBaseline='middle';
  ctx.font='20px Nun, sans-serif';ctx.lineWidth=6;ctx.strokeStyle='#132a3c';
  const mark=(a,b,t,angle=0,monument=false)=>{

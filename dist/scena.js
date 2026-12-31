@@ -7,6 +7,7 @@ import {City} from './citta.js'
 import {Batch,sky,tela,texture} from './forme.js'
 import {mix,sin,cos,min,max,dist,PI,wrap,clamp,HANDOFF,STOP_RADIUS} from './corsa.js'
 import {StopZone,customer,frameExchange,meetingSpot,courierHands,handoff} from './consegna.js'
+import {Rain} from './pioggia.js'
 import {Signals} from './incroci.js'
 import {Gulls} from './golfo.js'
 const palette=[0xf1dfbc,0xc34037,0x3569ab,0xcbd6da,0x20465f,0xe89e33,0x7bb8ab];
@@ -67,6 +68,10 @@ export class Stage{
   this.hem.color.set(dusk?0xe7d2ff:0xfafaff);this.hem.groundColor.set(dusk?0xd4a5a1:0xf6e3de);
   this.scene.fog.color.set(dusk?0xffc399:0xb5e1f4);
   this.city.light(this.dusk)
+ }
+ weather(active){
+  if(active&&!this.rain)this.rain=new Rain(this);
+  this.rain?.set(active)
  }
  resize(){
   let w=innerWidth,h=innerHeight;this.aspect=w/h;
@@ -201,6 +206,7 @@ export class Stage{
   const horizontal=Math.atan(Math.tan(vertical*.5)*cam.aspect)/PI;
   background.repeat.set(horizontal,vertical/(.75*PI));
   background.offset.set(.5-.5*horizontal-cam.rotation.y/(2*PI),.5-.5*background.repeat.y+cam.rotation.x/(.75*PI));
+  this.rain?.update(dt,home);
   this.renderer.render(this.scene,cam)
  }
 }
