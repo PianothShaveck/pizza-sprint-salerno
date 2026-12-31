@@ -600,7 +600,9 @@ h1{font:1.95rem/1.15 Race;letter-spacing:-.025em;margin:0}p{margin:8px 0 12px;li
 }
 
 /* Keep the exit within thumb reach even with a long receipt. */
-#card.pauseCard .end{position:sticky;bottom:-9px;z-index:1;background:linear-gradient(transparent,#112844 14%);padding-top:5px}
+#card.pauseCard:not(.mapcard){padding-bottom:0}
+#card.pauseCard .end{position:sticky;bottom:0;z-index:1;background:#112844;border-top:1px solid #ffffff30;padding:5px 0 7px}
+#card.pauseCard .orderInfo p{text-wrap:balance}
 #card.pauseCard .end .primary{margin-block:5px 8px}
 #batch.stacked::before{content:'';position:absolute;top:2px;left:12%;width:76%;height:4px;background:var(--yellow);border-radius:4px;transform-origin:left;transform:scaleX(var(--balance,1))}
 #batch.stacked.unstable::before{background:white}
