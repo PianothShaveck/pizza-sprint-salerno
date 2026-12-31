@@ -3,6 +3,7 @@ import {rng,cos,sin,PI,min,max,abs,hypot,atan2,clamp,dist} from './corsa.js'
 import {Batch,TileBatch,facade,boat,palm,tela,texture} from './forme.js'
 import {docks,sheds} from './banchina.js'
 import {Frontages,bespoke} from './facciate.js'
+import {gardenWater} from './parchi.js'
 import {monumenti} from './monumenti.js'
 import {roadSections,pointKey} from './viabilita.js'
 import {Illuminations} from './luci.js'
@@ -164,6 +165,7 @@ export class City{
   for(let p of map.paths)indexLine('paths',p,1,6);
   for(let l of map.land)index('areas',l,l[1],2);
   this.frontages=new Frontages();
+  this.frontages.addParks(Y);
   for(let [id,h,p] of map.buildings){
    index('shadows',[id,h,p],p,22);
    if(bespoke(id))this.frontages.add(id,p,Y);
@@ -201,6 +203,9 @@ export class City{
    let t=this.cell(F(x/tile),F(z/tile)),[d]=nearWay(x,z,t.roads);
    if(d<.42||(x>-623&&x<-602&&z>-897&&z<-885&&type!==5)||t.shadows.some(o=>atLine(x,z,o[2])[0]<.8))return;
    let item=[x,z,a,type,side,seed()*4e5|0];
+   if(type===14&&hypot(x-5110,z-2430)<55)return;
+   if((type<=1||type===8)&&hypot(x-1024,z+528)<8.6)return;
+   if((type<=1||type===8)&&t.shadows.some(([id,,p])=>bespoke(id)&&atLine(x,z,p)[0]<3.2))return;
    // Leave the station canopy and the drive-through pylon clear of trees.
    if((type<=3||type===8)&&(hypot(x-3371,z-1161)<6.6||hypot(x-1026,z+577)<11))return;
    // Keep the turn into a side street in view. Test against the nearest
@@ -515,6 +520,15 @@ export class City{
   hillside(c,x,z,this.Y.raw||this.Y);
   if(job&&performance.now()>=job.until)yield;
   for(let [i,p] of t.areas){linea(p,c);c.fillStyle=['','#82b964','#ffda9d','#55b2cd','#c4b8ac'][i];c.fill()}
+  gardenWater(c,x,z);
+  if(x+tile>5070&&x<5220&&z+tile>2370&&z<2490){
+   c.save();c.translate(5129,2441);c.rotate(-.827);
+   c.fillStyle='#b8aaa1';c.fillRect(-32,-18,98,19);
+   c.fillStyle='#d5c9b8';
+   for(let j=-31;j<66;j+=4)c.fillRect(j,-18,.32,19);
+   for(let j=-17;j<1;j+=3)c.fillRect(-32,j,98,.19);
+   c.restore()
+  }
   if(x+tile>5190&&x<5360&&z+tile>2630&&z<2880)forecourt(c);
   const centro=x<890&&x>-950&&z<-310&&z>-1450;
   let stroke=(p,w,col)=>{linea(p,c);c.strokeStyle=col;c.lineWidth=w;c.stroke()};

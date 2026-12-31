@@ -239,6 +239,7 @@ function start(replay=false,sky='',plan=replay?activePlan:null,shipment=plan?rid
  weather();
  if(sprint)sprint.track(ride);
  stage.last=null;stage.look=0;stage.orbit=0;stage.theta=ride.heading;stage.pitch=Math.atan(ride.slope);
+ stage.arrival(free?tourStart?.view:null);
  stage.scale=stage.cpu?.60:1;stage.resize();stage.city.update(ride,true);
  $('#voice').hidden=true;
  $('#right [data-act=cam]').setAttribute('aria-label',free?'Scatta una foto':'Visuale');
@@ -274,6 +275,7 @@ function jumpTour(pin){
  if(!ride.teleport(pin))return false;
  cancelTrack();
  stage.last=null;stage.theta=ride.heading;stage.orbit=stage.ahead=stage.shake=0;stage.pitch=Math.atan(ride.slope);
+ stage.arrival(pin.view);
  stage.effects.reset();resetReward();album.reset();resetKeys();radarCenter=null;
  $('#voice').hidden=true;stage.render(0,false);
  return true

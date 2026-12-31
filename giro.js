@@ -1,3 +1,5 @@
+import {addresses} from './indirizzi.js'
+
 // Pin the centreline of a real, rideable segment. The lane offset is added
 // only when placing the scooter. OSM nodes on a straight can be far apart.
 export function roadPin(net,x,z,preferred=null){
@@ -61,6 +63,17 @@ export function tourWaypoint(net,{e,s}){
 // ways, private approaches or roads outside Salerno. Built on first search.
 function normal(s){
  return s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()
+}
+// Only the search box knows these names. Keep the map and album uncluttered.
+const scenery=addresses.map(([,name,x,z,reverse,aliases,tx,tz])=>({
+ name,x,z,reverse,words:normal(name+' '+aliases),view:{x:tx,z:tz}
+}))
+export function addressMatches(net,s){
+ return streetMatches(scenery,s,8).map(({name,x,z,reverse,words,view})=>{
+  const approach=roadPin(net,x,z)
+  const pin=reverse?flipPin(approach):approach
+  return {name,words,pin:{...pin,name,view}}
+ })
 }
 export function streetIndex(net){
  const roads=new Map()

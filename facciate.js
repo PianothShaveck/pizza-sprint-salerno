@@ -1,9 +1,12 @@
 import {Group,ShapeUtils,Vector2,MeshBasicMaterial} from './three.module.js'
 import {Batch,tela,texture} from './forme.js'
+import {architecture,entranceWall,recess} from './architetture.js'
+import {garden,parks} from './parchi.js'
 
 // These are street scenery. Keep the surveyed OSM polygons for the walls,
 // roof, road clearance and camera. No additions to the visitor album.
 const designs=new Map([
+ ...architecture,
  [93774473,[5.6,0x4b4341,mercatello]],
  [50805336,[10.6,0xf5dfb4,stazione]],
  [672093589,[21.6,0xf4eee2,hotel]],
@@ -26,17 +29,18 @@ function front(site,x,z,a,length){
   batch.quad(xyz(u-w/2,y,v),xyz(u+w/2,y,v),xyz(u+w/2,y+h,v),xyz(u-w/2,y+h,v),col,...(uv||[]))
  }
  function sign(u,y,v,w,h,index,paint){
-  const ctx=site.ctx??=tela(512,256)
+  const ctx=site.ctx??=tela(512,site.single?128:256)
   ctx.save();ctx.translate(0,index*128)
   paint(ctx);ctx.restore()
-  panel(u,y,v,w,h,0xffffff,signs,[.996,.492,.002,index?.004:.504])
+  panel(u,y,v,w,h,0xffffff,signs,site.single?[.996,.984,.002,.008]:[.996,.492,.002,index?.004:.504])
  }
  return {box,panel,sign,xyz,length,a}
 }
 function name(text,back,fg,size=83){
+ const ink=value=>typeof value==='number'?'#'+value.toString(16).padStart(6,'0'):value
  return ctx=>{
-  ctx.fillStyle=back;ctx.fillRect(0,0,512,128)
-  ctx.fillStyle=fg;ctx.textAlign='center';ctx.textBaseline='middle'
+  ctx.fillStyle=ink(back);ctx.fillRect(0,0,512,128)
+  ctx.fillStyle=ink(fg);ctx.textAlign='center';ctx.textBaseline='middle'
   ctx.font='900 '+size+'px Arial';ctx.fillText(text,256,69,470)
  }
 }
@@ -229,37 +233,69 @@ export function building(id,polygon){
   const dx=v.x-u.x,dz=v.y-u.y,k=area>0?-1:1
   return front(site,(u.x+v.x)/2,(u.y+v.y)/2,atan2(k*dz,k*dx),hypot(dx,dz))
  }
- const site={b,signs,n,wall}
+ const site={b,signs,n,wall,name,height,single:architecture.has(id)}
  for(let i=0;i<n;i++){
   const frame=wall(i)
   frame.panel(0,-10,0,frame.length,height+10,color)
  }
  details(site)
+ return assemble(site,object)
+}
+function assemble(site,object=new Group()){
+ const {b,signs}=site
  object.add(b.mesh())
  if(site.ctx)object.add(signs.mesh(new MeshBasicMaterial({map:texture(site.ctx)})))
  return object
 }
 
-// Meshes and canvases are made on the first approach, at most four times.
-// Leave room for the longest side of the former mill in the culling radius.
+// Retain nearby meshes through U-turns. Reclaim distant geometry and
+// private sign textures during longer rides and repeated teleports.
 export class Frontages{
  constructor(){this.places=[]}
+ addParks(Y){
+  for(const park of parks)this.places.push({...park,y:0,Y})
+ }
  add(id,p,Y){
-  const x=p[0],z=p[1]
+  let x=p[0],z=p[1],radius=550
+  if(architecture.has(id)){
+   const xs=p.filter((_,i)=>!(i%2)),zs=p.filter((_,i)=>i%2)
+   x=(Math.min(...xs)+Math.max(...xs))/2;z=(Math.min(...zs)+Math.max(...zs))/2
+   radius=310+hypot(Math.max(...xs)-x,Math.max(...zs)-z)
+  }
   // Use the seafront entrance elevation rather than the hill behind it.
-  const y=id===672093589?Y(1347,-253):id===1158453853?Y(1450,-3763):Y(x,z)
-  this.places.push({x,y,z,p,id})
+  let y
+  if(entranceWall.has(id)){
+   const j=entranceWall.get(id)*2,k=(j+2)%p.length
+   y=Y((p[j]+p[k])/2,(p[j+1]+p[k+1])/2)
+  }else y=id===672093589?Y(1347,-253):id===1158453853?Y(1450,-3763):Y(x,z)
+  this.places.push({x,y,z,p:recess(id,p),id,radius})
  }
  update(r,scene){
   for(const place of this.places){
-   const {x,y,z,p,id}=place
-   const near=(r.x-x)**2+(r.z-z)**2<550**2
+   const {x,y,z,p,id,radius}=place
+   const d2=(r.x-x)**2+(r.z-z)**2,near=d2<radius**2
    if(near&&!place.object){
-    const object=place.object=building(id,p)
+    if(place.draw){
+     const site={b:new Batch(),signs:new Batch(),name,single:true}
+     garden(site,place.Y,place.draw,front)
+     place.object=assemble(site)
+    }else place.object=building(id,p)
+    const object=place.object
     object.position.y=y
     scene.add(object)
    }
    if(place.object)place.object.visible=near
+   if(place.object&&(place.draw||architecture.has(id))&&d2>(radius+245)**2){
+    scene.remove(place.object)
+    for(const mesh of place.object.children){
+     mesh.geometry.dispose()
+     if(mesh.material.map){
+      mesh.material.map.dispose()
+      mesh.material.dispose()
+     }
+    }
+    place.object=null
+   }
   }
  }
 }
