@@ -287,7 +287,7 @@ export class Ride{
  }
  // Integrate an independent body. Steering and kerb contacts use only local
  // asphalt and heading. They never consult the GPS path or the next stop.
- drive(dt,input,brake=false){
+ drive(dt,input,brake=false,powered=false){
   const speed=this.v;
   this.steer=mix(this.steer,input,1-Math.exp(-dt*(input?14:22)));
   const steering=this.steer*min(2.92,(.98+speed*.25),21.8/max(1,speed))*this.grip;
@@ -339,15 +339,34 @@ export class Ride{
   if(clear>0&&wall){
    let len=hypot(ox,oz),out=(sx*ox+sz*oz)/len;
    x-=ox/len*clear;z-=oz/len*clear;
-   let back=cos(wall.dir-this.heading)<0,turn=wrap(wall.dir+(back?PI:0)-this.heading);
    if(out*speed>8.3&&speed>11)this.impact(6,'curb');
-   if(out>0&&speed>.1){
+   if(out>0&&speed>0){
     this.v*=Math.exp(-dt*(out*out*3.4+(this.scrape>.18?.48:0)));
-    // At a round end cap the street tangent points into the wall. Leave
-    // the bars free and let a head-on stop enable the standing U-turn.
-    if(abs(ox*wall.dx+oz*wall.dz)>.001){
-     if(out>.9)this.v=0
+    // A wide approach can extend beyond the kerb of a crossing street.
+    // Its rounded end has a different tangent from the incoming road.
+    const axial=ox*wall.dx+oz*wall.dz;
+    if(abs(axial)>.001){
+     if(out>.9)this.v=0;
+     const node=axial>0?wall.b:wall.a;
+     const open=node.out.length>1||node.out.length===1&&(!node.out[0].rev||node.inc.length>1);
+     if(powered&&speed<3&&open){
+      // Roll along the rim in the direction chosen by the rider. At a
+      // head-on stop prefer a legal exit. Keep blind alleys free to turn.
+      const normal=atan2(ox,-oz),angle=wrap(this.heading-normal);
+      const exit=node.out.reduce((a,b)=>cos(b.dir-this.heading)>cos(a.dir-this.heading)?b:a);
+      const side=abs(input)>.12?input:out<.9?angle:wrap(exit.dir-normal);
+      const turn=(side<0?-PI/2:PI/2)-angle;
+      this.heading=wrap(this.heading+clamp(turn,-dt*3.8,dt*3.8))
+     }
     }else{
+     // Hitting a kerb nearly square-on, let the rider choose the side.
+     // A neutral handlebar should not send them against a one-way street.
+     let turn=wrap(wall.dir-this.heading),back=abs(turn)>PI/2;
+     if(out>.85){
+      if(abs(input)>.12)back=turn*input<0;
+      else if(!wall.rev)back=false
+     }
+     if(back)turn=wrap(turn+PI);
      this.heading+=turn*min(1,dt*11);
      this.drift=clamp(turn,-.3,.3)
     }
@@ -967,7 +986,7 @@ export class Ride{
   let top=this.maxSpeed+(this.boost?7:this.pulling?2.45:0);
   if(this.v>top)accel=min(accel,-6.8);
   if(!this.stun||brake)this.v=clamp(this.v+dt*(accel-.003*this.v*this.v-this.slope*5),0,max(this.v,top));
-  this.drive(dt,steer,brake);
+  this.drive(dt,steer,brake,!brake&&(gas||this.boost>0));
   if(this.maxi&&this.move)strain(this,dt);
   // Briefly crossing the mouth of a one-way street is harmless. Only
   // sustained riding against its direction suspends precision bonuses.

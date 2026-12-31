@@ -1,0 +1,110 @@
+import assert from 'node:assert/strict'
+import {Ride,streets,field,rng,dist,wrap} from '../dist/corsa.js'
+import {load} from './driver.mjs'
+
+const net=streets(load('salerno')),ground=field(load('relief')),r=new Ride(net,ground)
+const road=(a,b)=>net.nodes[a].out.find(e=>e.b.i===b)
+const position=(e,s,lane)=>({e,s,x:e.a.x+e.dx*s-e.dz*lane,z:e.a.z+e.dz*s+e.dx*lane})
+r.random=rng(257)
+
+// Brake on the real approach. Never set the rider's pose after the stop.
+function approach(e,{before=1.5,lane=0,v=14,assist=true,grade=0}={}){
+  r.ground=grade?(x,z)=>grade*(x*e.dx+z*e.dz):ground
+  r.reset(0,true,e.a)
+  Object.assign(r,position(e,e.l-before,lane),{v,assist,wet:!!grade,heading:e.dir,
+    move:true,events:[],cars:[],line:null,cell:null})
+  r.prevWorld={x:r.x,z:r.z}
+  r.pose(0);r.distance()
+}
+
+for(const hz of [30,60,90,120,144]){
+  const dt=1/hz
+  function stop(){
+    for(let i=0;i<hz;i++)r.step(dt,{brake:true})
+    assert.equal(r.v,0)
+    const pose=[r.x,r.z,r.heading]
+    for(let i=0;i<hz/2;i++)r.step(dt)
+    assert.deepEqual([r.x,r.z,r.heading],pose,'Senza gas né sterzo si resta fermi')
+  }
+  function depart(steer=0,turbo=false){
+    const start={x:r.x,z:r.z}
+    if(turbo)assert(r.turbo())
+    for(let i=0;i<2*hz;i++){
+      const {x,z,v}=r
+      r.step(dt,{gas:!turbo,steer:i<hz*.21?steer:0})
+      // One integration step plus at most the same distance projected
+      // onto the nearest kerb, which can belong to a different street.
+      assert(dist({x,z},r)<=2*(v+19*dt)*dt+1e-8,'Nessun salto per liberarsi dal bordo')
+    }
+    assert(dist(r,start)>8,'Ripartenza a '+hz+' Hz')
+    assert(!r.wrong&&r.crashes===0)
+  }
+
+  // Via Adolfo Cilento is wider than Lungomare Trieste. The protruding
+  // semicircle used to zero the speed on every frame, even under throttle.
+  const e=road(483,484)
+  for(const assist of [true,false]){
+    for(const grade of [0,.27,-.27]){
+      approach(e,{assist,grade})
+      stop()
+      assert(Math.abs(dist(r,e.b)-(e.w*.5-.35))<1e-7)
+      depart(0,grade<0)
+      assert.equal(r.e.b.i,7630)
+    }
+
+    // Both exits of Via Luigi De Marzia are legal. A brief turn from
+    // rest must win even if the waypoint is down the opposite branch.
+    for(const side of [-1,1]){
+      approach(road(888,3657),{assist})
+      stop()
+      r.via(net.nodes[side<0?3659:17030])
+      depart(side)
+      assert.equal(r.e.b.i,side<0?17030:3659)
+    }
+  }
+
+  // Offset wheel at a short link on Via Stazio, then a straight kerb
+  // on Via Irno where the nearest tangent would point against traffic.
+  approach(road(14196,3031),{lane:-1.3})
+  stop();depart()
+  assert.equal(r.e.b.i,3032)
+  approach(road(376,377))
+  stop();depart()
+
+  // Red at Torrione. Wait behind a stationary car, collect the stop
+  // credit, then accelerate on green while the car clears the junction.
+  const p=net.lights.points.find(p=>p.e.b.i===21227)
+  approach(p.e,{before:8.8,lane:1.55,v:5})
+  const c={...position(p.e,p.e.l-4.15,1.55),lane:1.55,dir:p.e.dir,speed:0,
+    v:7,homeLane:1,type:'auto',width:.85,length:1.9,id:++r.vehicleId,straight:true}
+  r.cars.push(c);r.planTraffic(c)
+  r.seconds=15-p.offset
+  for(let i=0;i<hz;i++)r.step(dt,{brake:true})
+  assert(r.light?.won&&c.atRed&&!r.v)
+  for(let i=0;i<4.3*hz;i++)r.step(dt,{brake:true})
+  assert(r.light?.color==='green'&&!c.atRed&&c.speed>0&&r.signalWait>4)
+  depart()
+}
+console.log('Ripartenze ai bordi e in coda, sensi unici, sterzo con GPS contrario e pendenze a 5 frequenze OK')
+
+// Optional sweep of roughly T-shaped junctions, excluding blind alleys.
+// Check sustained motion only. This is not a test of route choice.
+if(process.argv.includes('--rete')){
+  const approaches=net.nodes.flatMap(n=>n.out).filter(e=>{
+    const exits=e.b.out.filter(f=>f!==e.rev)
+    return e.l>7&&r.junction(e.b)&&exits.length&&
+      exits.every(f=>Math.abs(Math.abs(wrap(f.dir-e.dir))-Math.PI/2)<.5)
+  })
+  for(const lane of [0,.5,-.5,1.3,-1.3]){
+    const stuck=[]
+    for(const e of approaches){
+      approach(e,{before:1,lane,v:0})
+      for(let i=0;i<90;i++)r.step(1/60,{gas:true})
+      const last={x:r.x,z:r.z}
+      for(let i=0;i<60;i++)r.step(1/60,{gas:true})
+      if(dist(r,last)<.04)stuck.push([e.a.i,e.b.i])
+    }
+    console.log('Scarto laterale',lane,'m ·',stuck.length,'blocchi su',approaches.length,'accessi')
+    assert.deepEqual(stuck,[])
+  }
+}
