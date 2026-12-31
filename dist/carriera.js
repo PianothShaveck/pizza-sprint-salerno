@@ -91,7 +91,7 @@ const int=(n,cap=1e9)=>Number.isSafeInteger(n)&&n>=0?Math.min(n,cap):0;
 export function restore(raw){
  const cfg={sound:true,music:true,oneHand:false,dusk:false,rain:false,assist:true,far:false,stars:{},best:{},wins:{},played:false,
   mastery:{},kits:{},
-  bank:0,tune:[0,0,0,0],guide:true,ghost:true,school:0,found:{},bike:0,deliveries:0,bestChain:0,perfect:0,requests:0};
+  bank:0,tune:[0,0,0,0],guide:true,tourTraffic:true,tourPeople:true,tourGuide:true,ghost:true,school:0,found:{},bike:0,deliveries:0,bestChain:0,perfect:0,requests:0};
  let old;
  try{old=JSON.parse(raw)}catch{return cfg}
  if(!old||typeof old!=='object')return cfg;

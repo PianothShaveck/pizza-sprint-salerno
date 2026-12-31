@@ -176,7 +176,7 @@ export class Effects{
   const turn=r.instr;
   // A short mark at the chosen junction only. It has no physical effect,
   // never fills an entire street and disappears with the GPS switch.
-  if(this.config.guide&&(r.goal||r.waypoint)&&turn&&turn.m<51&&
+  if((r.free?this.config.tourGuide:this.config.guide)&&(r.goal||r.waypoint)&&turn&&turn.m<51&&
      turn.m<r.left-10&&Math.abs(turn.angle)>.48&&Math.abs(turn.angle)<2.57){
    const exit=r.route.find(e=>e.a===turn.node);
    if(exit){

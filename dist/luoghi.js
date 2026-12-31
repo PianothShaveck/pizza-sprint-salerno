@@ -42,7 +42,7 @@ export function nearestPlace(places,ride,found={}){
 // The caller commits the discovery. Pausing, turning on the spot, a new
 // spawn, and stationary handoff animations cannot mint cards.
 export function discover(places,ride,found={}){
- if(!ride.move||ride.finished||ride.encounter||ride.hold||!(ride.v>=.5&&ride.odometer>=18))return null;
+ if(!ride.move||ride.finished||ride.encounter||ride.hold||!(ride.v>=.5&&ride.odometer-(ride.sinceWarp||0)>=18))return null;
  const p=nearestPlace(places,ride,found);
  return p&&(p.x-ride.x)**2+(p.z-ride.z)**2<=p.radius**2?p:null
 }

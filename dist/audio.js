@@ -1,3 +1,5 @@
+import {Ambiente} from './ambiente.js'
+
 // A single user-activated context. Download and decode the optional track
 // only after a gesture. Effects and music share the master mute switch.
 export class Sound{
@@ -50,10 +52,20 @@ export class Sound{
    this.mix()
   }catch{this.ctx?.close().catch(()=>{});this.ctx=null}
  }
+ surroundings(data,r,group,dt){
+  if(!this.ctx||!this.active||!this.on||!this.ride||this.noAmbience)return;
+  try{
+   this.ambient??=new Ambiente(this.ctx,this.bus,data);
+   this.ambient.update(r,group,dt)
+  }catch{
+   // A missing audio node must not stop input or animation on older phones.
+   this.noAmbience=true;this.ambient?.dispose();this.ambient=null
+  }
+ }
  mix(){
   const ac=this.ctx;if(!ac)return;
   const audible=this.active&&this.on;
-  if(!audible||!this.ride)this.quiet();
+  if(!audible||!this.ride){this.quiet();this.ambient?.mute()}
   this.rain(ac.currentTime,this.wet&&this.ride&&audible ? .045 : 0);
   this.bus.gain.setTargetAtTime(audible?.55:0,ac.currentTime,.028);
   this.musicBus.gain.setTargetAtTime(this.music?(this.ride?.68:.34):0,ac.currentTime,.18);

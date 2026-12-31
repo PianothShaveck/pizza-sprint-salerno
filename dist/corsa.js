@@ -1,3 +1,4 @@
+import {roadLimits,guideBack} from './rientro.js';
 import {prepareLine,rideLine} from './slalom.js';
 import {loadStack,strain} from './maxi.js';
 import {deliveryLimit,impactDelay} from './tempi.js';
@@ -90,6 +91,7 @@ export function streets(d){
  }
  const net={near,nearby,plan,nodes,streetAt,key,buildings:d.buildings};
  net.lights=new Crossings(d,net);
+ net.limits=roadLimits(d,net);
  return net
 }
 const forward=e=>e.b.out.filter(q=>q.b!==e.a),ahead=(e,opts=forward(e))=>opts.reduce((v,k)=>!v||abs(wrap(k.dir-e.dir))<abs(wrap(v.dir-e.dir))?k:v,null)||e.rev||e.b.out[0];
@@ -139,6 +141,7 @@ export class Ride{
  }
  reset(id,free=false,origin=null,order=null){
   Object.assign(this,{finished:false,maxi:null,zone:id,free,done:0,money:0,pts:0,odometer:0,seconds:0,signalWait:0,move:false,cool:0,stun:0,park:0,hold:0,roll:0,v:0,steer:0,lean:0,cars:[],crashes:0,fares:0,tips:0,fees:0,encounter:null,bill:null,bonus:0,bag:0,chain:0,passes:0,charge:1,boost:0,events:[],cell:null,prevWorld:null,waypoint:null,trail:[],hint:null,expired:0,bruises:0,drift:0});
+  this.sinceWarp=0;
   this.trios=0;this.chainLimit=7;this.chainTime=this.bestChain=this.dodges=this.curves=0;
   this.draft=this.draftGap=this.draftSide=this.drafts=this.against=0;
   this.draftCar=null;this.blockedCredits=false;
@@ -161,6 +164,7 @@ export class Ride{
  }
  get grip(){return (1+this.tune[2]*.115)*(this.setup?.grip??1)*(this.wet?.91:1)}
  begin(p){
+  this.boundary=null;
   if(this.done===1&&this.offerDouble&&!this.free){
    this.duo=twoDoors(this.net,this.stops);
    if(this.duo)this.duo.start=this.seconds
@@ -168,9 +172,10 @@ export class Ride{
   this.routeEdge=null;this.goal=this.free?null:this.stops[this.done+1];this.waypoint=null;this.trail=[];
   if(this.goal)this.net.plan(this.goal);
   if(!this.done){
-   this.e=this.goal?p.to:p.out.find(e=>e.r[3])||p.out[0];
-   this.s=0;this.heading=this.e.dir;
-   Object.assign(this,along(this.e,0,this.e.lane));this.pose(0)
+   const pin=this.free&&p.e;
+   this.e=pin?p.e:this.goal?p.to:p.out.find(e=>e.r[3])||p.out[0];
+   this.s=pin?p.s:0;this.heading=this.e.dir;
+   Object.assign(this,along(this.e,this.s,this.e.lane));this.pose(0)
   }
   this.distance();this.initial=this.left;
   this.limit=deliveryLimit(this);
@@ -201,6 +206,28 @@ export class Ride{
     this.net.plan(this.goal)
    }else duo.bays.set(duo.alt,null)
   }
+ }
+ // A free ride has no deliveries, street obstacles or timed rewards.
+ // Sound and graphics use these flags only while free is true.
+ setTour(traffic,people){
+  if(!this.free)return false;
+  this.tourPeople=people;
+  if(this.tourTraffic===traffic)return true;
+  this.tourTraffic=traffic;
+  this.cars=[];this.draftCar=null;this.passSide=this.draftSide=this.draft=this.draftGap=0;
+  if(traffic)this.populate(true);
+  return true
+ }
+ teleport(pin){
+  const e=pin?.e;
+  if(!this.free||!e||!Number.isFinite(pin.s)||pin.s<0||pin.s>e.l||
+     this.net.nodes[e.a.i]!==e.a||!e.a.out.includes(e))return false;
+  const {odometer,seconds,charge,signalWait,paidLights,crashes}=this;
+  this.reset(this.zone,true,pin);
+  // Keep the real distance and world clock. Cancel ongoing manoeuvres,
+  // clear the old traffic and do not mint a turbo or a postcard on arrival.
+  Object.assign(this,{odometer,seconds,charge,signalWait,paidLights,crashes,sinceWarp:odometer});
+  return true
  }
  // Change only the destination, never the driving state or timer. If
  // the other door is reached before the selected one, serve it first.
@@ -242,7 +269,7 @@ export class Ride{
    // scooter leaves the junction, give the turn from its actual heading
    // instead of routing round the block or back along a zero-length leg.
    const exit=e.a.to;
-   const atStart=exit&&exit!==e&&max(this.s,this.odometer)<min(e.w,exit.w)*.5-.35;
+   const atStart=exit&&exit!==e&&max(this.s,this.odometer-this.sinceWarp)<min(e.w,exit.w)*.5-.35;
    if(atStart){
     e=exit;m=e.l;this.route[0]=e;
     const angle=wrap(e.dir-this.heading);
@@ -287,8 +314,8 @@ export class Ride{
  }
  // Integrate an independent body. Steering and kerb contacts use only local
  // asphalt and heading. They never consult the GPS path or the next stop.
- drive(dt,input,brake=false,powered=false){
-  const speed=this.v;
+ drive(dt,input,brake=false,powered=false,priorSpeed=this.v){
+  let speed=this.v;
   this.steer=mix(this.steer,input,1-Math.exp(-dt*(input?14:22)));
   const steering=this.steer*min(2.92,(.98+speed*.25),21.8/max(1,speed))*this.grip;
   // Briefly load the front wheel by braking *into* a turn. Fade the
@@ -308,6 +335,7 @@ export class Ride{
    yaw+=delta*min(9,4+speed*.4)*damping;
    this.drift=clamp(delta*.66,-.32,.32)
   }
+  yaw=guideBack(this,dt,input,brake,yaw,priorSpeed);speed=this.v;
   this.heading=wrap(this.heading+dt*yaw);
   const sx=sin(this.heading),sz=-cos(this.heading);
   // At a fork the centre of a side street can pass under a wheel going
@@ -334,10 +362,11 @@ export class Ride{
    const grade=(inside?min(d,lateral):d)+max(0,outside)*3+alignment;
    if(grade<best){best=grade;edge=oriented(q,this.heading);s=edge===q?t:q.l-t}
   }
-  this.scrape=clear>0&&speed>3?this.scrape+dt:0;
+  this.scrape=clear>0&&speed>3&&!this.boundary?.turning?this.scrape+dt:0;
   if(this.scrape>.18){this.chain=this.chainTime=0;this.kick=0}
   if(clear>0&&wall){
-   let len=hypot(ox,oz),out=(sx*ox+sz*oz)/len;
+   // Keep the wheels on the asphalt during a guided turn, without a second steering impulse.
+   let len=hypot(ox,oz),out=this.boundary?.turning?0:(sx*ox+sz*oz)/len;
    x-=ox/len*clear;z-=oz/len*clear;
    if(out*speed>8.3&&speed>11)this.impact(6,'curb');
    if(out>0&&speed>0){
@@ -414,6 +443,7 @@ export class Ride{
  }
  reverse(){
   if(this.v>2||this.hold||this.encounter)return false;
+  this.boundary=null;
   this.slide=this.kick=0;this.pulling=false;
   this.heading=wrap(this.heading+PI);this.steer=0;this.v=0;this.drift=0;this.corner=null;
   if(this.e.rev){this.e=this.e.rev;this.s=this.e.l-this.s}
@@ -523,6 +553,10 @@ export class Ride{
     this.lessonRoad=this.route.slice()
    }
   }
+  if(this.free){
+   this.line=null;
+   if(this.tourTraffic===false)return
+  }
   // Keep the first two exercises repeatable. Side streets remain populated,
   // but no random cars should enter the lesson from a connecting street.
   const crossesLesson=(e,s,car)=>{
@@ -537,6 +571,7 @@ export class Ride{
   };
   const place=(e,s,sign,kind,v=5.8,fixedLane)=>{
    let car=kind==='auto';
+   if(this.free&&!car)return;
    if(car?this.cars.length>=profile.cars:this.events.length>=30)return;
    // The historic centre has slow local scooters in the narrower lanes.
    // Do not seed cars, vans or hard barriers there.
@@ -610,13 +645,13 @@ export class Ride{
   }
   // Give a manually chosen road first pick of the available slots. Include
   // long links whose endpoints may be outside the neighbourhood index.
-  if(!first||this.free){
+  if(!first&&!this.free){
    let e=this.e,offset=this.s+(first?39:145);
    for(let i=0;i<60&&offset>e.l;i++){offset-=e.l;e=ahead(e)}
    if(offset<=e.l)place(e,offset,e.r[2]&&random()<.5?-1:1,profile.mix[random()*profile.mix.length|0])
   }
   for(let i=0;i<130&&links.length;i++){
-   if(this.cars.length>=profile.cars&&this.events.length>=30)break;
+   if(this.cars.length>=profile.cars&&(this.free||this.events.length>=30))break;
    let e=links[random()*links.length|0],s=random()*e.l;
    if(e.l<4)continue;
    let p=along(e,s),m=dist(p,this);
@@ -626,7 +661,7 @@ export class Ride{
    if(this.cars.length<profile.cars&&random()<.23)kind='auto';
    place(e,s,(!e.r[2]&&kind==='auto')||random()<.5?1:-1,kind,5+random()*5)
   }
-  prepareLine(this,ahead,first,start)
+  if(!this.free)prepareLine(this,ahead,first,start)
  }
  // Follow one object from approach to clearance. Being behind a vehicle on a
  // parallel road cannot turn into a pass much later at the next intersection.
@@ -985,8 +1020,9 @@ export class Ride{
   if(this.pulling)accel+=7.8;
   let top=this.maxSpeed+(this.boost?7:this.pulling?2.45:0);
   if(this.v>top)accel=min(accel,-6.8);
+  const priorSpeed=this.v;
   if(!this.stun||brake)this.v=clamp(this.v+dt*(accel-.003*this.v*this.v-this.slope*5),0,max(this.v,top));
-  this.drive(dt,steer,brake,!brake&&(gas||this.boost>0));
+  this.drive(dt,steer,brake,!brake&&(gas||this.boost>0),priorSpeed);
   if(this.maxi&&this.move)strain(this,dt);
   // Briefly crossing the mouth of a one-way street is harmless. Only
   // sustained riding against its direction suspends precision bonuses.

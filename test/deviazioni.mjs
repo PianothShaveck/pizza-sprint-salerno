@@ -55,24 +55,33 @@ for(const hz of [30,60,90]){
     assert.equal(r.e.b.i,turn?19906:1116,'Via degli Eucalipti o Viale delle Rose')
   }
 
-  // A full stop against a rounded dead end leaves both ways out available.
+  // Stopping just before the guided turn still leaves both ways out.
   for(const steer of [-1,0,1]){
     const e=approach(148,149,5,6)
-    for(let i=0;i<1.6*hz;i++)step(0)
-    assert(r.v<2,'Inverti disponibile contro il fondo di Via Cernicchiara')
+    for(let i=0;i<1.6*hz&&(!r.boundary||r.boundary.m>2.2);i++)step(0)
+    for(let i=0;i<.7*hz;i++)r.step(1/hz,{brake:true})
+    assert(r.v===0&&r.boundary?.m<2,'Frenata in fondo a Via Cernicchiara')
     if(!steer)assert(r.reverse())
-    else for(let i=0;i<3*hz&&Math.abs(wrap(r.heading-e.dir))<2.85;i++)step(steer)
+    else {
+      for(let i=0;i<3*hz&&Math.abs(wrap(r.heading-e.dir))<2.85;i++)step(steer)
+      assert(wrap(r.heading-e.dir)*steer>2.8)
+    }
     for(let i=0;i<1.6*hz;i++)step(0)
     assert(r.e===e.rev&&r.s>8,'Uscita dal vicolo a '+hz+' Hz')
-    assert.equal(r.crashes,1,'Un solo urto contro il fondo')
+    assert.equal(r.crashes,0,'Nessun urto durante il rientro')
   }
 }
 
-// On a narrow blind alley even separate taps must build up enough yaw to
-// turn around. The front wheel must not spring back into the kerb.
+// Start tapping as the automatic turn begins. Add the signed yaw of
+// each tick because a full left turn crosses the +/- pi wrap.
 const alley=approach(2818,2819,5,6)
-for(let i=0;i<300;i++)r.step(1/60,{gas:true,steer:i>=120&&i%60<13?-1:0})
-assert(wrap(r.heading-alley.dir)<-.48)
+let rotation=0
+for(let i=0;i<300;i++){
+  const before=r.heading
+  r.step(1/60,{gas:true,steer:i>=42&&(i-42)%60<13?-1:0})
+  rotation+=wrap(r.heading-before)
+}
+assert(rotation< -2.85&&r.e===alley.rev&&r.s>8&&!r.crashes)
 
 // At a junction the first turn starts here. Do not send the player on
 // a circuit of the block, or request a U-turn down an unused approach.

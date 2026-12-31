@@ -236,7 +236,7 @@ export class Signals{
    }
    const actor=item.person
    if(!actor)continue
-   actor.visible=d<48**2
+   actor.visible=(!r.free||r.tourPeople!==false)&&d<48**2
    if(!actor.visible)continue
    const age=r.light?.p===p?trafficSeconds(r)-r.light.at:Infinity
    const wave=age>=0&&age<2.1?min(1,age*4,(2.1-age)*3):0

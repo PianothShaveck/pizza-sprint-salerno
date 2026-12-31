@@ -19,6 +19,8 @@ function target(){
  let m=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:texture(c),alphaTest:.47,side:T.DoubleSide,depthTest:false,depthWrite:false,fog:false}));
  m.renderOrder=50;return m
 }
+import {Incontri} from './incontri.js'
+
 export class Stage{
  async init(canvas,r,map,Y){
   this.canvas=canvas;this.r=r;this.Y=Y;this.t=0;this.theta=r.heading;this.last=null;this.shake=0;this.look=0;this.far=false;this.orbit=0;this.freeLook=0;
@@ -36,6 +38,7 @@ export class Stage{
   this.sun=sun;this.hem=new T.HemisphereLight(0xfafaff,0xf6e3de,2.1);scene.add(this.hem,sun);
   this.signals=new Signals(scene,Y,r.net.lights);
   this.city=new City(scene,map,Y,this.cpu,r.net.lights);this.city.update(r,true);
+  this.incontri=new Incontri(this.city);
   this.bike=creaScooter();scene.add(this.bike);
   this.carCache=new Map;this.cars=new Map;this.obstacles=new Imprevisti(scene,Y,this.cpu);
   this.sign=target();scene.add(this.sign);
@@ -152,6 +155,7 @@ export class Stage{
   this.rise=mix(this.rise||0,home||r.encounter||r.hold?0:this.freePitch||0,1-Math.exp(-dt*12));
   pitch-=this.rise;
   cam.rotation.order='YXZ';cam.rotation.set(-pitch,-yaw,-r.roll*.078,'YXZ');
+  this.lookMode?.frame();
   bike.position.set(r.x,r.y+.026+Math.sin(t*11)*r.v*.00045,r.z);
   bike.rotation.set(this.pitch,-hd-r.steer*.075-r.slide*.137,-r.roll*.87,'YXZ');
   bike.children[0].rotation.z=r.roll*.87;
@@ -173,7 +177,7 @@ export class Stage{
   for(let c of r.cars){
    let car=this.cars.get(c);
 
-   const distance=dist(c,r),visible=(!(r.encounter||r.hold>0)||distance>8)&&distance<(this.cpu?83:168);
+   const distance=dist(c,r),visible=(!this.lookMode?.post||dist(c,this.lookMode.post)>9)&&(!(r.encounter||r.hold>0)||distance>8)&&distance<(this.cpu?83:168);
    if(!visible){if(car)car.visible=false;continue}
    if(!car){
     const type=c.type||'auto',pool=type+c.color;
@@ -191,7 +195,7 @@ export class Stage{
   this.zoneMark.update(r,this.sign.visible&&r.range<83,t);
   if(this.client)this.client.visible=false;
   this.pizza.visible=!!(g&&!home&&r.hold>0);
-  bike.visible=!this.pizza.visible;
+  bike.visible=!this.pizza.visible&&(!this.lookMode||this.lookMode.bike);
   if(!this.pizza.visible)for(const h of this.hands)h.visible=false;
   const exchange=this.pizza.visible||r.encounter;
   if(exchange&&!this.spot)this.spot=meetingSpot(r,this.city);
@@ -230,11 +234,18 @@ export class Stage{
    actor(this.man,approach,Math.sin(approach*PI*3)*.035);
    this.man.userData.animate(t);
   }
-  const focus=this.man.visible?this.man.position:this.pizza.visible?this.client.position:null;
-  for(const crowd of this.city.crowds)crowd.animate(t,r,focus,-cam.rotation.y);
+  const focus=this.lookMode?.post?this.lookMode.post:this.man.visible?this.man.position:this.pizza.visible?this.client.position:null;
+  const people=!r.free||r.tourPeople!==false;
+  for(const crowd of this.city.crowds){
+   crowd.mesh.visible=people;
+   if(people)crowd.animate(t,r,focus,-cam.rotation.y)
+  }
+  this.incontri.enabled=people;
+  this.nearGroup=this.incontri.update(t,r,this.lookMode?null:focus,home,this.effects?.reduced);
   this.signals.update(r);
   this.renderGhost(r,home);
-  this.effects?.update(dt,home,braking);
+  if(this.lookMode)this.effects.stream.mesh.visible=false;
+  else this.effects?.update(dt,home,braking);
   const background=this.scene.background,vertical=cam.fov*PI/180;
   const horizontal=Math.atan(Math.tan(vertical*.5)*cam.aspect)/PI;
   background.repeat.set(horizontal,vertical/(.75*PI));

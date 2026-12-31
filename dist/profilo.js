@@ -3,7 +3,7 @@ import {restore,saveKey,buy,parts,tierPrices,skills} from './carriera.js'
 // Each tab contributes only the progress since its last read. A record is
 // a personal best, whereas two deliveries in the same district both count.
 function merge(base,local,next){
- for(const key of ['sound','music','oneHand','dusk','rain','assist','far','guide','ghost','school','bike']){
+ for(const key of ['sound','music','oneHand','dusk','rain','assist','far','guide','tourTraffic','tourPeople','tourGuide','ghost','school','bike']){
   if(local[key]!==base[key])next[key]=local[key]
  }
  next.played ||= local.played

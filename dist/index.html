@@ -12,6 +12,7 @@
 <link rel="preload" as="font" type="font/woff2" crossorigin href="racing-sans-one.woff2">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="lobster.woff2">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="esplora.css">
 <link rel="modulepreload" href="three.module.js">
 </head>
 <body data-state="loading">
@@ -32,12 +33,15 @@
  <div class="corner"><button class="disc" data-act="sound" aria-label="Audio"></button><button class="disc" data-act="screen" aria-label="Schermo intero" data-i="fullscreen"></button></div>
  <div id="launch">
   <button class="disc large" aria-label="Scegli il turno sulla mappa" data-act="zones" data-i="map"></button>
-  <button class="primary" data-act="play" id="start"><i data-i="play"></i>Gioca</button>
+  <button class="primary" data-act="play" id="start"><i data-i="play"></i>Consegne</button>
+  <button id="explore" data-act="explore"><i data-i="compass"></i>Giro libero</button>
   <button class="disc large" aria-label="Opzioni e comandi" data-act="options" data-i="settings"></button>
   <button id="place" data-act="zones"><i data-i="pin"></i><span>Lungomare</span></button>
  </div>
 </div>
+<div id="panorama" hidden></div>
 <div id="hud">
+ <button class="disc" id="voice" data-i="chat" data-act="listen" aria-label="Saluta" hidden></button>
  <div id="batch"><img src="pizza.svg" alt="Consegne"><b id="done">0</b><span>/3</span><em id="quality"></em><i id="heat"></i></div>
  <div id="time"><i data-i="clock"></i><b id="seconds">1:18</b><span id="raceClock" aria-label="Tempo totale" hidden><svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path d="M2 19V2h1v17zm2-17h13v11H4z"/><path fill="#122843" d="M4 2h4v4H4zm8 0h4v4h-4zM8 6h4v4H8zm-4 4h4v3H4zm8 0h4v3h-4z"/></svg><b id="elapsed"></b></span></div>
  <div id="right">
