@@ -140,7 +140,7 @@ export function customer(variant){
  const curls=[4,6,7,9,10,12,15].includes(variant);
  for(const s of [-1,1]){
   let x=.116*s,z=s*.055;
-  body.box(x,0,z+.045,.146,.069,.28,ivory);
+  body.box(x,.01,z+.045,.139,.043,.26,0x354352);
   body.oval(x,.088,z+.05,.077,.066,.136,top);
   body.pole(x,.097,z,.067,.365,jeans,.079,x*.94,z+.021,8);
   body.pole(x*.94,.448,z+.021,.08,.431,jeans,.109,x*.76,0,8);
@@ -231,8 +231,8 @@ export function customer(variant){
   const greet=variant%4,thanks=clamp((receive-.48)*2.1,0,1);
   const nod=sin(thanks*PI),squint=happy?nod**4:0;
   const blink=Math.abs(((t+variant*.53)%3.7)-1.2);
-  gaze.scale.y=clamp(blink*15,.1,1)*(1-.83*squint);
-  gaze.scale.x=1+.28*squint;
+  gaze.scale.y=clamp(blink*15,.1,1)*(1-.32*squint);
+  gaze.scale.x=1+.04*squint;
   mouth.scale.y=happy?.45+take*(.58+.18*sin(receive*PI*7)):.45-take*.37;
   mouth.scale.x=happy?.82+.29*take:.72;
   gaze.position.y=.141-.005*take;

@@ -81,10 +81,15 @@ ride.assist=config.assist;ride.tune=config.tune;
 progress.value=82;await paintProgress();
 await stage.init($('#world'),ride,data,Y);stage.far=config.far;stage.light(config.dusk);
 stage.effects=new Effects(stage,config);
+// A forecast applies to the next district, never to a manually chosen ride.
+let forecast='';
+const nextSky=()=>shop>=0?'':['dusk','rain','','dusk','','rain',''][zone];
 function weather(){
  // Conditions stay fixed during a paid order. Disable the optional
  // shower for a new player's first lesson and the shared daily course.
- ride.wet=audio.wet=!!config.rain&&!daily&&!(ride.intro&&ride.zone===0&&!ride.free);
+ const dusk=config.dusk||forecast==='dusk';
+ if(stage.dusk!==dusk){stage.weather(false);stage.light(dusk)}
+ ride.wet=audio.wet=(config.rain||forecast==='rain')&&!daily&&!(ride.intro&&ride.zone===0&&!ride.free);
  stage.weather(ride.wet);audio.mix()
 }
 weather();
@@ -136,7 +141,8 @@ function account(){
 function clearMeeting(){
  $('#parking').hidden=true;$('#hud').classList.remove('meet','drop');$('#gain').textContent=''
 }
-function start(replay=false){
+function start(replay=false,sky=''){
+ if(!replay)forecast=sky;
  clearMeeting();album.reset();stage.effects.reset();resetReward();
  $('#albumMeter').hidden=!free;
  result=null;
@@ -157,9 +163,11 @@ function start(replay=false){
  stage.scale=stage.cpu?.60:1;stage.resize();stage.city.update(ride,true);
  firstBrake=false;prompt='';dismissed='';tutorialDone=false;missed=false;lesson('');steerTime=0;usedPower=false;seenCurve=false;$('#coach').hidden=true;$('#gain').textContent='';$('#hud').classList.toggle('free',free);
  $('#time').hidden=free;$('#batch').hidden=free;
+ $('#time').classList.toggle('race',!!sprint);$('#raceClock').hidden=!sprint;
  avg=0;frames=0;show('ride');stage.render(0,false);latest=performance.now()
 }
 function backHome(){
+ forecast='';
  if(daily){shop=-1;zone=0;free=false}
  stage.sprint=sprint=daily=null;ride.daily=ride.stock=false;ride.random=null;ride.offerDouble=false;ride.roundIndex=0;
  equip();ride.intro=false;ride.reset(0);weather();stage.pitch=0;stage.orbit=0;
@@ -330,7 +338,7 @@ function openPanel(mode){
    row('oneHand','Sterza anche sul gas','left',icon(config.oneHand?'on':'off'))+
    row('assist','Stabilizza lo sterzo','wheel',icon(config.assist?'on':'off'))+
    row('cam',config.far?'Visuale alta':'Visuale vicina','cam')+
-   row('light',config.dusk?'Tramonto':'Giorno',config.dusk?'moon':'sun')+
+   row('light',stage.dusk?'Tramonto':'Giorno',stage.dusk?'moon':'sun')+
    (state==='home'||ride.free?row('rain','Pioggia · +1 € a pizza','rain',icon(config.rain?'on':'off')):'')+
    (config.school<9?row('skip','Termina tutorial','close'):'')+row('help','Comandi','help')+(state==='home'&&offlineLabel()?row('offline',offlineLabel(),'box'):'')+'<button class="small" data-act="about">Mappa e crediti</button>'
  }else if(mode==='help'){
@@ -351,7 +359,7 @@ function openPanel(mode){
   $('[data-act=close]').hidden=true;
   content=(won&&!sprint?'<div class="star">'+stars(ride.stars)+'</div>':'')+'<div class="amount">'+euro(ride.money)+'</div><p class="center">'+safeRound()+' · '+ride.done+'/3 · '+metric(ride.odometer)+'</p>'+
    summary(config,ride,result)+(sprint?'':ratingDetail(ride))+account()+row('garage','Officina','spanner','<b>'+euro(config.bank)+'</b>')+(sprint?dayScore():!result?.newBest&&config.best[recordId()]?'<p class="center">Record '+euro(config.best[recordId()])+'</p>':'')+
-   '<div class="end">'+btn('home','Menu','home')+(won?btn('restart','Riprova','restart')+btn('next',shop>=0?'Nuovi ordini':'Avanti','play','primary'):btn('restart','Riprova','restart','primary'))+'</div>'
+   '<div class="end">'+btn('home','Menu','home')+(won?btn('restart','Riprova','restart')+btn('next',shop>=0?'Nuovi ordini':nextSky()==='rain'?'Pioggia':nextSky()==='dusk'?'Tramonto':'Avanti',nextSky()==='rain'?'rain':nextSky()==='dusk'?'moon':'play','primary'):btn('restart','Riprova','restart','primary'))+'</div>'
  }
  body.innerHTML=content;
  if(mode==='sight')$('#sightStreet').textContent=sights[sightId].street;
@@ -365,7 +373,7 @@ function zoneList(){
   all('#list .row span').forEach((el,i)=>el.textContent=places[i][0]);return
  }
  $('#list').innerHTML=free?row('album','Cartoline','picture','<b>'+album.progress+'</b>')+'<p>Tocca la mappa per scegliere la partenza.</p><div class="row">'+icon('pin')+'<span id="origin"></span></div><div class="end">'+btn('play','Parti','play','primary')+'</div>':
- dayEntry()+zones.map(([label],i)=>'<button data-act="zone" data-id="'+i+'" class="row '+(zone===i?'selected':'')+'"><span>'+(i+1)+' · '+label+'</span><b>'+stars(config.stars[i]||0)+'</b></button>').join('')+(config.deliveries>=3?row('garage','Officina · Maxi','box',reserved?icon('on'):''):'');
+ dayEntry()+(config.deliveries>=3?rackOption():'')+zones.map(([label],i)=>'<button data-act="zone" data-id="'+i+'" class="row '+(zone===i?'selected':'')+'"><span>'+(i+1)+' · '+label+'</span><b>'+stars(config.stars[i]||0)+'</b></button>').join('');
  if(free)$('#origin').textContent=(origin||points[zone]).out.find(e=>e.r[0])?.r[0]||'Salerno'
 }
 function paintAtlas(){
@@ -439,7 +447,9 @@ document.addEventListener('click',async e=>{
    if(!inWorkshop())break;
    bikeTab=a==='bikes'||a==='unlocked';openPanel('garage');break;
   case 'rack':{
-   if(modal!=='garage'||!canHire(config))break;
+   if(!canHire(config))break;
+   if(modal==='zones'){reserved=!reserved;openPanel(modal);break}
+   if(modal!=='garage')break;
    reserved=!reserved;
    const y=$('#card').scrollTop;
    openPanel('garage');$('#card').scrollTop=y;break
@@ -496,7 +506,11 @@ document.addEventListener('click',async e=>{
    shop=daily.shop;orders=daily.orders;origin=null;free=false;start(true);break
   }
   case 'close':close();break;
-  case 'next':if(shop>=0)orders=nearbyOrders(places[shop][1]);else zone=(zone+1)%zones.length;free=false;start();break;
+  case 'next':{
+   const sky=nextSky();
+   if(shop>=0)orders=nearbyOrders(places[shop][1]);else zone=(zone+1)%zones.length;
+   free=false;start(false,sky);break
+  }
   case 'home':backHome();break;
   case 'shop':shop=Number(el.dataset.id);orders=nearbyOrders(places[shop][1]);free=false;origin=null;start();break;
   case 'shops':shop=0;free=false;orders=nearbyOrders(places[shop][1]);openPanel('zones');break;
@@ -508,7 +522,7 @@ document.addEventListener('click',async e=>{
    const label=$('[data-act=offline] span');if(label)setText(label,offlineLabel())
   });break;
   case 'rain':config.rain=!config.rain;weather();stage.render(0,state==='home');save();openPanel('options');break;
-  case 'light':config.dusk=!config.dusk;stage.weather(false);stage.light(config.dusk);stage.weather(ride.wet);stage.render(0,state==='home');save();openPanel('options');break;
+  case 'light':if(forecast==='dusk')forecast='';config.dusk=!stage.dusk;stage.weather(false);stage.light(config.dusk);stage.weather(ride.wet);stage.render(0,state==='home');save();openPanel('options');break;
   case 'music':config.music=audio.music=!audio.music;audio.mix();save();openPanel('options');break;
   case 'oneHand':config.oneHand=!config.oneHand;save();openPanel('options');break;
   case 'assist':config.assist=!config.assist;ride.assist=config.assist;save();openPanel('options');break;
@@ -694,6 +708,7 @@ function hud(t){
  album.step(ride);
  let r=ride,secs=Math.ceil(r.time);
  if(!r.free){
+  if(sprint)setText($('#elapsed'),clock(r.seconds));
   setText($('#done'),r.done);setText($('#seconds'),Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0'));$('#time').classList.toggle('warn',secs<16)
  }
  $('#uturn').hidden=!(r.v<2&&!r.hold);
@@ -741,7 +756,7 @@ function hud(t){
  else if(r.bay&&approaching&&r.range<74&&r.range>target&&!r.hint){hint='P blu · Sosta gratis';tone='parking'}
  else if(r.range<23&&approaching&&r.v<2)hint='Ancora '+metric(r.range-target);
  else if(missed)hint=r.v>=2?'Casa superata · Frena':coach?'':'Inverti';
- else if(!r.move&&extraReady()){hint='Maxi · −'+euro(HIRE)+' al via';tone='parking'}
+ else if(!r.move&&!r.done&&extraReady()){hint='Maxi · −'+euro(HIRE)+' al via';tone='parking'}
  else if(r.maxi&&!r.maxi.lost&&r.maxi.strain>.28){hint='Maxi · Raddrizza!';tone='alert'}
  else if(r.wrong){hint=r.blockedCredits?'Contromano · Serie sospesa':'Contromano';tone='alert'}
  else if(tooFast&&!coach){hint='Rallenta';tone='alert'}
@@ -753,7 +768,7 @@ function hud(t){
   if(light.won)hint='Verde tra '+Math.ceil(light.left)+' s';
   else if(light.m>=3&&light.m>r.v*r.v/(2*r.brakes)+2&&light.left>r.v/r.brakes+.25)hint=light.window?'Tieni il freno':'Rosso · Stop '+(free?'+ turbo':'+0,35 €')
  }else if(r.draftSide&&!coach&&!braking&&!stop){hint=r.draftSide===1?'Scia · Passa a destra':'Scia · Passa a sinistra';tone='good'}
- else if(!r.move&&sprint){hint='Calde '+sprint.hot+'/3 · '+clock(r.seconds);tone='good'}
+ else if(!r.move&&sprint){hint='Calde '+sprint.hot+'/3 · '+HOT_QUALITY+'%';tone='good'}
  else if(!r.move&&r.duo?.alt){hint='Tocca Doppia per scegliere';tone='good'}
  else if(!r.move&&r.wet&&!r.done){hint=free?'Asfalto bagnato':'Bagnato · +1 € a pizza';tone='parking'}
  else if(!r.move&&r.job){hint=r.customer.order+' · '+r.customer.name;tone='good'}

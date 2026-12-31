@@ -127,3 +127,11 @@ Un incarico distinto a Neon, privo di voti, ha controllato una copia del codice 
 | Residuo | Il pilota centrale completa regolarmente a 63 km/h. | Su 35 partenze per profilo, 4 turni da tre stelle contro 11 della guida preventiva, 15,68 € contro 20,96 €. Tra 21 itinerari a 43,2 km/h, rispettivamente 18 e 21 successi. Il pilota centrale sterza e frena per affrontare le curve. Non è una prova a gas bloccato. |
 
 In condizioni simulate a 30 Hz, senza turbo, il Pomodoro di serie ottiene 11 record su 38 date distinguendo le buche anche nei vicoli. In Open, con ricambi al massimo e pilota preventivo standard, Pomodoro Termico ne registra 31 e Granata Assetto 32. I risultati dipendono dalla strategia del pilota. Non sono tassi di riuscita di persone reali.
+
+## Prova continua in Chrome
+
+Un'unica sessione desktop in Chrome headless, con pilotaggio automatico, cambi di orientamento, acquisti e salvataggio mantenuto tra un turno e l'altro. Eseguita sulla build intermedia caricata alle 01:50 CET, prima della nuova taratura dei tempi. Durata in gioco e nei menu circa 21 minuti. Completati 16 turni, 48 consegne, 17,37 km, 25 urti e nessun errore JavaScript osservato.
+
+Su 165.086 intervalli tra render in marcia, esclusi gli incontri e gli scambi del cartone, 220 hanno superato 33,4 ms (0,13%). Le catture sono incluse nel costo. DPR simulato 1,25. Su 15 turni su 16 il P95 va da 7,2 a 7,5 ms e il P99 da 7,4 a 8,3 ms. **Anomalia a Fratte** nel sesto turno, 844 × 390, seme 832, 5.957 campioni, P95 7,4 ms ma P99 175 ms e 109 intervalli oltre 33,4 ms. La causa non è stata isolata. La seconda visita, con percorso e viewport differenti, mostra P99 7,5 ms. Le geometrie WebGL passano da 230 a 463, con un massimo di 470. Le texture rimangono tra 23 e 41. Servono prove di durata su telefoni reali.
+
+La verifica di impaginazione ha controllato le intersezioni dei rettangoli di comandi, cronometro, radar, istruzioni e serie con due stati forzati su 11 dimensioni da 320 × 568 a 1280 × 720, incluse 568 × 320 e 844 × 390. Nessuna intersezione fra gli elementi controllati. Lo zoom con due dita simulato via Chrome ha cambiato la scala da 1,04 a 2,14 senza impostare una tappa.

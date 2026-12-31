@@ -498,7 +498,7 @@ export class Ride{
    }
    let i=0,d=-(this.route[0]===this.e?this.s:this.e.l-this.s);
    let next=start?13:32;
-   const lesson=[[13,'bonus',0],[27,'auto',1.89],[51,'bonus',-1.42],[75,'buca',.55],[139,'lavori',-1.17],[166,'auto',-1.56],[200,'turbo',.75],[277,'portiera',-2.54]];
+   const lesson=[[13,'bonus',0],[27,'auto',1.89],[51,'bonus',-1.42],[75,'buca',.55],[139,'lavori',-1.17],[166,'auto',-1.56],[200,'turbo',.75],[239,'bonus',2.45],[277,'portiera',-2.54]];
    let menu=profile.mix.slice();
    if(!start)for(let k=menu.length-1;k>0;k--){let j=random()*(k+1)|0;[menu[j],menu[k]]=[menu[k],menu[j]]}
    for(let e of this.route){

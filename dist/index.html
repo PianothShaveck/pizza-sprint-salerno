@@ -27,6 +27,7 @@
  <div class="homeTools">
   <button id="shop" data-act="garage" aria-label="Officina"><i data-i="spanner"></i><b id="wallet"></b></button>
   <button class="disc" data-act="album" aria-label="Cartoline di Salerno" data-i="picture"></button>
+  <button id="sprintHome" class="disc" data-act="daily" aria-label="Sprint di oggi"><i data-i="clock"></i><b>Sprint</b></button>
  </div>
  <div class="corner"><button class="disc" data-act="sound" aria-label="Audio"></button><button class="disc" data-act="screen" aria-label="Schermo intero" data-i="fullscreen"></button></div>
  <div id="launch">
@@ -38,7 +39,7 @@
 </div>
 <div id="hud">
  <div id="batch"><img src="pizza.svg" alt="Consegne"><b id="done">0</b><span>/3</span><em id="quality"></em><i id="heat"></i></div>
- <div id="time"><i data-i="clock"></i><b id="seconds">1:18</b></div>
+ <div id="time"><i data-i="clock"></i><b id="seconds">1:18</b><span id="raceClock" aria-label="Tempo totale" hidden><svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path d="M2 19V2h1v17zm2-17h13v11H4z"/><path fill="#122843" d="M4 2h4v4H4zm8 0h4v4h-4zM8 6h4v4H8zm-4 4h4v3H4zm8 0h4v3h-4z"/></svg><b id="elapsed"></b></span></div>
  <div id="right">
   <button class="disc" aria-label="Pausa" data-act="pause" data-i="pause"></button>
   <button class="disc mini" data-act="cam" aria-label="Visuale" data-i="cam"></button>

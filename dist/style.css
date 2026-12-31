@@ -67,7 +67,8 @@ i,svg{display:block;flex-shrink:0}i{font-style:normal}svg{width:1.55em;height:1.
 #speed svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke-width:6;stroke-linecap:round;stroke:#12233db8;filter:drop-shadow(0 2px 2px #18284644)}
 #speedbar{stroke:var(--yellow);stroke-dasharray:100;stroke-dashoffset:100}
 #speed strong{font:2rem/1 Race}#speed small{font-size:12px;line-height:1}
-#steer,#pedals{position:absolute;bottom:calc(var(--bottom) + 7px);display:flex;align-items:flex-end;gap:9px}
+#steer,#pedals{pointer-events:none;position:absolute;bottom:calc(var(--bottom) + 7px);display:flex;align-items:flex-end;gap:9px}
+#steer .key,#pedals .key{pointer-events:auto}
 #steer{left:var(--edge)}#pedals{right:var(--edge)}
 .key{width:clamp(52px,15vw,80px);height:clamp(62px,17vw,80px);border:2px solid #fff8;border-radius:22px;background:#102541b8;box-shadow:0 4px #0c1e39a6,inset 0 2px #ffffff20}
 .key.pressed{background:#315476;box-shadow:0 1px 0 #112641}
@@ -461,7 +462,7 @@ h1{font:1.95rem/1.15 Race;letter-spacing:-.025em;margin:0}p{margin:8px 0 12px;li
 #hud:has(#coach:not([hidden])) #flash{display:none}
 #hud.drop #gain{display:block;cursor:pointer;pointer-events:auto}
 #hud.drop #gain:active{transform:translateX(-50%) scale(.97)}
-#hud.drop #gain:after{content:"››";margin-left:7px;position:absolute;top:3px;right:5px;font:1rem Bar}
+#hud.drop.last #gain:after{content:"››";margin-left:7px;position:absolute;top:3px;right:5px;font:1rem Bar}
 #hud.drop #gain{padding-inline:19px}
 @media (orientation:portrait){
  #flash:empty{display:none}
@@ -508,7 +509,7 @@ h1{font:1.95rem/1.15 Race;letter-spacing:-.025em;margin:0}p{margin:8px 0 12px;li
 #coach i{flex:none;padding:4px;border-radius:50%;color:#bed1e3;background:#ffffff15}
 #combo{left:var(--edge);bottom:calc(var(--bottom) + clamp(82px,21vw,100px) + 60px);min-width:52px;height:34px;overflow:hidden;padding:0 5px 3px;color:#ffdb58;font:1.28rem Race}
 @media (orientation:portrait) and (max-width:375px){
- #notice{max-width:calc(100vw - 116px - 2 * var(--edge));bottom:calc(var(--bottom) + 95px)}
+ #notice{max-width:calc(100vw - 116px - 2 * var(--edge));bottom:calc(var(--bottom) + 76px)}
  #coach,#flash{padding:6px 8px;font-size:.78rem}
 }
 @media (orientation:landscape){
@@ -544,3 +545,32 @@ h1{font:1.95rem/1.15 Race;letter-spacing:-.025em;margin:0}p{margin:8px 0 12px;li
 .rack[aria-pressed=true] svg{color:var(--aqua)}
 #batch.stacked{border-color:var(--yellow)}
 #batch.unstable{background:#a93017}
+
+/* Keep the countdown on the top line, with elapsed time underneath. */
+#time.race{display:grid;grid-template-columns:16px auto;grid-template-rows:1fr 1fr;gap:0 4px;align-items:center;justify-content:center;padding-block:2px;font:1rem/1 Bar}
+#time.race svg{width:15px;height:15px}
+#raceClock{display:contents}
+#raceClock b,#time #raceClock svg{color:var(--aqua)}
+#time.warn #raceClock b,#time.warn #raceClock svg{color:#fff}
+
+#sprintHome{color:#ffdc6b;width:auto;min-width:var(--d);padding:0 12px;gap:5px}
+#sprintHome b{font:1.04rem Bar}
+#sprintHome svg{width:20px;height:20px}
+@media(max-width:389px){
+ #sprintHome{padding:0;width:var(--d)}
+ #sprintHome b{display:none}
+}
+#list .rack small{font-size:.77rem}
+#list .rack{background:#153952}
+#list .rack[aria-pressed=true]{background:#145452}
+
+@media (max-width:430px){
+ .homeTools{gap:5px}
+ .homeTools #shop{padding-inline:9px;font-size:1rem;gap:4px}
+ #sprintHome{padding-inline:7px;gap:3px}
+ #sprintHome b{font-size:.92rem}
+}
+@media (max-width:349px){
+ .homeTools #shop{font-size:.94rem;padding-inline:6px}
+ .corner{gap:6px}
+}

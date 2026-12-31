@@ -4,15 +4,18 @@
 
 Tre consegne per turno su 419,6 km di strade di Salerno. Puoi cambiare strada, mettere una tappa sulla mappa, spegnere il GPS o partire senza ordini. La partita e i progressi restano sul dispositivo.
 
+[![Pizza Sprint Salerno sul Lungomare](docs/copertina.png)](https://pianothshaveck.github.io/pizza-sprint-salerno/)
+
 ## Il primo turno
 
 Tieni il pedale giallo per accelerare. Tocca brevemente una freccia per schivare, tienila per curvare. Scorri dal gas al freno per fermarti alla casa rossa. La P blu consente di evitare il parcheggiatore. Fuori dalla P puoi pagare oppure impiegare qualche secondo per servire il cliente al piano.
 
 - **Guida** · In scia aspetta il segnale dorato e supera il veicolo sul lato libero. Le manovre pulite in serie caricano il turbo. Per usarlo scorri in alto sul gas o tocca il fulmine.
-- **Mappa** · Trascina e ingrandisci con due dita. Un tocco imposta una tappa. Negli ordini doppi puoi scegliere il primo dei due clienti. Per una passeggiata apri la mappa iniziale e scegli Libero, oppure scegli una cartolina.
+- **Mappa** · Trascina e ingrandisci con due dita. Un tocco imposta una tappa. Negli ordini doppi puoi scegliere il primo dei due clienti. Per un giro senza ordini apri la mappa iniziale e scegli Libero, oppure scegli una cartolina.
 - **Carriera** · Sette quartieri e 39 pizzerie. Una pizza almeno all'85% vale una mancia extra. Per tre stelle servono il 91% medio, al massimo un urto e una richiesta riuscita. Stelle e cartoline sbloccano sei scooter. Puoi cambiare mezzo tra due consegne, prima di dare gas.
-- **Turno Maxi** · Dopo tre consegne puoi prenotare il portapizze in Officina. Al primo gas del turno paghi 3 €. Ogni tratta senza urti o pieghe estreme aggiunge 2,50 €. Se il carico si inclina, raddrizza o rallenta.
-- **Sprint di oggi** · Dalla mappa scegli Di serie per correre senza potenziamenti, oppure Open per usare la tua configurazione. Tre pizze calde registrano il tempo e il fantasma personale della categoria. Percorso e record cambiano alla mezzanotte locale.
+- **Turno Maxi** · Dopo tre consegne puoi prenotare il portapizze in Turni o in Officina. Al primo gas del turno paghi 3 €. Ogni tratta senza urti o pieghe estreme aggiunge 2,50 €. Se il carico si inclina, raddrizza o rallenta.
+- **Sprint di oggi** · Dalla schermata iniziale o dalla mappa scegli Di serie per correre senza potenziamenti, oppure Open per usare la tua configurazione. Tre pizze calde registrano il tempo e il fantasma personale della categoria. Percorso e record cambiano alla mezzanotte locale.
+- **Meteo** · Quando passi al quartiere successivo il gioco può proporti il tramonto o la pioggia. Nelle Opzioni puoi scegliere le condizioni che preferisci.
 - **Tastiera** · Frecce o WASD, spazio per frenare, Maiusc per il turbo, U per invertire da fermo, M per la mappa, C per la visuale ed Esc per la pausa.
 
 Per usare il gioco senza rete apri **Opzioni → Gioca offline** e attendi la conferma. La funzione richiede un browser con service worker e un'origine sicura, come GitHub Pages o localhost. Il browser può liberare lo spazio occupato dalla copia. La rimozione nelle Opzioni conserva i progressi. Cancellare i dati del sito elimina anche i salvataggi.
