@@ -14,7 +14,7 @@ export const batchOrder=b=>b.order.map(i=>letters[i]).join(' → ')
 export function batchEntry(config){
  if(config.deliveries<3)return ''
  const stars=zones.reduce((s,_,i)=>s+record(config,i),0)
- return '<button class="row trip" data-act="bundle">'+icon('box')+'<span>Tre al volo<small>Scegli l’ordine sulla mappa</small></span><b>'+stars+'/21 ★</b>'+icon('right')+'</button>'
+ return '<button class="row trip" data-act="bundle">'+icon('box')+'<span>Tre al volo<small>Scegli l’ordine sulla mappa</small></span><b>'+(stars?stars+'/21 ★':'Inizia')+'</b>'+icon('right')+'</button>'
 }
 
 export class Planner{

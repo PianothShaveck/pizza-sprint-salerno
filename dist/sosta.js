@@ -116,5 +116,5 @@ export function brakePreview(r){
  const x=r.x+dx*distance,z=r.z+dz*distance
  const bay=inBay({x,z},r.bay)
  const hit=hypot(x-r.goal.x,z-r.goal.z)<=target
- return {x,z,distance,bay,hit,late:remaining<0&&!hit}
+ return {x,z,distance,bay,hit,ideal:r.bay?bay:hit,late:remaining<0&&!hit}
 }

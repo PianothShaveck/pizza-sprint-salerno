@@ -138,9 +138,9 @@ export class Effects{
   // Four green corners pin the target to the road, even when GPS is off.
   const projected=brakePreview(r)
   if(projected){
-   const {distance:d,bay:parked,hit,late}=projected,bay=r.bay
+   const {distance:d,late}=projected,bay=r.bay
    if(d>2.3){
-    const c=parked||hit?mint:late?red:gold
+    const c=projected.ideal?mint:late?red:gold
     const asphalt=r.net.streetAt(projected.x,projected.z).some(e=>{
      const x=projected.x-e.a.x,z=projected.z-e.a.z;
      const s=clamp(x*e.dx+z*e.dz,0,e.l);
@@ -161,7 +161,7 @@ export class Effects{
      }
     }
    }
-   if(parked){
+   if(projected.bay){
     const corner=(u,v)=>{
      const x=bay.x+bay.dx*u-bay.dz*v,z=bay.z+bay.dz*u+bay.dx*v;
      b.point(x,stage.Y(x,z)+.081,z,mint,1)

@@ -164,7 +164,7 @@ h1{font:1.95rem/1.15 Race;letter-spacing:-.025em;margin:0}p{margin:8px 0 12px;li
 }
 #parking{position:absolute;inset:auto 0 var(--bottom);display:flex;justify-content:center;padding:0 12px;animation:decision .24s ease-out}
 @keyframes decision{from{transform:translateY(25px);opacity:0}}
-#hud.meet #radar,#hud.meet #nav,#hud.meet #keys,#hud.meet #speed,#hud.meet #flash,#hud.meet #right button:not([data-act=pause]),#hud.drop #speed,#hud.drop #flash,#hud.drop #steer,#hud.drop #brake,#hud.drop.last #keys{display:none}
+#hud.meet #radar,#hud.meet #nav,#hud.meet #keys,#hud.meet #speed,#hud.meet #flash,#hud.meet #right button:not([data-act=pause]),#hud.drop #speed,#hud.drop #flash,#hud.drop #steer,#hud.drop #brake{display:none}
 .bargain{background:linear-gradient(145deg,#193a5a,#0b213de8);border:1.5px solid #ffffff83;box-shadow:0 8px 26px #0e1e3e55;border-radius:22px;padding:12px;width:min(363px,100%);text-align:center}
 .bargain small{font-size:.77rem;letter-spacing:.09em;text-transform:uppercase;color:#ffda62}
 #line{font:1.45rem/1.15 Race;letter-spacing:-.02em;margin:4px 0 11px}
@@ -370,7 +370,7 @@ h1{font:1.95rem/1.15 Race;letter-spacing:-.025em;margin:0}p{margin:8px 0 12px;li
 #pedals #brake svg{color:#7b211f;width:70%;height:auto}
 #flash.parking{background:#0964b5;border-color:#abdcff}
 #kick{background:#102641e6;border:1px solid #fff9;border-radius:20px;padding:5px 10px}
-#hud.drop:not(.last) #gas::before{content:'»';position:absolute;top:-30px;font:1.55rem Race;text-shadow:0 2px 6px #0e2842;transform:rotate(-90deg)}
+#hud.drop #gas::before{content:'»';position:absolute;top:-30px;font:1.55rem Race;text-shadow:0 2px 6px #0e2842;transform:rotate(-90deg)}
 #gas{position:relative}
 .homeTools{position:absolute;left:var(--edge);top:var(--top);display:flex;align-items:center;gap:8px}
 .homeTools #shop{position:relative;inset:auto}
@@ -464,7 +464,6 @@ h1{font:1.95rem/1.15 Race;letter-spacing:-.025em;margin:0}p{margin:8px 0 12px;li
 #hud:has(#coach:not([hidden])) #flash{display:none}
 #hud.drop #gain{display:block;cursor:pointer;pointer-events:auto}
 #hud.drop #gain:active{transform:translateX(-50%) scale(.97)}
-#hud.drop.last #gain:after{content:"››";margin-left:7px;position:absolute;top:3px;right:5px;font:1rem Bar}
 #hud.drop #gain{padding-inline:19px}
 @media (orientation:portrait){
  #flash:empty{display:none}
@@ -528,7 +527,7 @@ h1{font:1.95rem/1.15 Race;letter-spacing:-.025em;margin:0}p{margin:8px 0 12px;li
 }
 #hud.drop #gas{height:45px;width:45px;border-radius:50%;border:1px solid #fff9;background:var(--glass);box-shadow:none;animation:none}
 #hud.drop #gas i{display:none}
-#hud.drop:not(.last) #gas::before{position:static;transform:none;color:var(--yellow)}
+#hud.drop #gas::before{position:static;transform:none;color:var(--yellow)}
 .decide em.cooler{color:#ffb39e}
 .decide em{font-size:clamp(.83rem,3.8vw,1rem)}
 #hud.drop #gain{max-width:96vw}
