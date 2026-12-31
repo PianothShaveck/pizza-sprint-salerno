@@ -4,7 +4,7 @@ import {newOrder,objective,quality,receipt,parking,HANDOFF,STOP_RADIUS} from './
 import {creditSkill,dropSkill,turboSeconds,impactScale} from './specialita.js';
 import {twoDoors,doubleJob} from './doppia.js';
 import {parkingBay,inBay} from './sosta.js';
-import {Crossings} from './incroci.js';
+import {Crossings,trafficSeconds,waitAtRed} from './incroci.js';
 export {HANDOFF,STOP_RADIUS};
 export const {min,max,sin,cos,hypot,abs,atan2,PI}=Math;
 export const clamp=(v,l,h)=>max(l,min(h,v)),mix=(a,b,t)=>a+(b-a)*t,wrap=a=>atan2(sin(a),cos(a)),dist=(a,b)=>hypot(a.x-b.x,a.z-b.z);
@@ -137,7 +137,7 @@ export class Ride{
   this.net=net;this.ground=ground;this.emit=emit;this.assist=true;this.tune=[0,0,0,0];this.serial=0;this.reset(0)
  }
  reset(id,free=false,origin=null,order=null){
-  Object.assign(this,{finished:false,maxi:null,zone:id,free,done:0,money:0,pts:0,odometer:0,seconds:0,move:false,cool:0,stun:0,park:0,hold:0,roll:0,v:0,steer:0,lean:0,cars:[],crashes:0,fares:0,tips:0,fees:0,encounter:null,bill:null,bonus:0,bag:0,chain:0,passes:0,charge:1,boost:0,events:[],cell:null,prevWorld:null,waypoint:null,trail:[],hint:null,expired:0,bruises:0,drift:0});
+  Object.assign(this,{finished:false,maxi:null,zone:id,free,done:0,money:0,pts:0,odometer:0,seconds:0,signalWait:0,move:false,cool:0,stun:0,park:0,hold:0,roll:0,v:0,steer:0,lean:0,cars:[],crashes:0,fares:0,tips:0,fees:0,encounter:null,bill:null,bonus:0,bag:0,chain:0,passes:0,charge:1,boost:0,events:[],cell:null,prevWorld:null,waypoint:null,trail:[],hint:null,expired:0,bruises:0,drift:0});
   this.chainLimit=7;this.chainTime=this.bestChain=this.dodges=this.curves=0;
   this.draft=this.draftGap=this.draftSide=this.drafts=this.against=0;
   this.draftCar=null;this.blockedCredits=false;
@@ -635,7 +635,9 @@ export class Ride{
   const node=c.junction;
   if(d<c.length+1||d>18)return false;
   const dx=node.x-this.x,dz=node.z-this.z;
-  if(abs(dx)<32&&abs(dz)<32&&abs(cos(c.dir-this.heading))<.8){
+  const light=this.light;
+  const riderRed=light?.color==='red'&&light.m<32&&dist(light.p,node)<24;
+  if(!riderRed&&abs(dx)<32&&abs(dz)<32&&abs(cos(c.dir-this.heading))<.8){
    const front=dx*sin(this.heading)-dz*cos(this.heading);
    if(front> -2.6&&front<max(2.6,this.v*1.25)&&abs(dx*cos(this.heading)+dz*sin(this.heading))<3.4)return true
   }
@@ -773,7 +775,7 @@ export class Ride{
    // Avoid trapping a rider for an entire block behind a slow van that
    // just turned into a narrow lane. Braking and priority still apply.
    const cruise=c.e.w<5.4?clamp(c.v,7,8):c.v;
-   c.allowed=lights?lights.limit(c,cruise,this.seconds):cruise
+   c.allowed=lights?lights.limit(c,cruise,trafficSeconds(this)):cruise
   }
   for(let c of this.cars){
    const {e,width,length}=c,w=width+.34,l=length+.86;
@@ -866,9 +868,11 @@ export class Ride{
   this.cool=max(0,this.cool-dt);this.stun=max(0,this.stun-dt);
   if(gas)this.move=true;
   if(this.move){
-   this.chainTime=max(0,this.chainTime-dt);
+   const wait=waitAtRed(this,dt,gas),elapsed=dt-wait;
+   this.signalWait+=wait;
+   this.chainTime=max(0,this.chainTime-elapsed);
    if(!this.chainTime)this.chain=0;
-   this.time-=dt;this.seconds+=dt;
+   this.time-=elapsed;this.seconds+=elapsed;
    if(this.time<=0){this.finished=true;this.emit('timeout');return}
   }
   if(brake)this.boost=0;
@@ -876,7 +880,7 @@ export class Ride{
   let accel=brake?-this.brakes:this.boost?17:gas?(9.8+this.tune[0]*.85)*(this.setup?.launch??1)-this.v*.24:-3.9;
   let top=this.maxSpeed+(this.boost?7:0);
   if(this.v>top)accel=min(accel,-6.8);
-  if(!this.stun)this.v=clamp(this.v+dt*(accel-.003*this.v*this.v-this.slope*5),0,max(this.v,top));
+  if(!this.stun||brake)this.v=clamp(this.v+dt*(accel-.003*this.v*this.v-this.slope*5),0,max(this.v,top));
   this.drive(dt,steer);
   if(this.maxi&&this.move)strain(this,dt);
   // Briefly crossing the mouth of a one-way street is harmless. Only
@@ -891,7 +895,8 @@ export class Ride{
    j.progress=this.boost>0?j.progress+this.odometer-j.last:0;
    j.last=this.odometer
   }
-  if(this.duo?.alt&&this.done===1&&(brake||this.v<5)&&dist(this,this.duo.alt)<STOP_RADIUS+4)this.swapDoors(true);
+  // Braking for a corner beside the other customer is not a delivery.
+  if(this.duo?.alt&&this.done===1&&this.v<1.6&&(!gas||brake)&&dist(this,this.duo.alt)<=STOP_RADIUS)this.swapDoors(true);
   if(this.range<=STOP_RADIUS&&this.v<1.6&&(!gas||brake)){
    this.park+=dt;
    if(this.park>.27){

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {Ride,streets,field,rng,dist} from '../dist/corsa.js'
-import {Signals} from '../dist/incroci.js'
+import {Signals,trafficSeconds,waitAtRed} from '../dist/incroci.js'
 import {Scene,Vector3} from '../dist/three.module.js'
 import {load,Driver} from './driver.mjs'
 
@@ -56,7 +56,7 @@ function start(){
 for(const hz of [30,60,90]){
   start()
   const driver=new Driver()
-  let stop=false,balance,when,freeze,seen,green=false
+  let stop=false,balance,when,freeze,seen,green=false,combo,wall
   for(let i=0;i<130*hz&&!r.finished;i++){
     const q=r.light
     if(q&&!seen)seen=q.p
@@ -67,17 +67,19 @@ for(const hz of [30,60,90]){
     if(stop&&q.won&&!when){
       assert(q.window)
       assert.equal(r.bag,balance+35)
-      when=r.seconds;freeze=r.time
+      when=r.seconds;wall=trafficSeconds(r);freeze=r.time;combo=r.chainTime
     }
     if(stop&&q.color==='green'){
-      assert(r.seconds>when+1)
+      assert(trafficSeconds(r)>wall+1,'I semafori e gli altri veicoli avanzano')
+      assert(Math.abs(r.seconds-when)<.05,'Cronometro e Doppia fermi al rosso')
+      assert(Math.abs(combo-r.chainTime)<.05,'Serie protetta durante lo stop')
       assert(Math.abs(r.time-freeze)<.05,'Il tempo di attesa non raffredda la pizza')
       stop=false;green=true
       if(hz!==60)break
     }
     if(r.encounter)r.resolveParking(true)
     const input=driver.input(r)
-    r.step(1/hz,stop?{...input,gas:false,brake:true}:input)
+    r.step(1/hz,stop?{...input,gas:false,brake:hz===60||r.v>=.45}:input)
   }
   assert(green)
   assert.equal(paid().length,1)
@@ -96,6 +98,8 @@ lights.tick(r,1/60,false)
 r.v=0
 for(let i=0;i<20;i++)lights.tick(r,1/60,true)
 assert.equal(r.charge,.35)
+assert(waitAtRed(r,1/60,false)>0)
+assert.equal(waitAtRed(r,1/60,true),0,'Il gas interrompe la pausa')
 assert.equal(paid().length,1)
 assert.equal(paid()[0].value.amount,0)
 assert.equal(r.chain,0)
@@ -103,6 +107,7 @@ r.seconds+=10
 const before=r.time
 for(let i=0;i<60;i++)lights.tick(r,1/60,true)
 assert.equal(r.time,before)
+assert.equal(waitAtRed(r,1/60,false),0,'Nessuna pausa nei giri successivi')
 assert.equal(paid().length,1)
 r.light=null
 r.v=20
@@ -111,6 +116,15 @@ assert.equal(r.v,20)
 assert.equal(r.damage,0)
 assert.equal(paid().length,1)
 
+// The same crossing vehicle must not grant an automatic right of way
+// to the rider facing a red signal.
+r.cars=[]
+const node={x:r.x+6*Math.sin(r.heading),z:r.z-6*Math.cos(r.heading)}
+const incoming={junction:node,dir:r.heading+Math.PI/2,length:1.9}
+r.light={p:node,color:'green',m:6}
+assert(r.mustYield(incoming,8))
+r.light.color='red'
+assert(!r.mustYield(incoming,8))
 // Three cars queue over real OSM links. Even the third clears the crossing
 // on the next green. Brake lamps are wired to the actual wheel speed.
 start()

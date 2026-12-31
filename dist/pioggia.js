@@ -211,6 +211,7 @@ export class Rain{
   for(const item of s.signals.near){
    if(!item.root?.visible||!item.state)continue;
    const {x,z,e}=item.p,side=e.lane||.34;
+   if(e.dx*this.fx+e.dz*this.fz<.2)continue;
    this.mirror(x+1.25*e.dx-e.dz*side,z+1.25*e.dz+e.dx*side,4.1,signal[item.state],.96)
   }
   for(const c of r.cars){

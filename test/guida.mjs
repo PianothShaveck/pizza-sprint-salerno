@@ -27,6 +27,14 @@ function stop(tune){
  while(r.v>0)r.step(1/60,{brake:true})
  return {v,braking:r.odometer-start}
 }
+// Recovery may cut propulsion, never the rider's brake.
+for(const hz of [30,60,90]){
+ r.reset(0);r.v=20;r.move=true
+ r.impact(10,'curb')
+ const v=r.v
+ r.step(1/hz,{brake:true})
+ assert(r.stun>0&&r.v<v-10/hz,'Frenata immediata anche dopo un urto')
+}
 const original=stop([0,0,0,0]),tuned=stop([3,3,3,3]);
 assert(tuned.v>original.v&&tuned.braking<original.braking)
 console.log('Accelerazione e spazio di frenata OK')

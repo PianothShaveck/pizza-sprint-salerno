@@ -4,6 +4,13 @@ import {pointKey} from './viabilita.js'
 
 const {abs,min,max,cos,sin,hypot,sqrt}=Math
 const green=3.1,amber=1.5,half=5,period=half*2
+// Rider clocks pause at an earned red light. Traffic keeps its own time.
+export const trafficSeconds=r=>r.seconds+(r.signalWait||0)
+export function waitAtRed(r,dt,gas){
+ const q=r.light
+ if(!q?.window||!q.won||!q.until||r.cool||r.v>=1.4||gas)return 0
+ return max(0,min(dt,q.until-trafficSeconds(r)))
+}
 const phase=(p,t)=>(t+p.offset)%period
 const color=t=>t<green?'green':t<green+amber?'amber':'red'
 
@@ -81,7 +88,7 @@ export class Crossings{
    r.light=null
    return
   }
-  const {p}=a,t=phase(p,r.seconds),m=a.s-r.s
+  const {p}=a,now=trafficSeconds(r),t=phase(p,now),m=a.s-r.s
   if(r.light?.p!==p)r.light={p,held:0,won:r.paidLights.has(p.group)}
   const q=r.light
   q.color=color(t)
@@ -91,19 +98,16 @@ export class Crossings{
   if(r.v>3)q.approached=true
   const stopped=q.window&&r.v<1.4&&!r.cool
   if(!q.won){
-   q.held=stopped&&brake&&q.approached?min(1,q.held+dt*4):0
+   q.held=stopped&&(brake||r.v<.5)&&q.approached?min(1,q.held+dt*4):0
    if(q.held>=1-1e-8){
     q.held=1
     r.paidLights.add(p.group)
     q.won=true
-    q.at=r.seconds
-    q.until=r.seconds+q.left
+    q.at=now
+    q.until=now+q.left
     r.credit('yield')
    }
   }
-  // Only this actual wait is refunded. The simulation clock, NPC traffic
-  // and lights keep moving. Returning on another lap cannot farm time.
-  if(stopped&&r.seconds<q.until)r.time=min(r.limit,r.time+dt)
  }
  limit(c,speed,seconds){
   const a=this.approach.get(c.e)
@@ -225,7 +229,7 @@ export class Signals{
    }
    if(!item.root)this.build(item)
    item.root.visible=true
-   const state=color(phase(p,r.seconds))
+   const state=color(phase(p,trafficSeconds(r)))
    if(item.state!==state){
     item.state=state
     for(const lens of item.lamp.children)lens.visible=lens.name===state
@@ -234,7 +238,7 @@ export class Signals{
    if(!actor)continue
    actor.visible=d<48**2
    if(!actor.visible)continue
-   const age=r.light?.p===p?r.seconds-r.light.at:Infinity
+   const age=r.light?.p===p?trafficSeconds(r)-r.light.at:Infinity
    const wave=age>=0&&age<2.1?min(1,age*4,(2.1-age)*3):0
    actor.children[0].rotation.z=-.04-wave*(2.36+.32*sin(r.seconds*15))
    actor.rotation.y=-.63+.32*wave+.07*sin(r.seconds*2+p.e.b.i)

@@ -38,6 +38,14 @@ for(const cpu of [false,true]){
   assert(drawRange.count>0&&drawRange.count<=index.count);
   for(const a of Object.values(attributes))assert(a.array.every(Number.isFinite))
  }
+ // The back of the opposite traffic signal has no illuminated lens.
+ const reflect=rain.mirror,seen=[]
+ rain.mirror=(x,z,h)=>{if(h===4.1)seen.push([x,z])}
+ stage.signals.near=[1,-1].map(sign=>({root:{visible:true},state:'red',
+  p:{x:1,z:0,e:{dx:sign*rain.fx,dz:sign*rain.fz,lane:1}}}))
+ rain.lamps()
+ assert.equal(seen.length,1)
+ rain.mirror=reflect;stage.signals.near=[]
  stage.reduced=true;rain.update(.016,false);
  assert(!rain.spray.mesh.visible&&rain.glints.mesh.visible);
  rain.set(false);rain.set(false);
