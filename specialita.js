@@ -1,0 +1,63 @@
+// One kit per scooter, in the same order as bikes. The keys are stable
+// save identifiers. Prices are in cents, like the rest of the garage.
+export const skills=[
+ {key:'termico',name:'Termico',goal:'Pizze calde ≥85%',target:4,cost:950,
+  effect:'−35% raffreddamento'},
+ {key:'slalom',name:'Slalom',goal:'Schivate in turno',target:4,cost:1350,
+  effect:'Schivata → serie di 12 s'},
+ {key:'scia',name:'Risucchio',goal:'Sorpassi in turno',target:4,cost:1650,
+  effect:'Sorpasso +30% turbo · 100% in scia'},
+ {key:'assetto',name:'Assetto',goal:'Consegne senza urti',target:3,cost:1950,
+  effect:'−50% velocità persa negli urti'},
+ {key:'recupero',name:'Recupero',goal:'Arrivi precisi',target:3,cost:1350,
+  effect:'Stop entro 6 m → turbo carico'},
+ {key:'cometa',name:'Cometa',goal:'Serie ×2, ×4…',target:3,cost:2250,
+  effect:'Da ×2 il turbo dura 3,8 s'}
+];
+
+export const coolingScale=r=>r.skill==='termico'?.65:1;
+export const impactScale=r=>r.skill==='assetto'?.5:1;
+const cometSeconds=3.8;
+const normalTurbo=r=>r.setup?.turbo??1.95;
+export function turboSeconds(r){
+ // Record this on ignition, not on the scooter. A later turbo on the
+ // same model can qualify again, resetting the flag on every launch.
+ r.cometBoost=r.skill==='cometa'&&r.chain>=2&&r.chainTime>0;
+ return r.cometBoost?cometSeconds:normalTurbo(r)
+}
+// Maiolica shows the inner ring while learning the braking technique,
+// before the rider has bought the regenerative kit.
+export const preciseStop=r=>r.free?0:r.job?.kind==='precision'?r.job.target:r.setup?.stopTarget??0;
+
+// Called after the ordinary reward. A coin or traffic light cannot
+// extend a series or cancel the previous dodge's longer window.
+export function creditSkill(r,kind,drafted){
+ if(kind!=='pass'&&kind!=='curve'&&kind!=='dodge')return null;
+ // The steering check for a pass still needs a recent gesture.
+ // Only the visible series timer gets the five additional seconds.
+ r.chainWindow=r.chainLimit;
+ if(r.skill==='slalom'&&kind==='dodge'){
+  r.chainTime=r.chainWindow=12;
+  return 'Slalom'
+ }
+ if(r.skill==='scia'&&kind==='pass'&&r.charge<.99){
+  r.charge=drafted?1:Math.min(1,r.charge+.3);
+  return 'Risucchio'
+ }
+ // Starting the turbo just before the second dodge should be as
+ // rewarding as starting just after it. Don't reset elapsed time.
+ if(r.skill==='cometa'&&r.chain===2&&r.boost>0&&!r.cometBoost){
+  r.cometBoost=true;
+  r.boost+=cometSeconds-normalTurbo(r);
+  return 'Cometa'
+ }
+ return null
+}
+
+export function dropSkill(r){
+ if(r.skill==='recupero'&&r.done<3&&r.range<=preciseStop(r)&&r.charge<.99){
+  r.charge=1;
+  return 'Recupero'
+ }
+ return null
+}

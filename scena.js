@@ -1,0 +1,234 @@
+import {Imprevisti} from './imprevisti.js'
+import * as T from './three.module.js'
+import {creaScooter} from './veicoli.js'
+import {creaMezzo,aggiornaMezzo} from './mezzi.js'
+import {creaParcheggiatore} from './parcheggio.js'
+import {City} from './citta.js'
+import {Batch,sky,tela,texture} from './forme.js'
+import {mix,sin,cos,min,max,dist,PI,wrap,clamp,HANDOFF,STOP_RADIUS} from './corsa.js'
+import {StopZone,customer,frameExchange,meetingSpot,courierHands,handoff} from './consegna.js'
+import {Rain} from './pioggia.js'
+import {Signals} from './incroci.js'
+import {Gulls} from './golfo.js'
+const palette=[0xf1dfbc,0xc34037,0x3569ab,0xcbd6da,0x20465f,0xe89e33,0x7bb8ab];
+function target(){
+ let c=tela(192);c.fillStyle='#ff4737';c.strokeStyle='#fffbeb';c.lineWidth=7;
+ c.beginPath();c.arc(96,71,63,2.52,6.91);c.lineTo(96,182);c.closePath();c.fill();c.stroke();
+ c.fillStyle='#fff7d9';c.beginPath();c.arc(96,71,42,0,Math.PI*2);c.fill();
+ c.fillStyle='#a03625';c.beginPath();c.moveTo(65,71);c.lineTo(96,44);c.lineTo(127,71);c.lineTo(119,71);c.lineTo(119,94);c.lineTo(104,94);c.lineTo(104,74);c.lineTo(88,74);c.lineTo(88,94);c.lineTo(73,94);c.lineTo(73,71);c.fill();
+ let m=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:texture(c),alphaTest:.47,side:T.DoubleSide,depthTest:false,depthWrite:false,fog:false}));
+ m.renderOrder=50;return m
+}
+export class Stage{
+ async init(canvas,r,map,Y){
+  this.canvas=canvas;this.r=r;this.Y=Y;this.t=0;this.theta=r.heading;this.last=null;this.shake=0;this.look=0;this.far=false;this.orbit=0;this.freeLook=0;
+  try{
+   let gl=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'});
+   if(!gl)throw Error('software');
+   this.renderer=new T.WebGLRenderer({canvas,context:gl,antialias:true,alpha:false})
+  }catch{
+   const {CPURenderer}=await import('./cpu.js');this.renderer=new CPURenderer({canvas});this.cpu=true
+  }
+  let scene=this.scene=new T.Scene();this.cam=new T.PerspectiveCamera(54,1,.18,14000);
+  this.scale=1;this.resize();this.day=sky();scene.background=this.day;
+  scene.fog=new T.Fog(0xb5e1f4,45,this.cpu?375:545);
+  let sun=new T.DirectionalLight(0xffefd9,2.04);sun.position.set(-5.3,9,6.5);
+  this.sun=sun;this.hem=new T.HemisphereLight(0xfafaff,0xf6e3de,2.1);scene.add(this.hem,sun);
+  this.signals=new Signals(scene,Y,r.net.lights);
+  this.city=new City(scene,map,Y,this.cpu,r.net.lights);this.city.update(r,true);
+  this.bike=creaScooter();scene.add(this.bike);
+  this.carCache=new Map;this.cars=new Map;this.obstacles=new Imprevisti(scene,Y,this.cpu);
+  this.sign=target();scene.add(this.sign);
+  this.customers=[];
+  this.man=creaParcheggiatore();scene.add(this.man);
+  let pack=new Batch();
+  pack.box(0,0,0,.42,.069,.42,0xffe6a8);pack.box(0,.067,0,.43,.012,.43,0xf05135);pack.box(0,.079,0,.392,.002,.392,0xffd469);
+  pack.box(0,.082,0,.334,.002,.334,0xfff0cc);
+  for(let i=0;i<12;i++){
+   const a=i*PI/6,b=a+PI/6;
+   pack.tri([0,.086,0],[.124*cos(b),.086,.124*sin(b)],[.124*cos(a),.086,.124*sin(a)],0xf05135);
+  }
+  pack.tri([-.073,.087,.051],[.073,.087,.051],[0,.087,-.085],0xffdb6a);
+  pack.box(0,.088,.049,.153,.003,.022,0xd66c26);
+  for(const [x,z] of [[-.028,.017],[.026,.028],[.004,-.026]])pack.box(x,.092,z,.024,.002,.024,0xef4830);
+  this.hands=courierHands();scene.add(...this.hands);
+  this.pizza=pack.mesh();scene.add(this.pizza);
+  // A low rack spans all six cases. The tied cartons move as one load.
+  const tray=new Batch();
+  tray.box(0,0,0,.62,.03,.58,0x263953);
+  for(const s of [-1,1])tray.box(.23*s,-.092,0,.025,.10,.41,0x304366);
+  const stack=new Batch();
+  for(let i=0;i<3;i++){
+   stack.box(0,i*.072,0,.535,.064,.49,0xffe6aa);
+   stack.box(0,.061+i*.072,0,.544,.012,.50,[0x09ad85,0xf5edce,0xed4933][i])
+  }
+  for(const s of [-1,1]){
+   stack.box(.187*s,0,0,.03,.22,.511,0x243b52)
+  }
+  this.tray=tray.mesh();this.tray.position.set(0,1.343,.70);
+  this.stack=stack.mesh();this.tray.add(this.stack);this.tray.visible=false;
+  this.bike.add(this.tray);
+
+  this.zoneMark=new StopZone(Y,STOP_RADIUS);scene.add(this.zoneMark.mesh);
+  this.birds=new Gulls(map.coast,this.cpu);scene.add(this.birds.mesh)
+ }
+ light(dusk){
+  this.dusk=!!dusk;
+  if(dusk&&!this.evening)this.evening=sky(true);
+  this.scene.background=dusk?this.evening:this.day;
+  this.sun.position.set(-5.3,dusk?3.5:9,6.5);
+  this.sun.color.set(dusk?0xffba70:0xffefd9);
+  this.sun.intensity=dusk?2.45:2.04;
+  this.hem.intensity=dusk?1.45:2.1;
+  this.hem.color.set(dusk?0xe7d2ff:0xfafaff);this.hem.groundColor.set(dusk?0xd4a5a1:0xf6e3de);
+  this.scene.fog.color.set(dusk?0xffc399:0xb5e1f4);
+  this.city.light(this.dusk)
+ }
+ weather(active){
+  if(active&&!this.rain)this.rain=new Rain(this);
+  this.rain?.set(active)
+ }
+ resize(){
+  let w=innerWidth,h=innerHeight;this.aspect=w/h;
+  const scale=(this.cpu?min(1.7,Math.sqrt(575000/(w*h))):min(2,devicePixelRatio,Math.sqrt(1980000/(w*h))))*this.scale;
+  this.renderer.setSize(Math.round(w*scale),Math.round(h*scale),false);this.cam.aspect=w/h;this.cam.updateProjectionMatrix()
+ }
+ renderGhost(r,home){
+  if(this.ghost)this.ghost.visible=false;
+  if(home||!this.sprint||!this.ghostOn)return;
+  const p=this.sprint.ghost(r);
+  if(!p)return;
+  const d=dist(p,r);if(d<3.6||d>78)return;
+  if(!this.ghost){
+   const g=this.ghost=creaScooter();
+   g.children[0].visible=false;
+   const glow=this.outline=new T.MeshBasicMaterial({color:0x50fff1,transparent:true,opacity:.38,depthWrite:true});
+   g.traverse(o=>{if(o.isMesh)o.material=glow});
+   this.scene.add(g)
+  }
+  const ghost=this.ghost;
+  ghost.visible=true;this.outline.opacity=.42*min(1,(d-3.6)/4,(78-d)/22);
+  ghost.position.set(p.x,this.Y(p.x,p.z)+.03,p.z);
+  const x=sin(p.heading),z=-cos(p.heading);
+  const pitch=Math.atan((this.Y(p.x+x*2,p.z+z*2)-this.Y(p.x-x*2,p.z-z*2))*.25);
+  ghost.rotation.set(pitch,-p.heading,-p.roll*.87,'YXZ')
+ }
+ render(dt,home,braking=false){
+  let r=this.r,cam=this.cam,bike=this.bike,Y=this.Y,t=this.t+=dt;
+  let landscape=this.aspect>1.17;
+  let f=home?1:0;this.look=this.last===null?f:mix(this.look,f,min(1,dt*5.2));
+  let l=this.look,hd=r.heading;this.theta+=wrap(hd-this.theta)*(1-Math.exp(-dt*12.7));
+  if(this.last===null||this.last!==r.zone||dist(this.prev||r,r)>70){this.theta=hd;this.city.update(r,true)}else this.city.update(r);
+  this.prev={x:r.x,z:r.z};this.last=r.zone;
+  this.orbit=mix(this.orbit,home||r.hold||r.encounter?0:this.freeLook,1-Math.exp(-dt*15));
+  let yaw=this.theta+this.orbit+l*((landscape?.385:.308)+sin(t*.22)*.078)+r.roll*.206*(1-l);
+  this.pitch=mix(this.pitch||0,Math.atan(r.slope),min(1,dt*7));
+  let h=this.pitch*cos(this.orbit),forward=sin(yaw),front=-cos(yaw),right=cos(yaw),side=sin(yaw);
+  const rush=clamp(r.v/24,0,1);
+  this.surge=mix(this.surge||0,min(1,r.boost*2.7),1-Math.exp(-dt*8));
+  let distCam=mix((landscape?5.79:5.72)+(this.far?2.9:0)+rush*.27+this.surge*.16,landscape?4.48:4.99,l);
+  let height=mix((landscape?3.24:3.55)+(this.far?2.48:0)-rush*.19,landscape?1.93:2.2,l);
+  this.shake=max(0,this.shake-dt*1.5);
+  let clear=this.city.clearance(r.x,r.z,-forward,-front,distCam+.6)-.55;
+  let desired=max(1.25,min(distCam,clear));
+  this.offset=home?distCam:this.offset===undefined?desired:min(desired,mix(this.offset,desired,min(1,dt*4)));
+  if(!home){
+   let ratio=this.offset/distCam;
+   height=height*(.73+.27*ratio);distCam=this.offset
+  }
+  let X=r.x-forward*distCam,Z=r.z-front*distCam;
+  let up=max(Y(X,Z)+1.03,r.y+height-h*distCam)+this.shake*Math.sin(t*42)*.107;
+  let pan=l*(landscape?1.17:0);
+  cam.fov=mix((landscape?56:69)+r.v*.235+this.surge*5.4,landscape?44:56,l);cam.updateProjectionMatrix();
+  cam.position.set(X-right*pan,up,Z-side*pan);
+  let pitch=mix((landscape?.289:.249)+(this.far?.135:0)-rush*.048,landscape?.165:.155,l)-h;
+  if(!home&&clear<4.8)pitch=mix(pitch,Math.atan((up-r.y-1)/distCam),clamp((4.8-clear)/3.35,0,1));
+  this.rise=mix(this.rise||0,home||r.encounter||r.hold?0:this.freePitch||0,1-Math.exp(-dt*12));
+  pitch-=this.rise;
+  cam.rotation.order='YXZ';cam.rotation.set(-pitch,-yaw,-r.roll*.078,'YXZ');
+  bike.position.set(r.x,r.y+.026+Math.sin(t*11)*r.v*.00045,r.z);
+  bike.rotation.set(this.pitch,-hd-r.steer*.075,-r.roll*.87,'YXZ');
+  bike.children[0].rotation.z=r.roll*.87;
+  bike.userData.animate(dt,r.v,clamp(r.roll*1.7,-1,1),braking,t);
+  this.tray.visible=!!r.maxi&&!home;
+  if(r.maxi){
+   const {offset,strain,lost}=r.maxi;
+   this.stack.position.set(lost?.087:offset*.055,.031,0);
+   this.stack.rotation.z=lost?-.15:-offset*(.06+.21*strain);
+   this.stack.rotation.y=lost?.24:.045*offset
+  }
+  this.birds.animate(t,r);this.city.boats.position.y=.095*sin(t*1.53);
+  for(let [c,m] of this.cars)if(!r.cars.includes(c)){this.scene.remove(m);this.carCache.get(m.userData.pool).push(m);this.cars.delete(c)}
+  for(let c of r.cars){
+   let car=this.cars.get(c);
+
+   const distance=dist(c,r),visible=(!(r.encounter||r.hold>0)||distance>8)&&distance<(this.cpu?83:168);
+   if(!visible){if(car)car.visible=false;continue}
+   if(!car){
+    const type=c.type||'auto',pool=type+c.color;
+    if(!this.carCache.has(pool))this.carCache.set(pool,[]);
+    car=this.carCache.get(pool).pop()||creaMezzo(type,palette[c.color],c.color%2);
+    car.userData.pool=pool;this.scene.add(car);this.cars.set(c,car)
+   }
+   car.visible=true;
+   aggiornaMezzo(car,c,this.dusk,t);
+   car.position.set(c.x,Y(c.x,c.z)+.04,c.z);
+   car.rotation.set(clamp((Y(c.x+sin(c.dir)*2,c.z-cos(c.dir)*2)-Y(c.x-sin(c.dir)*2,c.z+cos(c.dir)*2))*.25,-.27,.27),-c.dir,0,'YXZ')
+  }
+  this.obstacles.update(home?[]:r.events,r,t);
+  let g=r.goal;this.sign.visible=!!(g&&!home&&r.range<112&&r.hold<=0&&!r.encounter);
+  this.zoneMark.update(r,this.sign.visible&&r.range<83,t);
+  if(this.client)this.client.visible=false;
+  this.pizza.visible=!!(g&&!home&&r.hold>0);
+  bike.visible=!this.pizza.visible;
+  if(!this.pizza.visible)for(const h of this.hands)h.visible=false;
+  const exchange=this.pizza.visible||r.encounter;
+  if(exchange&&!this.spot)this.spot=meetingSpot(r,this.city);
+  if(!exchange)this.spot=null;
+  const actor=(mesh,approach,bob)=>{
+   const {side,shift,along}=this.spot,forward=along+approach*.32;
+   let x=r.x+cos(hd)*shift*side+sin(hd)*forward,z=r.z+sin(hd)*shift*side-cos(hd)*forward;
+   mesh.position.set(x,Y(x,z)+.02+bob,z);
+   mesh.rotation.y=Math.atan2(r.x-x,r.z-z)+side*.23;
+   frameExchange(cam,r,Y,mesh.position,side,landscape,this.city)
+  };
+  if(g&&!home&&r.range<80&&!r.encounter){
+   const variant=r.customer?.variant??0;
+   if(!this.customers[variant]){this.customers[variant]=customer(variant);this.scene.add(this.customers[variant])}
+   const client=this.client=this.customers[variant];client.visible=true;
+   const receive=this.pizza.visible?clamp(1-r.hold/HANDOFF,0,1):0;
+   client.userData.animate(t,receive,r.bill?.quality??100);
+   if(this.pizza.visible){
+    const approach=(1-clamp(receive*2.25,0,1))**2;
+    actor(client,approach,.041*sin(approach*PI*2));
+    handoff(cam,client,this.pizza,this.hands,receive,landscape)
+   }else{
+    const e=r.route[r.route.length-1],s=e.w*.5+.67;
+    const cx=g.x-e.dz*s-e.dx*2.2,cz=g.z+e.dx*s-e.dz*2.2;
+    client.position.set(cx,Y(cx,cz),cz);client.rotation.y=Math.atan2(r.x-cx,r.z-cz)
+   }
+  }
+  if(this.sign.visible){
+   let sz=max(1.5,r.range*.086);
+   this.sign.position.set(g.x,Y(g.x,g.z)+1.87+sz*.6+sin(t*3)*.17,g.z);
+   this.sign.quaternion.copy(cam.quaternion);this.sign.scale.setScalar(sz);
+  }
+  this.man.visible=!!(r.encounter&&!home);
+  if(this.man.visible){
+   const {age}=r.encounter,approach=1-clamp(age*1.7,0,1);
+   actor(this.man,approach,Math.sin(approach*PI*3)*.035);
+   this.man.userData.animate(t);
+  }
+  const focus=this.man.visible?this.man.position:this.pizza.visible?this.client.position:null;
+  for(const crowd of this.city.crowds)crowd.animate(t,r,focus,-cam.rotation.y);
+  this.signals.update(r);
+  this.renderGhost(r,home);
+  this.effects?.update(dt,home,braking);
+  const background=this.scene.background,vertical=cam.fov*PI/180;
+  const horizontal=Math.atan(Math.tan(vertical*.5)*cam.aspect)/PI;
+  background.repeat.set(horizontal,vertical/(.75*PI));
+  background.offset.set(.5-.5*horizontal-cam.rotation.y/(2*PI),.5-.5*background.repeat.y+cam.rotation.x/(.75*PI));
+  this.rain?.update(dt,home);
+  this.renderer.render(this.scene,cam)
+ }
+}
