@@ -66,7 +66,9 @@ export function drive(r,{pay=false,parking,buttons=false}={}) {
   for(let i=0;i<600*hz&&!r.finished;i++){
     if(r.encounter) {
       if(parking)parking(r)
-      else r.resolveParking(pay)
+      // The walking choice is disabled if the pizza would arrive too late.
+      // Exercise the remaining button instead of pressing a disabled one.
+      else if(!r.resolveParking(pay||!r.encounter.walk))throw Error('Parcheggio non risolto')
     }
     // Test the directional buttons independently of analogue gas dragging.
     // Hold each button for five physics ticks between decisions.

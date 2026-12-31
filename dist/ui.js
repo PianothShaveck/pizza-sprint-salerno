@@ -97,6 +97,17 @@ export function drawMap(canvas,d,r,opt={}){
   if(!mini)for(let c of r.cars)dot(c,4.2,'#eff3fc');
   if(r.waypoint)dot(r.waypoint,11,'#e9a1ff')
  }
+ if(opt.sights&&!atlas){
+  for(const p of opt.sights){
+   if(opt.found?.[p.id]||Math.abs(p.x-x)>w*m||Math.abs(p.z-z)>h*m)continue;
+   ctx.save();ctx.translate(p.x,p.z);ctx.rotate(-angle);ctx.scale(m,m);
+   const size=mini?8:11;
+   ctx.fillStyle='#ffedb9';ctx.strokeStyle='#143754';ctx.lineWidth=2;
+   ctx.fillRect(-size,-size*.72,size*2,size*1.44);ctx.strokeRect(-size,-size*.72,size*2,size*1.44);
+   ctx.fillStyle='#069f96';ctx.beginPath();ctx.moveTo(-size+2,size*.5);ctx.lineTo(1,-size*.3);ctx.lineTo(size-2,size*.5);ctx.fill();
+   ctx.restore()
+  }
+ }
  if(r.goal&&!atlas){
   ctx.beginPath();ctx.arc(r.goal.x,r.goal.z,m*11,0,7);ctx.lineWidth=m*4;ctx.strokeStyle='#fff9dc';ctx.stroke();ctx.fillStyle='#ff5a37';ctx.fill()
  }

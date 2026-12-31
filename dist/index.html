@@ -23,7 +23,10 @@
   <span class="ribbon">SALERNO</span>
  </div>
  <progress id="loading" max="100" value="4" aria-label="Caricamento"></progress>
- <button id="shop" data-act="garage" aria-label="Officina"><i data-i="spanner"></i><b id="wallet"></b></button>
+ <div class="homeTools">
+  <button id="shop" data-act="garage" aria-label="Officina"><i data-i="spanner"></i><b id="wallet"></b></button>
+  <button class="disc" data-act="album" aria-label="Cartoline di Salerno" data-i="picture"></button>
+ </div>
  <div class="corner"><button class="disc" data-act="sound" aria-label="Audio"></button><button class="disc" data-act="screen" aria-label="Schermo intero" data-i="fullscreen"></button></div>
  <div id="launch">
   <button class="disc large" aria-label="Scegli il turno sulla mappa" data-act="zones" data-i="map"></button>
@@ -43,6 +46,8 @@
  <button id="radar" data-act="gps" aria-label="Apri mappa"><canvas id="mini" width="270" height="270"></canvas></button>
  <div id="nav"><div id="routeArrow"></div><div><b id="meters"></b><span id="road"></span></div></div>
  <div id="request" hidden><span></span><b></b></div>
+ <button id="albumMeter" data-act="album" aria-label="Cartoline di Salerno" hidden><i data-i="picture"></i><b id="albumCount"></b></button>
+ <div id="post" hidden></div>
  <div id="rush"></div>
  <div id="combo" hidden><b></b><i></i></div>
  <div id="kick" aria-hidden="true"></div>

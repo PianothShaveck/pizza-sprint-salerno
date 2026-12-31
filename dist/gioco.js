@@ -1,5 +1,7 @@
 import {restore,saveKey,buy,price,parts,bikes,unlocked,earnStars} from './carriera.js'
 import {garage,summary} from './officina.js'
+import {Album} from './album.js'
+import {createPlaces} from './luoghi.js'
 import {Controls,codes} from './comandi.js'
 import {Ride,STOP_RADIUS,streets,field,zones,nearbyOrders,abs,min,max,dist,clamp} from './corsa.js'
 import {HOT_QUALITY,HOT_BONUS} from './ordini.js'
@@ -37,6 +39,12 @@ progress.value=17;
 const [data,heights]=await Promise.all([get('salerno',34),get('relief',19)]);
 await paintProgress();
 const Y=field(heights),net=streets(data),ride=new Ride(net,Y,signal);
+const sights=createPlaces(net);
+const album=new Album(sights,config,()=>{
+ save();audio.fx('discover')
+});
+const cartography={sights,found:config.found};
+let albumReturn='',sightId=0;
 const points=zones.map(z=>net.near(z[1]));
 const places=[...new Map(data.pizzerie.filter(p=>p[2]).map(p=>[p[2],net.near(p)])).entries()].sort((a,b)=>a[0].localeCompare(b[0],'it'));
 let shop=-1,orders=null;
@@ -65,7 +73,7 @@ function syncScreen(){
  $('[data-act=screen]').innerHTML=icon(screenMode?'minimize':'fullscreen')
 }
 function resetKeys(){
- pad.clear();looking=null;stage.freeLook=0;all('.key').forEach(n=>n.classList.remove('pressed'))
+ pad.clear();looking=null;stage.freeLook=0;stage.freePitch=0;all('.key').forEach(n=>n.classList.remove('pressed'))
 }
 function show(next){
  state=next;document.body.dataset.state=next;
@@ -86,7 +94,8 @@ function clearMeeting(){
  $('#parking').hidden=true;$('#hud').classList.remove('meet','drop');$('#gain').textContent=''
 }
 function start(){
- clearMeeting();
+ clearMeeting();album.reset();
+ $('#albumMeter').hidden=!free;
  result=null;ride.roundIndex=config.wins[recordId()]||0;
  ride.intro=config.school<9;ride.reset(shop>=0?7:zone,free,free?origin:null,shop>=0?orders:null);ride.assist=config.assist;
  stage.last=null;stage.look=0;stage.orbit=0;stage.theta=ride.heading;stage.pitch=Math.atan(ride.slope);
@@ -157,13 +166,20 @@ function btn(act,label,i,cl='disc'){return '<button class="'+cl+'" aria-label="'
 function row(act,label,i,x=''){return '<button class="row" data-act="'+act+'">'+icon(i)+'<span>'+label+'</span>'+x+'</button>'}
 const mapTag='<canvas id="atlas"></canvas>';
 function openPanel(mode){
+ if(mode==='album'&&modal!=='sight'&&modal!=='album')albumReturn=modal;
  if(mode==='garage'&&modal!=='garage')returnTo=modal;
  if(mode==='gps'&&modal!=='gps')view=null;
  resetKeys();audio.motor(0,false,false);modal=mode;
  const title=$('#heading'),body=$('#body'),card=$('#card');
  $('#panel').hidden=false;card.scrollTop=0;card.className='';
  $('[data-act=close]').hidden=false;let content='';
- if(mode==='zones'){
+ if(mode==='album'){
+  title.textContent='Cartoline · '+album.progress;card.className='album';
+  content=album.list(state==='ride'?ride:origin||points[zone])
+ }else if(mode==='sight'){
+  title.textContent=sights[sightId].name;card.className='sight';
+  content=album.detail(sightId,state==='ride')
+ }else if(mode==='zones'){
   title.textContent='Salerno';card.className='mapcard';
   content=mapTag+'<div class="switches"><button data-act="career" class="'+(free||shop>=0?'':'selected')+'">Turni</button><button data-act="shops" class="'+(shop>=0?'selected':'')+'">Pizzerie</button><button data-act="free" class="'+(free?'selected':'')+'">Libero</button></div><div id="list"></div>'
  }else if(mode==='gps'){
@@ -192,7 +208,7 @@ function openPanel(mode){
   title.textContent='Pausa';
   content='<div class="row">'+icon('map')+'<span>'+safeRound()+'</span><b>'+(free?metric(ride.odometer):euro(ride.money))+'</b></div>'+
    (ride.job?'<div class="orderInfo"><b>'+ride.customer.order+' · '+ride.customer.name+'</b><p>'+ride.job.help+' +'+euro(ride.job.prize)+'</p></div>':'')+
-   (free?'':account()+'<p class="center">Calda da '+HOT_QUALITY+'% · +'+euro(HOT_BONUS)+'<br>Qualità media · ★★ 72% · ★★★ 91%</p>')+row('garage','Officina','spanner','<b>'+euro(config.bank)+'</b>')+row('options','Opzioni e comandi','settings')+row('restart','Ricomincia','restart')+
+   (free?'':account()+'<p class="center">Calda da '+HOT_QUALITY+'% · +'+euro(HOT_BONUS)+'<br>Qualità media · ★★ 72% · ★★★ 91%</p>')+row('garage','Officina','spanner','<b>'+euro(config.bank)+'</b>')+row('album','Cartoline','picture','<b>'+album.progress+'</b>')+row('options','Opzioni e comandi','settings')+row('restart','Ricomincia','restart')+
    '<div class="end">'+btn('home','Menu','home')+btn('close','Riprendi','play','primary')+'</div>'
  }else{
   const won=mode==='finish';card.className='resultsCard';
@@ -203,6 +219,7 @@ function openPanel(mode){
    '<div class="end">'+btn('home','Menu','home')+(won?btn('restart','Riprova','restart')+btn('next',shop>=0?'Nuovi ordini':'Avanti','play','primary'):btn('restart','Riprova','restart','primary'))+'</div>'
  }
  body.innerHTML=content;
+ if(mode==='sight')$('#sightStreet').textContent=sights[sightId].street;
  if(mode==='gps')$('#here').textContent=(ride.waypoint?.out[0]||ride.e).r[0]||'Salerno';
  if(mode==='zones')zoneList();
  if(mode==='gps'||mode==='zones')paintAtlas()
@@ -212,14 +229,14 @@ function zoneList(){
   $('#list').innerHTML='<p>Tre consegne diverse a ogni turno.</p>'+places.map(([label],i)=>'<button data-act="shop" data-id="'+i+'" class="row">'+icon('pin')+'<span></span><b>'+((config.stars['p'+i]||0)?stars(config.stars['p'+i]):'')+'</b></button>').join('');
   all('#list .row span').forEach((el,i)=>el.textContent=places[i][0]);return
  }
- $('#list').innerHTML=free?'<p>Tocca la mappa per scegliere la partenza.</p><div class="row">'+icon('pin')+'<span id="origin"></span></div><div class="end">'+btn('play','Parti','play','primary')+'</div>':
+ $('#list').innerHTML=free?row('album','Cartoline','picture','<b>'+album.progress+'</b>')+'<p>Tocca la mappa per scegliere la partenza.</p><div class="row">'+icon('pin')+'<span id="origin"></span></div><div class="end">'+btn('play','Parti','play','primary')+'</div>':
  zones.map(([label],i)=>'<button data-act="zone" data-id="'+i+'" class="row '+(zone===i?'selected':'')+'"><span>'+(i+1)+' · '+label+'</span><b>'+stars(config.stars[i]||0)+'</b></button>').join('');
  if(free)$('#origin').textContent=(origin||points[zone]).out.find(e=>e.r[0])?.r[0]||'Salerno'
 }
 function paintAtlas(){
  let c=$('#atlas');if(!c)return;
  c.width=c.clientWidth*2;c.height=c.clientHeight*2;
- drawMap(c,data,ride,{gps:config.guide,view,atlas:modal==='zones',full:free||shop>=0,places:shop>=0?places:null,points,id:zone,origin:free?origin:shop>=0?places[shop][1]:null});
+ drawMap(c,data,ride,{...cartography,gps:config.guide,view,atlas:modal==='zones',full:free||shop>=0,places:shop>=0?places:null,points,id:zone,origin:free?origin:shop>=0?places[shop][1]:null});
  if(modal==='gps'){
   let touch=null;
   c.onpointerdown=e=>{
@@ -232,7 +249,7 @@ function paintAtlas(){
    if(!touch.pan&&Math.hypot(dx,dy)<6)return;
    touch.pan=true;
    view={x:touch.x-2*dx/touch.scale,z:touch.z-2*dy/touch.scale,scale:touch.scale};
-   drawMap(c,data,ride,{gps:config.guide,view})
+   drawMap(c,data,ride,{...cartography,gps:config.guide,view})
   };
   c.onpointercancel=()=>touch=null;
   c.onpointerup=e=>{
@@ -256,6 +273,8 @@ function paintAtlas(){
  }
 }
 function close(){
+ if(modal==='sight'){openPanel('album');return}
+ if(modal==='album'&&albumReturn){openPanel(albumReturn);return}
  if(modal==='garage'&&returnTo){openPanel(returnTo);return}
  if(modal==='zones'&&shop>=0)orders=nearbyOrders(places[shop][1]);
  if(modal==='finish'||modal==='timeout'){backHome();return}
@@ -274,6 +293,20 @@ document.addEventListener('click',async e=>{
  }
  audio.enable();audio.fx('tap');
  switch(a){
+  case 'sight':sightId=Number(el.dataset.id);openPanel('sight');break;
+  case 'visit':{
+   const place=sights[sightId];
+   if(state!=='ride'){
+    // Start from a real neighbourhood and let the player ride to the view.
+    shop=-1;free=true;
+    if(!origin||dist(origin,place)<75){
+     const starts=points.filter(p=>dist(p,place)>75);
+     origin=starts.reduce((a,b)=>dist(a,place)<dist(b,place)?a:b)
+    }
+    start()
+   }
+   ride.via(place.node);config.guide=true;save();show('ride');flash(place.name,1500,'good');break
+  }
   case 'garage':case 'unlocked':case 'bikes':case 'parts':
    bikeTab=a==='bikes'||a==='unlocked';openPanel('garage');break;
   case 'paint':{
@@ -352,15 +385,16 @@ for(const button of keyCaps){
 const pane=$('#hud');
 pane.addEventListener('pointerdown',e=>{
  if(modal||state!=='ride'||ride.encounter||ride.hold||e.target.closest('button')||looking)return;
- looking={id:e.pointerId,x:e.clientX};
+ looking={id:e.pointerId,x:e.clientX,y:e.clientY};
  pane.setPointerCapture(e.pointerId)
 });
 pane.addEventListener('pointermove',e=>{
  if(looking?.id!==e.pointerId)return;
+ stage.freePitch=clamp((e.clientY-looking.y)*2.1/innerHeight,-.31,.71);
  stage.freeLook=clamp((looking.x-e.clientX)*4.7/min(innerWidth,610),-Math.PI,Math.PI)
 });
 for(const event of ['pointerup','pointercancel','lostpointercapture'])pane.addEventListener(event,e=>{
- if(looking?.id===e.pointerId){stage.freeLook=0;looking=null}
+ if(looking?.id===e.pointerId){stage.freeLook=0;stage.freePitch=0;looking=null}
 });
 onkeydown=e=>{
  if(codes[e.code]){phone=false;document.body.classList.add('keyboard')}
@@ -469,6 +503,7 @@ function orderHud(r){
 }
 function hud(t){
  orderHud(ride);
+ album.step(ride);
  let r=ride,secs=Math.ceil(r.time);
  if(!r.free){
   $('#done').textContent=r.done;$('#seconds').textContent=Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0');$('#time').classList.toggle('warn',secs<16)
@@ -492,7 +527,7 @@ function hud(t){
  $('#nav').classList.toggle('braking',!!braking);
  if(t-minimapAt>(stage.cpu?150:86)){
   if(!radarCenter||dist(r,radarCenter)>68){radarCenter={x:r.x,z:r.z};near=net.nearby(r,3).filter(e=>!e.rev||e.a.i<e.b.i)}
-  drawMap($('#mini'),data,r,{mini:true,near:near.includes(r.e)||near.includes(r.e.rev)?near:[...near,r.e],gps:config.guide});minimapAt=t
+  drawMap($('#mini'),data,r,{...cartography,mini:true,near:near.includes(r.e)||near.includes(r.e.rev)?near:[...near,r.e],gps:config.guide});minimapAt=t
  }
  let dx=r.goal?r.goal.x-r.x:0,dz=r.goal?r.goal.z-r.z:0;
  let approaching=r.range<=STOP_RADIUS||dx*Math.sin(r.heading)-dz*Math.cos(r.heading)>0;
@@ -520,6 +555,7 @@ function hud(t){
  else if(!r.move&&shop>=0&&r.done===0)hint=roundName();
  else if(!r.move&&r.free)hint='Scorri per guardarti intorno';
  if(r.hold||r.encounter||coach==='free')hint='';
+ album.notify(r,t,!coach&&!hint&&!r.hold&&!r.encounter&&!braking&&!stop&&!r.finished);
  if(!prompt||t>=until||stop||tone==='alert'){
   prompt='';
   $('#flash').textContent=hint;$('#flash').className=tone

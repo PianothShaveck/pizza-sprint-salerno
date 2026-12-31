@@ -412,3 +412,37 @@ h1{font:1.95rem/1.15 Race;letter-spacing:-.025em;margin:0}p{margin:8px 0 12px;li
 #kick{background:#102641e6;border:1px solid #fff9;border-radius:20px;padding:5px 10px}
 #hud.drop:not(.last) #gas::before{content:'»';position:absolute;top:-30px;font:1.55rem Race;text-shadow:0 2px 6px #0e2842;transform:rotate(-90deg)}
 #gas{position:relative}
+.homeTools{position:absolute;left:var(--edge);top:var(--top);display:flex;align-items:center;gap:8px}
+.homeTools #shop{position:relative;inset:auto}
+[data-state=loading] .homeTools{display:none}
+#albumMeter{position:absolute;top:var(--top);left:var(--edge);height:43px;padding:0 12px;border-radius:22px;background:var(--glass);border:1px solid #fff7;font:1.28rem Bar}
+#albumMeter svg,.nearest svg{color:var(--aqua)}
+#post{position:absolute;top:calc(var(--top) + 115px);right:var(--edge);width:min(27vw,122px);filter:drop-shadow(0 3px 4px #071e34aa);transform:rotate(5deg);animation:mail .26s ease-out;pointer-events:none}
+#post b{position:absolute;right:0;bottom:-18px;border-radius:12px;background:#13334f;color:var(--aqua);padding:3px 8px;font:1rem Bar}
+@keyframes mail{from{transform:translateX(100%) rotate(16deg);opacity:0}}
+#card.album{width:min(530px,100%)}
+.stamps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.stamp{position:relative;aspect-ratio:3/2;overflow:hidden;border:1px dashed #e2f4ff77;background:#ffffff09;color:#e6f4fa;border-radius:5px}
+.stamp.owned{border:0;box-shadow:0 3px 6px #04132766}
+.stamp span{display:grid;justify-items:center;line-height:1.15;gap:4px;padding:3px;font-size:.81rem}
+.stamp svg:not(.postcard){color:#5ce8d9}
+.stamp small{color:#ffdc81}
+#card .print{margin:10px auto 16px;box-shadow:0 6px 12px #0e233a8c;transform:rotate(-1.5deg)}
+.print:not(.owned){filter:sepia(.67) saturate(.35)}
+@media(max-width:365px){
+ .homeTools{gap:5px}
+ .homeTools #shop{padding-inline:9px;font-size:1rem}
+ .stamp span{font-size:.77rem}
+}
+@media(min-width:515px){.stamps{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-aspect-ratio:117/100){
+ #post{left:calc(var(--edge) + 123px);top:calc(var(--top) + 45px);width:min(17vw,120px)}
+ #card.album{width:min(730px,100%)}
+ .stamps{grid-template-columns:repeat(4,minmax(0,1fr))}
+ #card .print{max-width:min(100%,54vh)}
+}
+@media(max-height:550px){
+ #post{top:calc(var(--top) + 55px);left:calc(var(--edge) + 104px);width:13vw}
+ #post b{font-size:.8rem}
+ .homeTools{gap:5px}
+}

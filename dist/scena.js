@@ -92,6 +92,8 @@ export class Stage{
   cam.position.set(X-right*pan,up,Z-side*pan);
   let pitch=mix((landscape?.289:.249)+(this.far?.135:0)-rush*.048,landscape?.165:.155,l)-h;
   if(!home&&clear<4.8)pitch=mix(pitch,Math.atan((up-r.y-1)/distCam),clamp((4.8-clear)/3.35,0,1));
+  this.rise=mix(this.rise||0,home||r.encounter||r.hold?0:this.freePitch||0,1-Math.exp(-dt*12));
+  pitch-=this.rise;
   cam.rotation.order='YXZ';cam.rotation.set(-pitch,-yaw,-r.roll*.078,'YXZ');
   bike.position.set(r.x,r.y+.026+Math.sin(t*11)*r.v*.00045,r.z);
   bike.rotation.set(this.pitch,-hd-r.steer*.075,-r.roll*.87,'YXZ');
