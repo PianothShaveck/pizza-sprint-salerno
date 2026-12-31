@@ -18,7 +18,7 @@ assert.deepEqual(restore(JSON.stringify(cfg)),cfg);
 const corrupt=restore('{"bank":-20,"stars":null,"tune":[4,-2,"2",1],"bike":13,"guide":42,"found":null}');
 assert.deepEqual(corrupt.tune,[3,0,0,1]);assert.equal(corrupt.bank,0);assert.equal(corrupt.bike,0);
 assert.deepEqual(restore('{'),restore(null));
-const partsTotal=24585;
+const partsTotal=21605;
 const all=restore(null);all.bank=partsTotal;
 for(let i=0;i<parts.length;i++){
  for(let j=0;j<3;j++){assert(price(all,i)>0);assert(buy(all,i))}

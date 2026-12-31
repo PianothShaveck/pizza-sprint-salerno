@@ -32,7 +32,7 @@ export function unlocked(cfg,bike){
 }
 // Keep entry upgrades affordable on the first drop. A second tier
 // costs roughly as much as a specialist kit, the last two to three shifts.
-export const tierPrices=[1,3.5,12];
+export const tierPrices=[1,3.5,10];
 export const price=(cfg,id)=>parts[id]?.[3]*tierPrices[cfg.tune[id]];
 export function buy(cfg,id){
  const cost=price(cfg,id);
