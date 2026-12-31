@@ -4,6 +4,7 @@ import {Batch,TileBatch,facade,boat,palm,tela,texture} from './forme.js'
 import {docks,sheds} from './banchina.js'
 import {Frontages,bespoke} from './facciate.js'
 import {gardenWater} from './parchi.js'
+import {Metro} from './metro.js'
 import {monumenti} from './monumenti.js'
 import {roadSections,pointKey} from './viabilita.js'
 import {Illuminations} from './luci.js'
@@ -12,7 +13,7 @@ import {water,mainland,panoramaPlan,planUV} from './golfo.js'
 import {detailDistrict,beachHut,forecourt,footing,tiledRoof,tree,hillside} from './quartieri.js'
 import {terrain} from './suolo.js'
 const tile=128,F=Math.floor,K=(i,j)=>i+j*400;
-const skip=new Set([93219444,104213919,398179921,670934102,274364814,274913998,1483059609,672183803,124048428,51014450,619260920,619260921,619260922]);
+const skip=new Set([93219444,104213919,398179921,670934102,274364814,274913998,1483059609,672183803,124048428,51014450,619260920,619260921,619260922,382577434]);
 // Keep the cathedral's surveyed walls for camera clearance, but replace
 // the two generic apartment blocks with the nave and the cloister.
 const cathedral=new Set([1572255916,1572255917]);
@@ -162,7 +163,12 @@ export class City{
    if(r[3]&&r[0].startsWith('Lungomare'))r[1]=max(r[1],6.8);
    indexLine('roads',r,4,14)
   }
-  for(let p of map.paths)indexLine('paths',p,1,6);
+  this.metro=new Metro(map.paths,Y,cpu)
+  for(const [i,p] of map.paths.entries())if(!this.metro.replaces(i))indexLine('paths',p,1,6);
+  for(const part of this.metro.parts){
+   index('rail',part,part.polygon,part.span?38:15)
+  }
+  for(const [x,z,type] of this.metro.plants)index('plants',[x,z,0,type],[x,z],12)
   for(let l of map.land)index('areas',l,l[1],2);
   this.frontages=new Frontages();
   this.frontages.addParks(Y);
@@ -203,8 +209,10 @@ export class City{
    let t=this.cell(F(x/tile),F(z/tile)),[d]=nearWay(x,z,t.roads);
    if(d<.42||(x>-623&&x<-602&&z>-897&&z<-885&&type!==5)||t.shadows.some(o=>atLine(x,z,o[2])[0]<.8))return;
    let item=[x,z,a,type,side,seed()*4e5|0];
+   if(t.rail.some(p=>!p.span&&atLine(x,z,p.polygon)[0]<((type<=1||type===8)?3.3:1)))return;
    if(type===14&&hypot(x-5110,z-2430)<55)return;
    if((type<=1||type===8)&&hypot(x-1024,z+528)<8.6)return;
+   if((type<=1||type===8||type===16)&&(hypot(x-3736,z-1286)<6||hypot(x-1023,z+560)<12))return;
    if((type<=1||type===8)&&t.shadows.some(([id,,p])=>bespoke(id)&&atLine(x,z,p)[0]<3.2))return;
    // Leave the station canopy and the drive-through pylon clear of trees.
    if((type<=3||type===8)&&(hypot(x-3371,z-1161)<6.6||hypot(x-1026,z+577)<11))return;
@@ -377,7 +385,7 @@ export class City{
  }
  cell(i,j){
   let key=K(i,j),t=this.tiles.get(key);
-  if(!t){t={i,j,roads:[],closed:[],build:[],shadows:[],areas:[],paths:[],plants:[],deco:[],cross:[]};this.tiles.set(key,t)}return t
+  if(!t){t={i,j,roads:[],closed:[],build:[],shadows:[],areas:[],paths:[],plants:[],deco:[],cross:[],rail:[]};this.tiles.set(key,t)}return t
  }
  light(dusk){
   if(this.dusk===dusk)return;
@@ -521,6 +529,21 @@ export class City{
   if(job&&performance.now()>=job.until)yield;
   for(let [i,p] of t.areas){linea(p,c);c.fillStyle=['','#82b964','#ffda9d','#55b2cd','#c4b8ac'][i];c.fill()}
   gardenWater(c,x,z);
+  for(const part of t.rail){
+   linea(part.polygon,c);c.fillStyle=part.span?'#665e56':'#827b69';c.fill()
+   c.lineWidth=3.8;c.strokeStyle='#665b473a';c.stroke()
+  }
+  for(const [cx,cz,a,w,d] of [[3756,1246,1.2,54,24],[5448.6,2436.4,.376,62,47]]){
+   if(x+tile<cx-70||x>cx+70||z+tile<cz-70||z>cz+70)continue
+   c.save();c.translate(cx,cz);c.rotate(a)
+   c.fillStyle='#b8afa1';c.fillRect(-w/2,0,w,d)
+   c.fillStyle='#e6d9c3'
+   for(let j=-w/2;j<w/2;j+=3.4)c.fillRect(j,0,.12,d)
+   for(let j=1;j<d;j+=3.4)c.fillRect(-w/2,j,w,.12)
+   c.fillStyle='#d5c9b9';c.fillRect(-3.1,0,6.2,d+14)
+   c.fillStyle='#d5ad63';c.fillRect(1.8,0,.52,d+14)
+   c.restore()
+  }
   if(x+tile>5070&&x<5220&&z+tile>2370&&z<2490){
    c.save();c.translate(5129,2441);c.rotate(-.827);
    c.fillStyle='#b8aaa1';c.fillRect(-32,-18,98,19);
@@ -705,6 +728,8 @@ export class City{
     }
     c.restore()
    }
+   c.fillStyle='#19283c69'
+   for(const part of t.rail)if(part.span){linea(part.polygon,c);c.fill()}
    for(let [id,h,p] of t.shadows){
     if(job&&performance.now()>=job.until)yield;
     c.fillStyle='#23335940';c.save();c.translate(h*1.52,-h*1.2);linea(p,c);c.fill();c.restore();
@@ -1053,10 +1078,19 @@ export class City{
   }
   return false
  }
+ // Get the high chase camera back below the deck before it reaches a
+ // bridge. Keep the low view until the rear of the camera has cleared it.
+ highView(x,z){
+  let d=38
+  for(const part of this.cell(F(x/tile),F(z/tile)).rail){
+   if(part.span)d=min(d,hypot(part.middle[0]-x,part.middle[2]-z))
+  }
+  const u=clamp((d-21)/17,0,1)
+  return u*u*(3-2*u)
+ }
  clearance(px,pz,dx,dz,maxD){
   let cell=this.cell(F(px/tile),F(pz/tile));
-  for(let [id,h,a] of cell.shadows){
-   if(skip.has(id))continue;
+  const clip=a=>{
    for(let i=0;i<a.length;i+=2){
     let u=a[i]-px,v=a[i+1]-pz,b=a[(i+2)%a.length]-a[i],c=a[(i+3)%a.length]-a[i+1],det=dx*c-dz*b;
     if(abs(det)<1e-5)continue;
@@ -1064,6 +1098,8 @@ export class City{
     if(d>0&&d<maxD&&w>=0&&w<=1)maxD=d
    }
   }
+  for(const [id,,a] of cell.shadows)if(!skip.has(id))clip(a)
+  for(const part of cell.rail)if(!part.span)clip(part.polygon)
   return maxD
  }
  update(p,sync=false){
@@ -1119,6 +1155,7 @@ export class City{
   }
   if(this.quay)this.quay.visible=hypot(p.x+1100,p.z+530)<(this.cpu?575:960);
   this.frontages.update(p,this.scene);
+  this.metro.update(this.scene,p)
   for(let m of this.landmarks)m.object.visible=dist(p,m.object.position)<(m.radius+420)
  }
 }

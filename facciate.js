@@ -19,7 +19,7 @@ const {atan2,cos,sin,hypot,PI}=Math
 
 // In each wall's frame x increases to the viewer's right and z projects
 // onto the pavement. Text and clock faces share one small atlas per site.
-function front(site,x,z,a,length){
+export function front(site,x,z,a,length){
  const {b,signs}=site,c=cos(a),s=sin(a)
  const xyz=(u,y,v)=>[x+c*u-s*v,y,z+s*u+c*v]
  function box(u,y,v,w,h,d,col){
@@ -241,7 +241,7 @@ export function building(id,polygon){
  details(site)
  return assemble(site,object)
 }
-function assemble(site,object=new Group()){
+export function assemble(site,object=new Group()){
  const {b,signs}=site
  object.add(b.mesh())
  if(site.ctx)object.add(signs.mesh(new MeshBasicMaterial({map:texture(site.ctx)})))
