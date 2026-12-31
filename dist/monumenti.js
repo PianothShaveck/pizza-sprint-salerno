@@ -153,10 +153,13 @@ export function monumenti(){
     for(const s of [-1,1]){
       box(s*9.97,-4,-2.62,14.95,15.54,3.04,plaster);
       box(s*9.97,-3,-1.12,14.96,4.27,.23,tufa);
+      box(s*9.97,1.19,-1.03,14.91,.1,.18,travertine);
+      for(let j=0;j<9;j++)rect(s*(3.11+1.65*j),-.34,-.996,.023,1.52,0xa77756);
       for(let j=0;j<3;j++){
         const x=s*(6.37+j*4.29);
         arch(x,2.4,-1.056,1.72,3.41,glass,travertine,.16);
         rect(x,2.39,-1.026,.105,3.29,tufa);
+        for(let l=0;l<3;l++)rect(x,3.05+l*.72,-1.018,1.69,.06,0xb99471);
         cornice(x,2.16,-1.11,2.28);
         rect(x,8.48,-1.05,1.63,1.25,deep);
         for(let l=-1;l<=1;l++)rect(x+l*.41,8.48,-1.02,.083,1.25,tufa)
@@ -166,16 +169,27 @@ export function monumenti(){
         box(s*x,10.41,-1.02,.88,.52,.73,tufa);
         box(s*x,.04,-1.02,.91,1.29,.71,travertine)
       }
+      // Wrought-iron lanterns, set forward of the moulded portal.
+      const u=s*3.86;
+      box(u,2.68,-.68,.083,.086,.76,bronze);
+      tube(u,2.53,-.25,.12,.32,.18,6,bronze);
+      tube(u,2.71,-.25,.25,.31,.52,6,0xffdb8b);
+      tube(u,3.23,-.25,.39,.07,.29,6,bronze);
+      for(const d of [-1,1])box(u+d*.18,2.71,-.061,.052,.56,.052,bronze);
       // Stone lions at the foot of the entrance.
       const x=s*2.83;
       box(x,.15,-.21,.91,1.25,1.72,tufa);
+      box(x,.27,-.21,1,.13,1.86,travertine);
       box(x,1.32,-.21,1,.2,1.89,travertine);
-      box(x,1.57,-.25,.57,.53,1.23,0xe4c293);
+      box(x,1.51,-.25,.57,.58,1.23,0xe4c293);
       tube(x,1.66,.22,.33,.41,.58,8,0xcca478);
       tube(x,2.16,.31,.36,.25,.36,8,travertine);
       box(x,2.14,.63,.36,.19,.2,travertine);
+      box(x,2.26,.74,.15,.097,.06,0x7d604a);
       for(const k of [-1,1]){
         box(x+k*.194,1.49,.47,.16,.28,.49,travertine);
+        box(x+k*.194,1.51,.71,.22,.116,.22,travertine);
+        tube(x+k*.227,2.393,.29,.118,.07,.213,5,tufa);
         box(x+k*.135,2.32,.601,.062,.047,.048,deep)
       }
     }
@@ -192,6 +206,10 @@ export function monumenti(){
     // The atrium, its arcades and the bronze doors at the far end.
     local(0,0);
     box(19.45,-2.42,0,31.12,3.73,25.98,0xe3c7a2);
+    for(let i=0;i<8;i++)for(let j=-1;j<=1;j++){
+      const x=5.81+i*3.84,z=j*3.84;
+      quad([x-1.81,1.325,z],[x,1.325,z+1.81],[x+1.81,1.325,z],[x,1.325,z-1.81],(i+j)%2?0xa4765d:travertine)
+    }
     box(19.45,-4,-15.31,31.12,14.13,5.13,plaster);
     box(19.45,-4,15.62,31.12,14.13,5.67,plaster);
     box(15.71,-4,21.69,21.82,13.43,7.46,0xd3a571);

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {field,streets} from '../dist/corsa.js'
 import {Vector3} from '../dist/three.module.js'
+import {roadField} from '../dist/pendenza.js'
 import {roadSections} from '../dist/viabilita.js'
 import {monumenti} from '../dist/monumenti.js'
 
@@ -31,7 +32,7 @@ for(const list of [open,closed])for(const [,width,,,p] of list){
 assert.equal(drawn.size,network.size,'Mancano strade percorribili nella scena');
 assert.equal(drawn.size+scenery,map.roads.reduce((n,r)=>n+r[4].length/2-1,0));
 const names=new Set(),cells=new Map(),vertex=new Vector3();
-const Y=field(JSON.parse(readFileSync(new URL('../dist/relief.json',import.meta.url))));
+const Y=roadField(field(JSON.parse(readFileSync(new URL('../dist/relief.json',import.meta.url)))),net);
 // Keep low vertices of custom buildings off the rideable strips. This
 // also catches rotated geometry and changes to a landmark's map anchor.
 function checkClearance({x,y,z},name){
