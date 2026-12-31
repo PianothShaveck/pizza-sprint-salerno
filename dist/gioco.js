@@ -928,8 +928,8 @@ pane.addEventListener('pointerdown',e=>{
 });
 pane.addEventListener('pointermove',e=>{
  if(looking?.id!==e.pointerId)return;
- stage.freePitch=clamp((e.clientY-looking.y)*2.1/innerHeight,-.31,.71);
- stage.freeLook=clamp((looking.x-e.clientX)*4.7/min(innerWidth,610),-Math.PI,Math.PI)
+ stage.freePitch=clamp((looking.y-e.clientY)*2.1/innerHeight,-.31,.71);
+ stage.freeLook=clamp((e.clientX-looking.x)*4.7/min(innerWidth,610),-Math.PI,Math.PI)
 });
 for(const event of ['pointerup','pointercancel','lostpointercapture'])pane.addEventListener(event,e=>{
  if(looking?.id===e.pointerId){stage.freeLook=0;stage.freePitch=0;looking=null}

@@ -86,7 +86,7 @@ for(const cpu of [true,false]){
    // Never replace the game's camera positioning with camera.lookAt().
    const yaw=Math.atan2(r.x-model.position.x-p.dx,r.z-model.position.z-p.dz)
    const scale=3.9/Math.min(720,w)
-   const dragX=wrap(yaw+r.heading)/scale,dragY=-.06/scale
+   const dragX=-wrap(yaw+r.heading)/scale,dragY=-.06/scale
    assert(Math.abs(dragX)<w*.78&&Math.abs(dragY)<h*.65)
    look.a=dragX*scale
    look.b=Math.max(-.45,look.b+dragY*scale)

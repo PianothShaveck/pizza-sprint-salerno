@@ -123,7 +123,7 @@ export class Look{
   point.set(shot.dx,shot.h,shot.dz).add(model.position).project(cam)
   let cue='',ok=false
   if(point.z>1||Math.abs(point.x)>=.58){
-   const right=point.z>1?point.x>0:point.x<0
+   const right=point.z>1?point.x<0:point.x>0
    cue=right?'Trascina →':'← Trascina'
   }else if(Math.abs(point.y)>=.69)cue=point.y>0?'Alza la visuale':'Abbassa la visuale'
   else if(shot.id==='caduti'&&this.zoom<1.2)cue='Zoom +'
@@ -160,7 +160,8 @@ export class Look{
  }
  frame(){
   const {cam,r,city,Y}=this.stage,p=this.post||r
-  const yaw=this.post?p.yaw+this.a:-r.heading+this.a
+  // Drag right to look right. Three.js positive yaw turns to the left.
+  const yaw=(this.post?p.yaw:-r.heading)-this.a
   const dx=sin(yaw),dz=cos(yaw)
   const baseFov=min(78,max(46,360/PI*atan(.44/cam.aspect)))
   cam.fov=baseFov/this.zoom
