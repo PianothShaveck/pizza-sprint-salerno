@@ -93,7 +93,7 @@ pad.move(1,'gas',269,true,490);assert.equal(turn(),0);
 pad.move(1,'gas',299,true,490);assert(turn()>0&&turn()<.2);
 pad.move(1,null,316,true,490);assert.equal(turn(),1);
 pad.down(2,'gas',274,501,pedals);assert.equal(turn(),1);
-pad.move(2,'brake',232,true,490);
+pad.move(2,'brake',232,true,530);
 assert(pad.read().brake&&!pad.read().gas);
 assert(!pad.swipe(1,283,415));pad.up(2,true);
 pad.keyDown('Space');assert(!pad.swipe(1,283,415));pad.keyUp('Space');
@@ -143,8 +143,10 @@ for(const start of [50,57,59]){
  let last=turn();
  for(let d=1;d<53;d++){
   pad.move(1,null,start+d);
-  const x=turn();assert(x>=last&&x-last<.073,'Salto al pixel '+d);
-  if(d<=5)assert.equal(x,-1);
+  const x=turn();assert(x>=last&&x-last<.27,'Salto al pixel '+d);
+  if(d<=3)assert.equal(x,-1);
+  if(start+d>=68)assert(x>=0);
+  if(start+d>=82)assert.equal(x,1);
   last=x
  }
  assert.equal(last,1);pad.up(1);assert.equal(turn(),0,'Nessun impulso al rilascio dopo lo scorrimento')
@@ -157,6 +159,21 @@ for(let i=0;i<30;i++)assert.equal(turn(),-1);
 pad.move(1,'left',45);assert(turn()>-1);
 pad.move(1,'left',41);assert.equal(turn(),-1);
 pad.up(1);assert.equal(turn(),0);
+for(const side of [1,-1]){
+ const mid=62.8
+ pad.clear();pad.down(1,side<0?'left':'right',mid+4*side,490,arrows)
+ pad.move(1,null,mid-12*side)
+ assert(turn()*side<0,'Il tasto opposto non può mantenere la direzione iniziale')
+ pad.move(1,null,mid-20*side);assert.equal(turn(),-side)
+}
+pad.clear();pad.down(1,'gas',282,552,{...pedals,bottom:558})
+pad.move(1,'brake',232,true,552);assert.equal(turn(),-1)
+pad.down(2,'right',84,490,arrows);pad.move(1,'brake',231,true,553)
+assert(pad.read().gas&&!pad.read().brake);assert.equal(turn(),1)
+pad.up(2,true);assert.equal(turn(),-1)
+pad.move(1,'brake',231,true,560);assert(pad.read().brake&&!pad.read().gas)
+pad.move(1,'brake',231,true,555);assert(pad.read().gas&&!pad.read().brake)
+pad.clear()
 // Reset on blur, visibility change, or opening a menu. Late events for
 // the previous touches must neither restart the scooter nor replay taps.
 pad.down(1,'gas',283,490,pedals);pad.move(1,null,316,true,490);

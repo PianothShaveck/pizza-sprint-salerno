@@ -6,18 +6,21 @@ const vertical=(touch,x,y)=>Math.abs(x-touch.x)<=(touch.y-y)*.62;
 function arrow(touch,over,x){
  const next=direction(over);
  if(!touch.bounds?.width)return next||touch.steer;
- // Keep a full press under the resting thumb. If it landed by the
- // inner rim, shift the centre enough to leave a continuous ramp.
+ // A normal press starts at full lock. Compress only the inbound
+ // ramp for a finger that landed near the seam. The opposite half
+ // always uses the physical centre of the controls.
  const {left,width}=touch.bounds,mid=left+width/2;
- const sign=direction(touch.key),span=Math.max(19,Math.min(26,width*.2));
+ const span=Math.max(19,Math.min(26,width*.2));
  if(!touch.sliding){
-  if((touch.x-x)*sign<=5)return sign;
-  touch.sliding=true;
-  touch.pivot=touch.x-sign*Math.max(span+5,Math.abs(touch.x-mid));
-  touch.span=span
+  const sign=direction(touch.key);
+  if((touch.x-x)*sign<=3)return sign;
+  touch.sliding=true;touch.origin=sign
  }
- const d=x-touch.pivot;
- return Math.sign(d)*Math.min(1,Math.max(0,Math.abs(d)-5)/(touch.span-5))
+ const u=(x-mid)*touch.origin;
+ const start=Math.min(span,Math.max(0,Math.abs(touch.x-mid)-3));
+ const end=Math.max(-3,Math.min(5,start-6));
+ if(u>end)return touch.origin*Math.min(1,(u-end)/(start-end));
+ return -touch.origin*Math.min(1,Math.max(0,-u-5)/(span-5))
 }
 function throttleSteer(touch,x,y){
  // A mostly vertical swipe should not turn the scooter. After firing
@@ -91,11 +94,11 @@ export class Controls{
    touch.steer=steer;
    if(steer)touch.key=steer<0?'left':'right';
    this.press(touch,steer,!touch.sliding)
-  }else if(oneHand&&touch.key==='gas'&&this.fingers.size===1&&y!=null){
+  }else if(oneHand&&touch.key==='gas'&&y!=null&&touch.bounds?.width){
    // A thumb crossing the brake is still steering. Pull down to
    // brake in the same turn, or press the red pedal independently.
    const down=y-touch.y,room=(touch.bounds?.bottom??Infinity)-touch.y;
-   touch.braking=down>=(touch.braking?9:Math.min(28,Math.max(14,room)));
+   touch.braking=down>=(touch.braking?5:Math.min(28,Math.max(8,room*.8)));
    touch.steer=throttleSteer(touch,x,y);
    if(!touch.boosted&&touch.steer)touch.turning=true;
    if(Math.abs(x-touch.x)<12&&Math.abs(down)<17)touch.turning=false
