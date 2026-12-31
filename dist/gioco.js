@@ -359,9 +359,13 @@ function openPanel(mode){
   $('[data-act=close]').hidden=true;
   content=(won&&!sprint?'<div class="star">'+stars(ride.stars)+'</div>':'')+'<div class="amount">'+euro(ride.money)+'</div><p class="center">'+safeRound()+' · '+ride.done+'/3 · '+metric(ride.odometer)+'</p>'+
    summary(config,ride,result)+(sprint?'':ratingDetail(ride))+account()+row('garage','Officina','spanner','<b>'+euro(config.bank)+'</b>')+(sprint?dayScore():!result?.newBest&&config.best[recordId()]?'<p class="center">Record '+euro(config.best[recordId()])+'</p>':'')+
-   '<div class="end">'+btn('home','Menu','home')+(won?btn('restart','Riprova','restart')+btn('next',shop>=0?'Nuovi ordini':nextSky()==='rain'?'Pioggia':nextSky()==='dusk'?'Tramonto':'Avanti',nextSky()==='rain'?'rain':nextSky()==='dusk'?'moon':'play','primary'):btn('restart','Riprova','restart','primary'))+'</div>'
+   '<div class="end">'+btn('home','Menu','home')+(won?btn('restart','Riprova','restart')+btn('next',shop>=0?'Nuovi ordini':'Avanti',nextSky()==='rain'?'rain':nextSky()==='dusk'?'moon':'play','primary'):btn('restart','Riprova','restart','primary'))+'</div>'
  }
  body.innerHTML=content;
+ if(mode==='finish'&&shop<0){
+  const weather=nextSky()==='rain'?', pioggia':nextSky()==='dusk'?', tramonto':'';
+  $('[data-act=next]').setAttribute('aria-label','Avanti · '+zones[(zone+1)%zones.length][0]+weather)
+ }
  if(mode==='sight')$('#sightStreet').textContent=sights[sightId].street;
  if(mode==='gps')$('#here').textContent=(ride.waypoint?ride.waypoint.out[0]?.r[0]:free?ride.e.r[0]:ride.address)||'Salerno';
  if(mode==='zones')zoneList();
