@@ -50,7 +50,7 @@ export class Effects{
  burst(kind){
   if(this.reduced)return;
   const r=this.stage.r,rand=this.random;
-  const dust=kind==='buca',reward=['pass','dodge','curve','bonus','turbo'].includes(kind);
+  const dust=kind==='buca',reward=['yield','pass','dodge','curve','bonus','turbo'].includes(kind);
   const count=reward?10:dust?12:17;
   for(let i=0;i<count;i++){
    const p=this.particles[this.cursor++%this.particles.length];

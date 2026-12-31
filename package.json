@@ -5,6 +5,6 @@
   "type": "module",
   "engines": { "node": ">=22" },
   "scripts": {
-    "test": "node test/guida.mjs && node test/gioco.mjs && node test/turni.mjs && node test/pizzerie.mjs && node test/comandi.mjs && node test/traffico.mjs && node test/ordini.mjs && node test/carriera.mjs && node test/sosta.mjs && node test/luoghi.mjs && node test/geografia.mjs"
+    "test": "node test/guida.mjs && node test/gioco.mjs && node test/turni.mjs && node test/pizzerie.mjs && node test/comandi.mjs && node test/traffico.mjs && node test/ordini.mjs && node test/carriera.mjs && node test/sosta.mjs && node test/luoghi.mjs && node test/geografia.mjs && node test/pendenza.mjs && node test/itinerari.mjs && node test/sfida.mjs"
   }
 }

@@ -7,6 +7,7 @@ import {City} from './citta.js'
 import {Batch,sky,tela,texture} from './forme.js'
 import {mix,sin,cos,min,max,dist,PI,wrap,clamp,HANDOFF,STOP_RADIUS} from './corsa.js'
 import {StopZone,customer,frameExchange,meetingSpot} from './consegna.js'
+import {Signals} from './incroci.js'
 import {Gulls} from './golfo.js'
 const palette=[0xf1dfbc,0xc34037,0x3569ab,0xcbd6da,0x20465f,0xe89e33,0x7bb8ab];
 function target(){
@@ -32,6 +33,7 @@ export class Stage{
   scene.fog=new T.Fog(0xb5e1f4,45,this.cpu?280:385);
   let sun=new T.DirectionalLight(0xffefd9,2.04);sun.position.set(-5.3,9,6.5);
   this.sun=sun;this.hem=new T.HemisphereLight(0xfafaff,0xf6e3de,2.1);scene.add(this.hem,sun);
+  this.signals=new Signals(scene,Y,r.net.lights);
   this.city=new City(scene,map,Y,this.cpu);this.city.update(r,true);
   this.bike=creaScooter();scene.add(this.bike);
   this.carCache=new Map;this.cars=new Map;this.obstacles=new Imprevisti(scene,Y,this.cpu);
@@ -61,6 +63,26 @@ export class Stage{
   let w=innerWidth,h=innerHeight;this.aspect=w/h;
   const scale=(this.cpu?min(1.7,Math.sqrt(575000/(w*h))):min(2,devicePixelRatio,Math.sqrt(1980000/(w*h))))*this.scale;
   this.renderer.setSize(Math.round(w*scale),Math.round(h*scale),false);this.cam.aspect=w/h;this.cam.updateProjectionMatrix()
+ }
+ renderGhost(r,home){
+  if(this.ghost)this.ghost.visible=false;
+  if(home||!this.sprint||!this.ghostOn)return;
+  const p=this.sprint.ghost(r);
+  if(!p)return;
+  const d=dist(p,r);if(d<3.6||d>78)return;
+  if(!this.ghost){
+   const g=this.ghost=creaScooter();
+   g.children[0].visible=false;
+   const glow=this.outline=new T.MeshBasicMaterial({color:0x50fff1,transparent:true,opacity:.38,depthWrite:true});
+   g.traverse(o=>{if(o.isMesh)o.material=glow});
+   this.scene.add(g)
+  }
+  const ghost=this.ghost;
+  ghost.visible=true;this.outline.opacity=.42*min(1,(d-3.6)/4,(78-d)/22);
+  ghost.position.set(p.x,this.Y(p.x,p.z)+.03,p.z);
+  const x=sin(p.heading),z=-cos(p.heading);
+  const pitch=Math.atan((this.Y(p.x+x*2,p.z+z*2)-this.Y(p.x-x*2,p.z-z*2))*.25);
+  ghost.rotation.set(pitch,-p.heading,-p.roll*.87,'YXZ')
  }
  render(dt,home,braking=false){
   let r=this.r,cam=this.cam,bike=this.bike,Y=this.Y,t=this.t+=dt;
@@ -166,6 +188,8 @@ export class Stage{
   }
   const focus=this.man.visible?this.man.position:this.pizza.visible?this.client.position:null;
   for(const crowd of this.city.crowds)crowd.animate(t,r,focus,-cam.rotation.y);
+  this.signals.update(r);
+  this.renderGhost(r,home);
   this.effects?.update(dt,home,braking);
   const background=this.scene.background,vertical=cam.fov*PI/180;
   const horizontal=Math.atan(Math.tan(vertical*.5)*cam.aspect)/PI;
