@@ -8,7 +8,7 @@ Tre consegne per turno su 419,6 km di strade di Salerno. Puoi cambiare strada, m
 
 ## Il primo turno
 
-Tieni il pedale giallo per accelerare. Tocca brevemente una freccia per schivare, tienila per curvare. Scorri dal gas al freno per fermarti alla casa rossa. La P blu consente di evitare il parcheggiatore. Fuori dalla P puoi pagare oppure impiegare qualche secondo per servire il cliente al piano.
+Tieni il pedale giallo per accelerare. Tocca brevemente una freccia per schivare, tienila per curvare. Alla casa rossa lascia il gas al preavviso e frena sul pedale rosso quando si illumina. Puoi anche scorrere dal gas al freno. La P blu consente di evitare il parcheggiatore. Fuori dalla P puoi pagare oppure impiegare qualche secondo per servire il cliente al piano.
 
 - **Guida** · In scia aspetta il segnale dorato e supera il veicolo sul lato libero. Le manovre pulite in serie caricano il turbo. Per usarlo scorri in alto sul gas o tocca il fulmine.
 - **Mappa** · Trascina e ingrandisci con due dita. Un tocco imposta una tappa. Negli ordini doppi puoi scegliere il primo dei due clienti. Per un giro senza ordini apri la mappa iniziale e scegli Libero, oppure scegli una cartolina.
@@ -18,7 +18,7 @@ Tieni il pedale giallo per accelerare. Tocca brevemente una freccia per schivare
 - **Meteo** · Quando passi al quartiere successivo il gioco può proporti il tramonto o la pioggia. Nelle Opzioni puoi scegliere le condizioni che preferisci.
 - **Tastiera** · Frecce o WASD, spazio per frenare, Maiusc per il turbo, U per invertire da fermo, M per la mappa, C per la visuale ed Esc per la pausa.
 
-Per usare il gioco senza rete apri **Opzioni → Gioca offline** e attendi la conferma. La funzione richiede un browser con service worker e un'origine sicura, come GitHub Pages o localhost. Il browser può liberare lo spazio occupato dalla copia. La rimozione nelle Opzioni conserva i progressi. Cancellare i dati del sito elimina anche i salvataggi.
+Per usare il gioco senza rete apri **Opzioni → Gioca offline** e attendi la conferma. La funzione richiede un browser con service worker e un'origine sicura, come GitHub Pages o localhost. Il browser può liberare lo spazio occupato dalla copia. La rimozione nelle Opzioni conserva i progressi. Cancellare i dati del sito elimina anche i salvataggi. Sul PC di prova la copia offline ha funzionato su localhost. Su Pages è comparso “Riprova”. Prima di partire senza connessione verifica il riavvio sul tuo dispositivo.
 
 ## Avvio in locale
 
@@ -61,7 +61,7 @@ node test/specialita.mjs --scoperte
 node test/specialita.mjs --esteso
 ```
 
-Prima di pubblicare una modifica esegui `node tools/offline.mjs` per aggiornare la lista e la versione della copia locale. `node tools/offline.mjs --check` verifica che corrisponda ai file attuali. Su GitHub Pages il ramo `gh-pages` contiene la radice di `dist/`. Conserva gli import relativi e i file delle licenze.
+Prima di pubblicare una modifica esegui `node tools/offline.mjs` per aggiornare la lista e la versione della copia locale. `node tools/offline.mjs --check` verifica che corrisponda ai file attuali. Su GitHub Pages il ramo `gh-pages` contiene la radice di `dist/`. Conserva gli import relativi e i file delle licenze. Dopo la pubblicazione, dalla versione distribuita, `node tools/verifica-pages.mjs` controlla la home, ogni file pubblico e il tipo MIME dei moduli JavaScript sul sito GitHub Pages del progetto. Il controllo richiede una connessione e termina con errore se il sito serve una versione differente.
 
 ## Dati e licenze
 

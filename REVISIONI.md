@@ -135,3 +135,83 @@ Un'unica sessione desktop in Chrome headless, con pilotaggio automatico, cambi d
 Su 165.086 intervalli tra render in marcia, esclusi gli incontri e gli scambi del cartone, 220 hanno superato 33,4 ms (0,13%). Le catture sono incluse nel costo. DPR simulato 1,25. Su 15 turni su 16 il P95 va da 7,2 a 7,5 ms e il P99 da 7,4 a 8,3 ms. **Anomalia a Fratte** nel sesto turno, 844 × 390, seme 832, 5.957 campioni, P95 7,4 ms ma P99 175 ms e 109 intervalli oltre 33,4 ms. La causa non è stata isolata. La seconda visita, con percorso e viewport differenti, mostra P99 7,5 ms. Le geometrie WebGL passano da 230 a 463, con un massimo di 470. Le texture rimangono tra 23 e 41. Servono prove di durata su telefoni reali.
 
 La verifica di impaginazione ha controllato le intersezioni dei rettangoli di comandi, cronometro, radar, istruzioni e serie con due stati forzati su 11 dimensioni da 320 × 568 a 1280 × 720, incluse 568 × 320 e 844 × 390. Nessuna intersezione fra gli elementi controllati. Lo zoom con due dita simulato via Chrome ha cambiato la scala da 1,04 a 2,14 senza impostare una tappa.
+
+Ripetizione a Fratte con seme 832, 844 × 390, Golfo e potenziamenti [2,1,1,1] in una nuova sessione. Su 7.631 intervalli P95 7,2 ms, P99 7,5 ms, 7 oltre 33,4 ms. Tre consegne, 3 urti, 17,27 €. Il picco della prova lunga non si è riprodotto e resta da spiegare.
+
+## R6 · Chinotto, valutazione indipendente
+
+Neon tramite Antigravity, 6,5 / 7,2 / 6,5 / 7,4 / 8,3 / 6,0 / 6,2 / 7,6. Media ponderata **6,87/10**.
+
+| Gravità | Critica | Intervento e verifica |
+|---|---|---|
+| Alta | Primo rettilineo poco attivo | Aggiunta moneta laterale a 239 m prima del portellone e della P. Tocchi simulati in Chrome, 2 sorpassi, 0 urti, 17,48 s e 8,42 €. La ripetitività rimane. |
+| Alta | Sprint, Maxi e meteo difficili da trovare | Accesso a Sprint dalla home, Maxi in Turni. Avanzando di quartiere vengono proposti tramonto e pioggia. Verificati i passaggi nel menu forzando il fine turno e la possibilità di cambiare manualmente le condizioni. |
+| Medio-alta | Consegna rigida e salto duplicato | Rivisti occhi, suole e pulsante di salto. Restano da migliorare le braccia e l'inquadratura. |
+| Medio-alta | Salto del prezzo al secondo livello | Moltiplicatori da 1/5/11 a 1/3,5/8. Ricambi 186,25 € e kit 95 €. Nel test con album completo acquisti terminati in 16 turni, 15 vinti e 17,32 € rimasti. Con album inizialmente vuoto 9 scoperte, 14 vittorie su 15 e 258,75 € spesi. |
+| Media | Densità dei comandi | Correzioni a 320 e 375 px. Controllati anche i singoli pulsanti con test delle aree cliccabili in 22 combinazioni. Il margine minimo tra elementi della home con 1.374 € è 25,89 px CSS su otto larghezze. |
+| Media | Peso e fluidità mobile | Verifiche offline locali ripetute con cache HTTP disattivata e rete assente. 57 risorse salvate, guida oltre 33 m. Nessun dispositivo fisico disponibile. |
+| Medio-bassa | Colline spoglie, un solo brano musicale | Aperto. |
+
+Il confronto degli scooter sulla versione ritarata copre 84 turni vinti su 84, con e senza potenziamenti, e 36 prime consegne a tre frequenze. Due prove Sprint Open in Chrome con Granata hanno registrato 10 e 9 urti e solo 2 pizze calde su 3. La verifica che attendeva un record non è passata. Il gioco ha correttamente escluso entrambi i tempi.
+
+## R7 · Mandarino, valutazione indipendente
+
+Neon tramite Antigravity, 6,0 / 6,5 / 6,0 / 6,2 / 7,8 / 5,5 / 5,8 / 6,0. Media ponderata **6,21/10**. Pacchetto isolato con sorgenti, prove, 42 immagini e filmato con audio. La variazione rispetto a R6 mostra l'incertezza del giudizio editoriale. Nessun voto precedente era presente nel materiale per il revisore.
+
+| Gravità | Critica | Intervento o problema aperto |
+|---|---|---|
+| Alta | Nessuna curva nei primi 340 m sul Lungomare, 422 m a Torrione e 550 m a Pastena. Margini temporali generosi. | Aperto. Testare con principianti una partenza che porti al primo bivio entro 120 m e misurare gli abbandoni. I tratti rettilinei non richiedono di seguire il GPS. |
+| Alta | Troppi avvisi. A 74 km/h un fotogramma mostra il comando di frenata a 19 m. | Aggiunto un preavviso sonoro e visivo in base a velocità e decelerazione. Durante le indicazioni didattiche e le frenate si nascondono serie e richiesta, salvo la scelta della doppia consegna. L'avviso di frenata si spegne alla pressione del pedale. |
+| Alta | Braccia rigide, strade storiche troppo larghe, periferie spoglie, suoni ripetitivi. | Aperti. Priorità al passaggio continuo del cartone e ai profili di strada dei vicoli. |
+| Medio-alta | Confine tra impulso laterale e svolta. | Aperto. Confrontare con giocatori nuovi lo sterzo assistito e il trascinamento. |
+| Alta | Mancano prove mobili e misure del renderer software nel pacchetto. | Ripetuto un turno online senza WebGL. I tempi di un telefono restano da misurare. |
+| Media | Officina esauribile dopo circa 15 turni. | Confermato dall'esperimento R6 con cartoline già raccolte. Restano da testare obiettivi legati alla guida avanzata. |
+| Media | Istruzioni lunghe in movimento. | Ridotte le frasi per slalom, turbo, P, sterzo e frenata. |
+
+Verifica su Chrome locale della modifica con tocchi simulati e attese di reazione, su profilo nuovo. Il segnale per lasciare il gas appare a 43,04 m e 75,6 km/h. Dopo 1,24 s appare quello di frenata, a 18,99 m e 59,6 km/h. Consegna a 17,56 s, 2 sorpassi, 0 urti, P gratuita, qualità 100%, 8,42 €. Acquisto del motore da 4,50 € verificato nel salvataggio. Ripetuti anche i 22 controlli di impaginazione e il gesto di zoom.
+
+## R8 · Corallo, critica conclusiva indipendente
+
+Una nuova sessione Antigravity con Gemini Neon High ha esaminato la build `548b442`, la griglia, il video di 21 secondi con audio e le immagini della frenata. Dei materiali complementari, le 19 immagini ambientali e le misure di guida più lunghe sono state identificate come provenienti dalla stessa simulazione con avvisi precedenti. Il revisore ha dichiarato di non aver guidato su un telefono.
+
+| Asse | Peso | Inizio | Finale |
+|---|---:|---:|---:|
+| Divertimento | 25% | 4,8 | 5,5 |
+| Design e varietà | 20% | 4,5 | 6,5 |
+| Estetica | 15% | 5,5 | 6,5 |
+| Comandi e UX | 12% | 5,2 | 6,0 |
+| Identità locale | 8% | 6,5 | 8,0 |
+| Prestazioni | 10% | 5,0 | 6,5 |
+| Progressione | 6% | 3,8 | 6,0 |
+| Tutorial | 4% | 4,5 | 6,0 |
+| **Media ponderata** | **100%** | **4,98** | **6,26** |
+
+Il giudizio conclusivo rileva curiosità iniziale e motivi per esplorare i primi quartieri. A venti minuti vede un rischio di abbandono. È una previsione del revisore. Non sono disponibili misure di ritenzione di giocatori reali.
+
+| Gravità | Riscontro e priorità successive |
+|---|---|
+| Alta | Guida assistita ancora lineare. Provare una curva più precoce, risposte agli urti più fisiche e una consegna continua senza fermare la camera. |
+| Alta | La scelta fra euro e secondi dal parcheggiatore si riduce spesso a un calcolo. Confrontare alternative in movimento, anticipare le doppie e variare il traffico nei mercati. |
+| Alta | Troppi elementi simultanei e tasto di fine turno ambiguo. Corretto dopo il voto il solo testo di avanzamento con “Avanti”, icona delle condizioni e nome accessibile del quartiere. La densità in orizzontale rimane da ridurre. |
+| Medio-alta | Motore sintetico e singolo brano, pali dietro il cliente e periferie spoglie. Controllare le occlusioni in fase di consegna e ampliare il paesaggio sonoro. |
+| Medio-alta | Memoria e tempi da misurare su Android di fascia media e iPhone, anche dopo il riscaldamento. |
+| Media | Troppe istruzioni nei primi 18 secondi, poche per le meccaniche successive. Distribuire gli aiuti alla prima occasione utile. Verificare obiettivi di maestria a officina completa. |
+
+La correzione testuale finale e lo script di verifica del sito in `a9b7225` sono successivi al voto. Nessuna modifica alla simulazione tra le due versioni.
+
+## Pubblicazione e prove su GitHub Pages
+
+[Gioco](https://pianothshaveck.github.io/pizza-sprint-salerno/) · Sorgenti e test su `main`, copia esatta di `dist/` su `gh-pages` (commit `6bc1a37`). GitHub segnala la pubblicazione completata. Verificati la home e tutti i 58 file pubblici, inclusi licenze e service worker, con due strumenti indipendenti. Corrispondenza byte per byte, 6.696.434 byte dopo la decompressione. Scaricandoli **tutti** con curl, trasferiti 2.724.703 byte di contenuto. Non è una misura del traffico della sola prima schermata. L'avvio pubblico è stato provato anche con eventi touch su Gioca e gas.
+
+Turni online in Chrome headless su PC con pilota automatico, DPR 1,25, semi 827–829. Campioni degli intervalli tra render in marcia, esclusi incontri e consegne. I turni WebGL hanno mantenuto lo stesso salvataggio, con passaggio a Limone per Torrione. La prova software aveva un profilo di gioco nuovo. Nessun errore JavaScript osservato nei quattro turni. Durante parte della prova erano attivi altri controlli di rilascio, perciò i valori non sono un benchmark isolato.
+
+| Prova | Schermo CSS | Consegne | Urti | Ricavo | Campioni | P95 / P99 ms | Oltre 33,4 ms |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Lungomare, WebGL | 390 × 844 | 3 | 1 | 20,67 € | 9.778 | 7,3 / 7,6 | 6 |
+| Centro storico, WebGL | 320 × 568 | 3 | 4 | 16,91 € | 10.000 | 7,3 / 7,6 | 6 |
+| Torrione al tramonto, WebGL | 844 × 390 | 3 | 2 | 18,99 € | 10.407 | 7,3 / 7,6 | 6 |
+| Lungomare, software | 320 × 568 | 3 | 1 | 19,87 € | 3.804 | 23,7 / 26,9 | 7 |
+
+Prova software su `6fcf740`, WebGL su `548b442`. Su `a9b7225` sono passati tutti i 23 script di test del progetto. Sul sito sono stati simulati anche due fine turno per verificare il pulsante “Avanti”, le etichette accessibili “Centro storico, tramonto” e “Torrione, pioggia”, la partenza alle condizioni previste e il ritorno al menu.
+
+**Offline da verificare su Pages.** Due tentativi sul sito hanno restituito “Riprova”. Il service worker risultava registrato, ma non compariva la cache del gioco. Nel profilo si vedeva soltanto una cache di AdGuard. Il nesso causale non è dimostrato. Con gli stessi file su localhost la revisione `b6a23f9cea303a81` ha salvato 57 risorse. Disattivando rete e cache HTTP, il riavvio è riuscito con 52 richieste servite dal worker e 33,46 m percorsi. Nessun errore JavaScript, due richieste esterne del filtro di rete fallite. Prossimo controllo su un altro dispositivo e un'altra rete. La prova pubblica online non richiede l'installazione offline.
