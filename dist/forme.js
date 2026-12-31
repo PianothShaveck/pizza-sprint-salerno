@@ -101,7 +101,9 @@ export class TileBatch extends Batch{
   t[i+1]=t[i+4]=t[i+7]=rgb.g*255+.5;
   t[i+2]=t[i+5]=t[i+8]=rgb.b*255+.5;
   if(uv)this.u.set(uv,i/3*2);
-  else if(this.textured)this.u.fill(0,i/3*2,i/3*2+6);
+  // The skyline atlas leaves its upper-right corner white for solid
+  // colours on roofs and distant foliage in the very same draw call.
+  else if(this.textured)this.u.fill(.99,i/3*2,i/3*2+6);
   this.length=i+9
  }
  mesh(mat=solid){

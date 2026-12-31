@@ -592,6 +592,18 @@ export function monumenti(){
     box(0,-37,0,22,34,11,stone);masonry(22,11,-3,-9);
     box(-3,-34,3,7,34.34,7,cream);
     arch(-3,-5,6.54,1.9,3.6,dark);
+    // The path climbing from the road terminates at the lower gate.
+    local(31.35,30.96,-.389);
+    box(0,-15,-1.23,4.14,9.3,2.52,stone);
+    arch(0,-10.26,.072,2.29,3.55,0x3d302a,cream,.27);
+    arch(0,-10.17,.094,1.99,3.26,0x664332);
+    for(let i=-4;i<=4;i++)rect(i*.216,-10.23,.113,.035,2.57,0x422f28);
+    for(let s of [-1,1]){
+      for(let j=0;j<2;j++)rect(s*.53,-9.6+j*1.25,.126,.83,.11,0x302e30);
+      box(s*1.72,-12,.01,.51,5.84,.37,0xcaab87)
+    }
+    box(0,-6.8,.12,.43,.57,.32,0xffddb4);
+    box(0,-5.91,-1.24,4.46,.36,2.93,cream);
     done('Castello di Arechi',14.7548767,40.6844497,32)
   }
   function forte(){

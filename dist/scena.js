@@ -30,7 +30,7 @@ export class Stage{
   }
   let scene=this.scene=new T.Scene();this.cam=new T.PerspectiveCamera(54,1,.18,14000);
   this.scale=1;this.resize();this.day=sky();scene.background=this.day;
-  scene.fog=new T.Fog(0xb5e1f4,45,this.cpu?280:385);
+  scene.fog=new T.Fog(0xb5e1f4,45,this.cpu?375:545);
   let sun=new T.DirectionalLight(0xffefd9,2.04);sun.position.set(-5.3,9,6.5);
   this.sun=sun;this.hem=new T.HemisphereLight(0xfafaff,0xf6e3de,2.1);scene.add(this.hem,sun);
   this.signals=new Signals(scene,Y,r.net.lights);

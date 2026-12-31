@@ -64,13 +64,29 @@ function distantWall(){
  c.fillStyle='#a1b3ac';c.fillRect(0,254,128,2);
  const map=texture(c,true);map.wrapT=T.ClampToEdgeWrapping;return map
 }
+const hillHaze=[0x91aaa8,0x93afad,0x96afa4,0xa7bab3],coastHaze=[0xa6c0cb,0xc0d2cf,0xc2cac3,0xd7d5c8];
+const skylineColour=(y,i)=>(y>36?hillHaze:coastHaze)[i%4];
+function distantTrees(b,t,Y){
+ for(const [x,z,,,side,seed] of t.deco.filter(item=>item[3]===0)){
+  const y=Y(x,z);if(y>25)continue;
+  const h=4.35+rng(seed)()*3.05;
+  b.pole(x,y-.8,z,.255,h+.8,0x91786a,.18,x,z,3);
+  for(let i=0;i<8;i++){
+   const a=2.4*i,u=cos(a),v=sin(a),f=1.44-i*.147;
+   const pt=(d,w,k)=>[x+u*d-v*w,y+h+k,z+v*d+u*w];
+   const l=pt(1.34,.49,f),r=pt(1.34,-.49,f);
+   const color=i%2?0x62856d:0x729967;
+   b.quad(pt(0,0,0),l,pt(2.94,0,f-.91),r,color)
+  }
+ }
+}
 function nearWay(x,z,roads){
  let best=999,r,angle;
  for(let w of roads){let [d,a]=atLine(x,z,w[4]);if(d-w[1]*.5<best){r=w;best=d-w[1]*.5;angle=a}}
  return [best,angle,r]
 }
 export class City{
- constructor(scene,map,Y,cpu){
+ constructor(scene,map,Y,cpu,lights=null){
   this.scene=scene;this.Y=Y;this.cpu=cpu;this.map=map;this.noise=noise();this.tiles=new Map;this.live=new Map;
   this.wall=facade(false);this.shops=facade(true);this.paving=paving();this.crowds=new Set();
   this.coast=new Path2D();let coast=map.coast;
@@ -117,7 +133,24 @@ export class City{
    index('shadows',[id,h,p],p,22);
    if(!skip.has(id)&&!cathedral.has(id))this.cell(F(p[0]/tile),F(p[1]/tile)).build.push([id,h,p])
   }
-  for(let p of map.cross)index('cross',p,p,9);
+  // The third OSM field is a flag, not a third coordinate. Use the actual
+  // stop position of each active signal, including any kerb adjustment.
+  const lightsAt=lights?.points||[];
+  for(const {x,z,e} of lightsAt){
+   index('cross',[x,z,true,atan2(e.dz,e.dx),e.w,!!e.rev],[x,z],9)
+  }
+  for(const [x,z,sig] of map.cross){
+   if(sig&&lights)continue;
+   const [d,a,r]=nearWay(x,z,this.cell(F(x/tile),F(z/tile)).roads);
+   if(!r||d>-.7||d+r[1]*.5>1.3)continue;
+   // A marked pedestrian crossing just after a light can have a second
+   // OSM node. Never draw two sets of stripes on top of each other.
+   if(lightsAt.some(p=>{
+    const dx=x-p.x,dz=z-p.z;
+    return dx*dx+dz*dz<49&&abs(dx*p.e.dz-dz*p.e.dx)<2.2&&abs(cos(a)*p.e.dx+sin(a)*p.e.dz)>.72
+   }))continue;
+   index('cross',[x,z,sig,a,r[1],!r[2]],[x,z],9)
+  }
   let seed=rng(515);
   const decor=(x,z,a,type,side=1)=>{
    let t=this.cell(F(x/tile),F(z/tile)),[d]=nearWay(x,z,t.roads);
@@ -371,7 +404,7 @@ export class City{
    const pos=(j,v)=>[x*.16+p[j]*.84,v,z*.16+p[j+1]*.84];
    for(let j=0;j<p.length;j+=2){
     const k=(j+2)%p.length;
-    const col=(y>36?[0x91aaa8,0x93afad,0x96afa4,0xa7bab3]:[0xa6c0cb,0xc0d2cf,0xc2cac3,0xd7d5c8])[(id+j/2)%4];
+    const col=skylineColour(y,id+j/2);
     const repeat=max(1,Math.round(hypot(p[k]-p[j],p[k+1]-p[j+1])*.212))*.25;
     b.quad(pos(j,bottom),pos(k,bottom),pos(k,top),pos(j,top),col,repeat,(top-bottom)/26.8,0,(bottom-top+3.35*h)/26.8);
     b.tri(pos(j,top),pos(k,top),[x,top,z],0xbea798,[0,0,0,0,0,0]);
@@ -520,7 +553,7 @@ export class City{
       for(let j=0;j<7;j++)c.fillRect(7.56+j*.137,-w/2+.13,.043,.4);
       // Keep drainage covers at the kerb. A dark disk in a turning lane
       // is indistinguishable from a pothole at phone resolution.
-      if(paint&&owned(8)){
+      if(paint&&owned(8)&&nearWay(x0+ux*8+uz*(w*.5-.34),z0+uz*8-ux*(w*.5-.34),roads)[0]>-.48){
        const edge=-w*.5+.14;
        stripe(7.5,8.48,edge+.2,.4,0x464851);
        for(let k=0;k<6;k++)stripe(7.58+k*.15,7.63+k*.15,edge+.2,.36,0x99978f)
@@ -529,10 +562,24 @@ export class City{
      c.restore()
     }
    }
-   for(let [px,pz] of t.cross){
-    let [d,a,r]=nearWay(px,pz,roads);if(!r||d>-.7)continue;
-    c.save();c.translate(px,pz);c.rotate(a);c.fillStyle='#fff5e0dc';
-    for(let y=-r[1]/2+.51;y<r[1]/2-.35;y+=.84)c.fillRect(-1.3,y,2.6,.395);
+   for(const [px,pz,sig,a,w,both] of t.cross){
+    const sharp=paint&&F(px/tile)===t.i&&F(pz/tile)===t.j;
+    const U=cos(a),V=sin(a);
+    const at=(u,v)=>{
+     const x=px+u*U-v*V,z=pz+u*V+v*U;
+     return [x,this.Y(x,z)+.024,z]
+    };
+    const bar=(u,v,l,h)=>{
+     c.fillRect(u,v,l,h);
+     if(sharp)paint.quad(at(u,v),at(u+l,v),at(u+l,v+h),at(u,v+h),0xfff9df)
+    };
+    c.save();c.translate(px,pz);c.rotate(a);c.fillStyle=paint?'#fff5dfa6':'#fff5dfed';
+    const n=max(3,Math.floor((w-.44)/.86)),pitch=(w-.44)/n;
+    for(let j=0;j<n;j++)bar(sig?.84:-1.31,(j+.25-n*.5)*pitch,sig?2.84:2.62,pitch*.5);
+    if(sig){
+     const stop=w*.5-.25;
+     for(let v=both?.08:-stop;v<stop;v+=1.25)bar(-.36,v,.34,min(1.25,stop-v))
+    }
     c.restore()
    }
    for(let [id,h,p] of t.shadows){
@@ -561,7 +608,7 @@ export class City{
  // tile stays live until all of the new meshes can be installed together.
  *buildTile(t,q,ready=null){
   let until=ready?performance.now()+1.8:Infinity;
-  let group=new T.Group(),b=new TileBatch(),walls=new TileBatch(true),doors=new TileBatch(true),Y=this.Y;
+  let group=new T.Group(),b=new TileBatch(!q),walls=new TileBatch(true),doors=new TileBatch(true),Y=this.Y;
   group.add(ready||this.ground(t,q));
   for(let [id,h,p] of t.build){
    if(ready&&performance.now()>=until){yield;until=performance.now()+1.8}
@@ -581,13 +628,18 @@ export class City{
    const awn=(beach?[0x177ca4,0x1d8f8b,0xf5a333,0x28598b,0xe75742]:[0xe05340,0x178477,0xe68c37,0x367f9c,0xa64032])[F(random()*5)];
    let dir=area>0?1:-1,urban=h>=3&&base<65;
    let kind=civic?civic[1]:industry?7:classic?(id%5===1?2:id%4===0?1:id%11===2?3:0):h>=5?4+id%2:h===1?6:id%4===1?1:id%3===0?0:4;
-   if(!q)col=new T.Color(col).multiplyScalar(.69);
+   if(!q)roof=0xbea798;
    const commercial=urban&&!civic&&(id%4!==0||seafront||beach);
    for(let i=0;i<p.length;i+=2){
     let x=p[i],z=p[i+1],X=p[(i+2)%p.length],Z=p[(i+3)%p.length],dx=X-x,dz=Z-z,l=hypot(dx,dz),a=atan2(dz,dx),nx=sin(a)*dir,nz=-cos(a)*dir;
     if(l<.05)continue;
     let face=(dest,y,Y,col,rep=0,V=1,S=0,T=0)=>dest.quad([x,y,z],[X,y,Z],[X,Y,Z],[x,Y,z],col,-rep*dir,V,S,T);
-    if(!q||l<1.6){face(b,foundation,top,col);continue}
+    if(!q){
+     const repeat=max(1,Math.round(l*.212))*.25;
+     face(b,foundation,top,skylineColour(base,id+i/2),repeat,(top-foundation)/26.8,0,(foundation-top+3.35*h)/26.8);
+     continue
+    }
+    if(l<1.6){face(b,foundation,top,col);continue}
     const count=max(1,Math.round(l/(industry?6:civic?4.22:3.85)));
     const lo=Y(x,z),hi=Y(X,Z),start=min(top,max(base+3.45,(hi+lo)/2+3.12));
     if(terraced){
@@ -687,6 +739,7 @@ export class City{
     let pt=i=>[p[2*i],top,p[2*i+1]];b.tri(pt(i),pt(j),pt(k),roof)
    }
   }
+  if(!q)distantTrees(b,t,Y);
   if(q)for(let [x,z,a,type,side,seed] of t.deco){
    if(ready&&performance.now()>=until){yield;until=performance.now()+1.8}
    let r=rng(seed),y=Y(x,z),dx=sin(a)*side,dz=-cos(a)*side;
@@ -826,17 +879,17 @@ export class City{
     }
    }
   }
-  if(q===2)for(let [x,z,sig] of t.cross){
+  if(q===2)for(const [x,z,sig,a,w] of t.cross){
    if(sig||F(x/tile)!==t.i||F(z/tile)!==t.j)continue;
-   let [d,a,r]=nearWay(x,z,t.roads);if(!r||d>-.7)continue;
-   let side=r[1]*.5+.56,X=x-sin(a)*side,Z=z+cos(a)*side,y=Y(X,Z);
+   let side=w*.5+.56,X=x-sin(a)*side,Z=z+cos(a)*side,y=Y(X,Z);
+   if(nearWay(X,Z,t.roads)[0]<.35)continue;
    b.pole(X,y-.14,Z,.051,3.1,0x47535d);
    b.box(X,y+2.36,Z,.12,.60,.6,0x2659a7,a);
    b.tri([X-.072*cos(a),y+2.87,Z-.072*sin(a)],[X-.072*cos(a)+.21*sin(a),y+2.44,Z-.072*sin(a)-.21*cos(a)],[X-.072*cos(a)-.21*sin(a),y+2.44,Z-.072*sin(a)+.21*cos(a)],0xf7fbf9)
   }
   if(q===2)detailDistrict(b,t,this,nearWay,tile);
   if(ready&&performance.now()>=until-.6)yield;
-  if(b.length)group.add(b.mesh());
+  if(b.length)group.add(b.mesh(q?undefined:this.distant));
   if(walls.length)group.add(walls.mesh(this.wall));
   if(doors.length)group.add(doors.mesh(this.shops));
   if(q===2&&t.deco.some(item=>item[3]===5)){

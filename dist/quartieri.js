@@ -21,7 +21,7 @@ function castleSteps(b,Y){
    for(const h of [.73,1.18])b.quad(p(j,side,h),p(j+4,side,h),p(j+4,side,h+.094),p(j,side,h+.094),0x6a4836)
   }
  }
- for(const [X,Z,h] of [[-410,-1560,7],[-416.5,-1564,8.5],[-391,-1568,7.3],[-387,-1570,6.7]]){
+ for(const [X,Z,h] of [[-410,-1560,7],[-416.5,-1564,8.5]]){
   const y=Y(X,Z);
   b.pole(X,y-.37,Z,.147,1.9,0x735640);
   b.ball(X,y+h*.54,Z,.95,h*.515,1.04,0x264f40,8);
