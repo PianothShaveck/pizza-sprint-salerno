@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {Ride,streets,field,rng,zones,nearbyOrders,clamp,wrap} from '../dist/corsa.js'
 import {deliveryLimit,impactDelay,cooling,walkingTime} from '../dist/tempi.js'
 import {quality,HOT_QUALITY} from '../dist/ordini.js'
-import {dailyChallenge} from '../dist/itinerari.js'
+import {dailyChallenge,itinerary} from '../dist/itinerari.js'
 import {Sprint,readRecord} from '../dist/sfida.js'
 import {bikes} from '../dist/carriera.js'
 import {load,Driver} from './driver.mjs'
@@ -60,6 +60,110 @@ hit.step(1/60,{gas:true})
 assert(hit.finished&&hit.time===0&&hit.done===0)
 assert.equal(hit.seconds,before+1/60)
 assert.equal(events.filter(x=>x.name==='timeout').length,1)
+
+// Repeat the original shift up to the pickup. Only the test rider knows
+// about the missed turn. The GPS and countdown keep the original address.
+const detour=new Ride(net,ground)
+function collect(zone,index,leg,seed=827){
+ const r=detour
+ r.random=rng(seed);r.intro=false;r.roundIndex=index
+ r.offerDouble=index%2===1||zone===5&&!index||zone===4&&index%3===2
+ r.reset(zone,false,null,itinerary(net,zone,index))
+ for(let i=0;i<leg;i++){
+  assert(take().delivered,'Arrivo diretto '+[zone,index,i])
+  assert(r.depart())
+ }
+ return r
+}
+function take(exit){
+ const r=detour,driver=new Driver(),{done,goal,limit}=r
+ // Same distance, bends, narrow links and parking, without a GPS suffix.
+ const original=deliveryLimit({...r,goal:null})
+ assert(limit>=original&&limit<=original+20)
+ if(r.duo)assert.equal(limit,original)
+ if(exit){
+  const i=r.route.findIndex(e=>e.b===exit.a)
+  assert(i>=0)
+  const path=r.route.slice(0,i+1)
+  for(let e=exit;e&&path.length<3500;e=e.b.to)path.push(e)
+  assert(path.at(-1).b===goal)
+  driver.start(r,path)
+ }
+ let entered=false,wrong=false
+ for(let i=0;i<180*30&&r.done===done&&!r.finished;i++){
+  if(r.encounter)assert(r.resolveParking(true))
+  else r.step(1/30,driver.input(r))
+  if(r.e===exit&&r.s>Math.min(2,exit.l*.4))entered=true
+  if(r.blockedCredits)wrong=true
+ }
+ assert.equal(r.limit,limit)
+ return {entered:entered&&!wrong,delivered:r.done>done&&r.goal===goal,elapsed:limit-r.time,original}
+}
+
+// Missing Traversa Santa Lucia forces a 395 m loop. A waypoint, even
+// when removed again, cannot earn another allowance or reset the clock.
+const leg=collect(0,0,1),exit=net.nodes[637].out.find(e=>e.b.i===7606)
+const ordinary=deliveryLimit({...leg,goal:null})
+assert.equal(leg.limit,ordinary+19)
+for(const other of [{daily:true},{duo:{alt:null}},{zone:zones.length}])
+ assert.equal(deliveryLimit({...leg,...other}),ordinary)
+assert.equal(deliveryLimit({...leg,intro:true,done:0}),Math.round(27+leg.initial/9.3+Math.min(18,leg.turns)*2.7))
+const beforeVia=leg.time
+leg.via(exit.b);leg.via(null)
+assert.equal(leg.time,beforeVia)
+const recovered=take(exit)
+assert(recovered.entered&&recovered.delivered&&recovered.elapsed>recovered.original)
+const centro=collect(1,0,0)
+assert.equal(centro.limit,deliveryLimit({...centro,goal:null,zone:2})+20)
+console.log('Rientro sul Lungomare, riserva unica al ritiro e primo Centro OK')
+
+// Optional audit of every alternative with a one-way approach or exit.
+// Replay from the same seed instead of moving the scooter or the deadline.
+// node test/tempi.mjs --deviazioni 827
+if(process.argv.includes('--deviazioni')){
+ const seed=Number(process.argv[process.argv.indexOf('--deviazioni')+1])||827
+ const totals={legs:0,protected:0,choices:0,entered:0,oneWay:0,delivered:0,recovered:0,
+  missed:0,deliveredMisses:0,savedMisses:0,hotBefore:0,hotAfter:0,changedStars:0}
+ for(let zone=0;zone<zones.length;zone++)for(let index=0;index<4;index++){
+  let originalPoints=0
+  for(let stop=0;stop<3;stop++){
+   const r=collect(zone,index,stop,seed),route=r.route
+   totals.legs++
+   const direct=take()
+   assert(direct.delivered)
+   if(r.limit>direct.original)totals.protected++
+   const previous=quality({...r,limit:direct.original},direct.original-direct.elapsed)
+   originalPoints+=previous
+   if(previous>=HOT_QUALITY)totals.hotBefore++
+   if(r.bill.quality>=HOT_QUALITY)totals.hotAfter++
+   if(stop===2&&r.rating(originalPoints,r.jobsWon)!==r.stars)totals.changedStars++
+   for(let i=1;i<route.length;i++){
+    const prev=route[i-1],wanted=route[i]
+    for(const other of prev.b.out){
+     if(other===wanted||other===prev.rev||prev.rev&&other.rev)continue
+     totals.choices++
+     collect(zone,index,stop,seed)
+     const t=take(other)
+     if(!t.entered)continue
+     totals.entered++
+     if(other.rev)continue
+     totals.oneWay++
+     const miss=Math.cos(prev.dir-other.dir)>Math.cos(prev.dir-wanted.dir)
+     if(miss)totals.missed++
+     if(!t.delivered)continue
+     totals.delivered++
+     if(miss)totals.deliveredMisses++
+     if(t.elapsed>=t.original){
+      totals.recovered++
+      if(miss)totals.savedMisses++
+     }
+    }
+   }
+  }
+ }
+ assert(totals.protected<totals.legs/3&&totals.savedMisses>0)
+ console.log('Deviazioni da 4 turni per quartiere, seed',seed,totals)
+}
 
 const extended=process.argv.includes('--esteso')
 const entries=data.pizzerie.filter(p=>p[2]).map(p=>[p[2],net.near(p)])
