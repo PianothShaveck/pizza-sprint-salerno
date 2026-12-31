@@ -1,0 +1,73 @@
+import {restore,saveKey,buy,parts,tierPrices,skills} from './carriera.js'
+
+// Each tab contributes only the progress since its last read. A record is
+// a personal best, whereas two deliveries in the same district both count.
+function merge(base,local,next){
+ for(const key of ['sound','music','oneHand','dusk','rain','assist','far','guide','ghost','school','bike']){
+  if(local[key]!==base[key])next[key]=local[key]
+ }
+ next.played ||= local.played
+ next.bestChain=Math.max(next.bestChain,local.bestChain)
+ Object.assign(next.found,local.found)
+ const add=(old=0,current=0,latest=0)=>Math.min(1e9,Math.max(old,latest)+Math.max(0,current-old))
+ for(const key of ['deliveries','perfect','requests'])next[key]=add(base[key],local[key],next[key])
+ for(const key of ['stars','best'])for(const [id,n] of Object.entries(local[key])){
+  next[key][id]=Math.max(n,next[key][id]||0)
+ }
+ for(const [id,n] of Object.entries(local.wins))next.wins[id]=add(base.wins[id],n,next.wins[id])
+ for(const {key,target} of skills){
+  const count=add(base.mastery[key],local.mastery[key],next.mastery[key])
+  if(count)next.mastery[key]=Math.min(target,count)
+ }
+
+ // Separate earnings and one-off rentals from permanent purchases, then
+ // replay only upgrades still missing and affordable on the latest balance.
+ let delta=local.bank-base.bank
+ for(const [i,level] of local.tune.entries()){
+  for(let n=base.tune[i];n<level;n++)delta+=parts[i][3]*tierPrices[n]
+  next.tune[i]=Math.max(base.tune[i],next.tune[i])
+ }
+ for(const {key,cost} of skills)if(local.kits[key]&&!base.kits[key])delta+=cost
+ next.bank=Math.max(0,next.bank+delta)
+ for(const [i,level] of local.tune.entries()){
+  for(let n=next.tune[i];n<level;n++)if(!buy(next,i))break
+ }
+ Object.assign(next.kits,base.kits)
+ for(const {key,cost} of skills){
+  if(local.kits[key]&&!next.kits[key]&&next.bank>=cost){next.bank-=cost;next.kits[key]=true}
+ }
+}
+
+export function profile(storage){
+ const store=()=>storage??globalThis.localStorage
+ function read(){try{return store().getItem(saveKey)}catch{}}
+ let snapshot=read()
+ const config=restore(snapshot)
+ function reconcile(raw){
+  if(raw==null||raw===snapshot)return false
+  // Never replace a live wallet with defaults after a damaged write.
+  try{
+   const bank=JSON.parse(raw)?.bank
+   if(!Number.isSafeInteger(bank)||bank<0)return false
+  }catch{return false}
+  const next=restore(raw)
+  merge(restore(snapshot),config,next)
+  const {tune,found}=config
+  Object.assign(tune,next.tune);Object.assign(found,next.found)
+  Object.assign(config,next,{tune,found})
+  snapshot=raw
+  return true
+ }
+ function save(){
+  const raw=read()
+  if(raw===undefined)return false
+  reconcile(raw)
+  try{
+   const value=JSON.stringify(config)
+   if(value!==raw)store().setItem(saveKey,value)
+   snapshot=value
+   return true
+  }catch{return false}
+ }
+ return {config,save,sync:()=>reconcile(read())}
+}

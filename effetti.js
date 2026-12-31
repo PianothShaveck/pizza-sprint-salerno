@@ -1,3 +1,6 @@
+import {inBay} from './sosta.js'
+import {preciseStop} from './specialita.js'
+import {STOP_RADIUS} from './ordini.js'
 import * as T from './three.module.js'
 import {clamp,cos,sin,rng} from './corsa.js'
 
@@ -32,6 +35,7 @@ class Stream{
  }
 }
 
+const mint=new T.Color(0x33ffa1);
 const warm=new T.Color(0xffedb5),red=new T.Color(0xff5942),cyan=new T.Color(0x3cfff0),
  light=new T.Color(0xc9fffe),gold=new T.Color(0xffc638),ink=new T.Color(0x093953),
  sand=new T.Color(0xe4c49b),smoke=new T.Color(0xe2e7ec);
@@ -71,7 +75,8 @@ export class Effects{
   p.age=0;p.life=boost?.16+rand()*.13:.24+rand()*.19;
   p.x=r.x-dx*.89-side*dz;p.z=r.z-dz*.89+side*dx;p.y=r.y+(boost?.27:.08);
   p.vx=dx*r.v*.23-dz*side*6;p.vz=dz*r.v*.23+dx*side*6;
-  p.vy=rand()*.72+.16;p.gravity=0;p.color=boost?(rand()>.42?cyan:light):smoke;
+  p.vy=rand()*.72+.16;p.gravity=0;p.color=boost?(rand()>.42?cyan:light):
+   Math.abs(r.corner?.loaded||0)>=.082&&!r.corner.node?gold:smoke;
   p.size=boost?.076:.117
  }
  update(dt,home,braking){
@@ -80,7 +85,7 @@ export class Effects{
   if(home||r.hold||r.encounter){this.reset();b.flush();return}
   const dx=sin(r.heading),dz=-cos(r.heading);
   if(!this.reduced){
-   const boost=r.boost>0&&r.v>5;
+   const boost=(r.boost>0||r.pulling)&&r.v>5;
    if(boost||braking&&r.v>9){
     this.next-=dt;
     if(this.next<=0){this.emitTrail(r,boost);this.next=stage.cpu?.07:boost?.021:.038}
@@ -128,6 +133,43 @@ export class Effects{
       ground(d2*dir,side*d2*width,c,0);
       ground(d*dir,side*d*width,c,0)
      }
+    }
+   }
+  }
+  // Project the braking point onto the same rectangle used for payment.
+  // Four green corners pin the target to the road, even when GPS is off.
+  if(r.goal&&r.range<53){
+   const bay=r.bay,d=r.brakingDistance;
+   const projected={x:r.x+dx*d,z:r.z+dz*d};
+   const parked=bay&&inBay(projected,bay);
+   const target=preciseStop(r)||STOP_RADIUS;
+   const remaining=(r.goal.x-projected.x)*dx+(r.goal.z-projected.z)*dz;
+   // A narrow tyre mark shows where a full brake now would end.
+   // Hide it on sharp turns, where a straight-line forecast misleads.
+   if(d>2.3&&Math.abs(r.steer)<.43&&remaining>=-target-4&&remaining<target+11){
+    const hits=Math.hypot(projected.x-r.goal.x,projected.z-r.goal.z)<=target;
+    const c=parked||hits?mint:remaining<0?red:gold;
+    const asphalt=r.net.streetAt(projected.x,projected.z).some(e=>{
+     const x=projected.x-e.a.x,z=projected.z-e.a.z;
+     const s=clamp(x*e.dx+z*e.dz,0,e.l);
+     return Math.hypot(x-s*e.dx,z-s*e.dz)<e.w/2-.45
+    });
+    if(asphalt)for(const outline of [true,false]){
+     const w=outline?.76:.67,half=outline?.23:.14,col=outline?ink:c;
+     ground(d-half,-w,col,.95);ground(d-half,w,col,.95);
+     ground(d+half,w,col,.95);ground(d+half,-w,col,.95)
+    }
+   }
+   if(parked){
+    const corner=(u,v)=>{
+     const x=bay.x+bay.dx*u-bay.dz*v,z=bay.z+bay.dz*u+bay.dx*v;
+     b.point(x,stage.Y(x,z)+.081,z,mint,1)
+    };
+    for(const a of [-1,1])for(const s of [-1,1]){
+     const u=a*bay.half,v=s*bay.width;
+     const inner=u-a*Math.min(1.38,bay.half),width=v-s*Math.min(.68,bay.width);
+     corner(u,v);corner(inner,v);corner(inner,v-s*.23);corner(u,v-s*.23);
+     corner(u,v);corner(u,width);corner(u-a*.23,width);corner(u-a*.23,v)
     }
    }
   }

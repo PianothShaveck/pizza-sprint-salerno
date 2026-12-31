@@ -2,7 +2,8 @@
 // only after a gesture. Effects and music share the master mute switch.
 export class Sound{
  constructor(on,music=true){
-  this.on=on;this.music=music;this.ride=false;this.active=true;this.lastMotor=-1
+  this.on=on;this.music=music;this.ride=false;this.active=true;this.lastMotor=-1;
+  this.lastBrake=-1;this.revAt=this.airAt=-1;this.metres=0
  }
  enable(){
   if(!this.on)return;
@@ -15,30 +16,45 @@ export class Sound{
    this.bus=ac.createGain();this.bus.connect(ac.destination);this.bus.gain.value=.5;
    this.musicBus=ac.createGain();this.musicBus.gain.value=0;this.musicBus.connect(this.bus);
    const amp=ac.createGain();amp.gain.value=0;this.vol=amp.gain;
-   const o=ac.createOscillator(),second=ac.createOscillator();
-   o.type='sawtooth';second.type='triangle';
+   // One cylinder. Keep the third and fourth harmonics audible on small
+   // speakers without the continuous high buzz of a sawtooth.
+   const o=ac.createOscillator();
+   const exhaust=new Float32Array([0,.78,.47,.65,.56,-.39,.24,.21,-.16,.11,.08,.056,-.045,.03]);
+   o.setPeriodicWave(ac.createPeriodicWave(new Float32Array(exhaust.length),exhaust));
    const filter=ac.createBiquadFilter();filter.type='lowpass';this.tone=filter.frequency;
    filter.frequency.value=265;filter.Q.value=-3;
-   o.connect(filter);second.connect(filter);filter.connect(amp);amp.connect(this.bus);
-   o.start();second.start();this.eng=o.frequency;this.hum=second.frequency;
+   o.frequency.value=23;o.connect(filter);filter.connect(amp);amp.connect(this.bus);
+   o.start();this.eng=o.frequency;
    const buf=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),data=buf.getChannelData(0);
    // Independent noise keeps audio settings from changing traffic spawns.
    let seed=547;
    for(let i=0;i<data.length;i++){seed=(Math.imul(seed,1664525)+1013904223)|0;data[i]=seed/2147483648}
    this.noise=buf;
-   const src=ac.createBufferSource(),bp=ac.createBiquadFilter(),wind=ac.createGain();
-   src.buffer=buf;src.loop=true;src.connect(bp);bp.type='bandpass';bp.frequency.value=650;
-   bp.connect(wind);wind.gain.value=0;wind.connect(this.bus);this.wind=wind.gain;src.start();
-   const drops=ac.createBiquadFilter(),rain=ac.createGain();
-   drops.type='highpass';drops.frequency.value=2050;drops.Q.value=.15;
-   src.connect(drops);drops.connect(rain);rain.connect(this.bus);rain.gain.value=0;this.rain=rain.gain;
+   const src=ac.createBufferSource();
+   src.buffer=buf;src.loop=true;
+   // Keep one looping source and schedule only actual changes to
+   // each band. Steady cruising leaves the filter coefficients alone.
+   const band=(hz,q,time)=>{
+    const f=ac.createBiquadFilter(),v=ac.createGain();
+    f.type='bandpass';f.frequency.value=hz;f.Q.value=q;v.gain.value=0;
+    src.connect(f);f.connect(v);v.connect(this.bus);
+    let level=0;
+    return (t,amp,freq=hz,width=q)=>{
+     if(amp!==level){v.gain.setTargetAtTime(amp,t,time);level=amp}
+     if(freq!==hz){f.frequency.setTargetAtTime(freq,t,time);hz=freq}
+     if(width!==q){f.Q.setTargetAtTime(width,t,time);q=width}
+    }
+   };
+   this.wind=band(650,.75,.07);this.road=band(260,.85,.035);this.rain=band(2250,.58,.18);
+   src.start();
    this.mix()
   }catch{this.ctx?.close().catch(()=>{});this.ctx=null}
  }
  mix(){
   const ac=this.ctx;if(!ac)return;
   const audible=this.active&&this.on;
-  this.rain.setTargetAtTime(this.wet?.064:0,ac.currentTime,.25);
+  if(!audible||!this.ride)this.quiet();
+  this.rain(ac.currentTime,this.wet&&this.ride&&audible ? .045 : 0);
   this.bus.gain.setTargetAtTime(audible?.55:0,ac.currentTime,.028);
   this.musicBus.gain.setTargetAtTime(this.music?(this.ride?.68:.34):0,ac.currentTime,.18);
   if(!audible||!this.music||this.song||this.pending)return;
@@ -59,19 +75,53 @@ export class Sound{
   if(!active)this.ctx.suspend().catch(()=>{});
   else if(this.on)this.ctx.resume().catch(()=>{})
  }
- motor(v,gas,ride,brake=false,boost=false){
+ quiet(){
+  if(!this.running)return;
+  const t=this.ctx.currentTime;
+  this.vol.setTargetAtTime(0,t,.035);
+  this.wind(t,0);this.road(t,0);
+  this.running=this.loaded=this.braking=this.pulling=this.boosting=false;
+  this.draft=0;this.revAt=this.airAt=-1
+ }
+ motor(v,gas,ride,brake=false,boost=false,slide=0,draft=0,pulling=false,wet=false){
   if(!this.ctx)return;
   const t=this.ctx.currentTime;
-  if(this.ride!==ride){this.ride=ride;this.mix()}
-  else if(ride&&t-this.lastMotor<.023)return;
+  if(this.ride!==ride||ride&&this.wet!==wet){
+   this.ride=ride;if(ride)this.wet=wet;this.mix()
+  }
+  const load=(gas||boost)&&!brake;
+  if(!ride||!this.on||!this.active||(!load&&v<.25)){this.quiet();return}
+  const opening=load&&(!this.loaded||pulling&&!this.pulling||boost&&!this.boosting);
+  if(this.running&&!opening&&load===this.loaded&&brake===this.braking&&t-this.lastMotor<.032)return;
+  if(opening)this.revAt=t;
+  if(this.draft>.65&&draft<.25)this.airAt=t;
+  if(this.running)this.metres+=v*Math.min(.15,t-this.lastMotor);
+  this.running=true;
   this.lastMotor=t;
-  const freq=44+v*5.65+(gas?16:0)+Math.sin(t*23)*2+(boost?19:0);
-  this.eng.setTargetAtTime(freq,t,.08);this.hum.setTargetAtTime(freq/2+.63,t,.075);
-  this.tone.setTargetAtTime(158+v*7+(gas?88:0),t,.08);
-  this.vol.setTargetAtTime(ride&&this.on?.04+.002*v+(gas?.03:0):0,t,.08);
-  this.wind.setTargetAtTime(ride&&this.on?.0022*v:0,t,.09);
-  if(brake&&ride&&v>9&&!this.braking)this.burst(.19,2400,.12);
-  this.braking=brake
+  // The clutch takes up quickly. Under load the revs flare briefly
+  // before settling, then wind down more slowly on a closed throttle.
+  const speed=Math.min(1,v/26),rolling=Math.min(1,v/5);
+  const flare=load?Math.max(0,1-(t-this.revAt)/.28)**2:0;
+  const flutter=Math.sin(t*7.7)+.42*Math.sin(t*17.3)+.24*Math.sin(t*31);
+  const revs=19+10*rolling+1.15*v+(load?14-4*speed+6*flare:0)+(boost?7:pulling?5:0);
+  const level=.029*rolling+.037*speed+(load?.055:0)+.022*flare+(boost||pulling?.017:0);
+  this.eng.setTargetAtTime(revs+.65*flutter,t,load?.05:.115);
+  this.tone.setTargetAtTime(190+180*speed+(load?235+165*flare:0)+(boost?165:pulling?135:0)-60*draft,t,.055);
+  this.vol.setTargetAtTime(level*(1+.025*flutter)*(1-.15*draft),t,load?.036:.069);
+  // Air falls quiet behind another vehicle and rushes back on the pass.
+  const rush=Math.max(0,1-(t-this.airAt)/.42);
+  this.wind(t,(.13*speed+.09*rush)*speed*(1-.65*draft),540+970*speed-360*draft);
+  // Roll, brake scrub and spray share one noise path. A wet surface
+  // spreads out the dry tyre's narrower friction band.
+  const slip=Math.min(1,Math.abs(slide));
+  const rough=1+.09*Math.sin(this.metres*.91)+.04*Math.sin(this.metres*2.5);
+  const friction=.09*speed*rough+(brake?.045*rolling:0)+(wet?.085:.24)*slip;
+  const contact=wet?1200+35*v+450*slip:220+10*v+slip*(500+26*v);
+  this.road(t,friction,contact,wet?.7:.85+2*slip);
+  if(brake&&!this.braking&&v>8&&t-this.lastBrake>.35){
+   this.burst(.14,wet?2100:1350,.13);this.lastBrake=t
+  }
+  this.loaded=load;this.braking=brake;this.pulling=pulling;this.boosting=boost;this.draft=draft
  }
  burst(duration,hz,level){
   const ac=this.ctx,t=ac.currentTime;

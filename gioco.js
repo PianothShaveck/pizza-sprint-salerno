@@ -1,4 +1,5 @@
-import {train,buySkill,canBuySkill,activeSkill,restore,saveKey,buy,price,parts,bikes,unlocked,earnStars} from './carriera.js'
+import {train,buySkill,canBuySkill,activeSkill,buy,price,parts,bikes,unlocked,earnStars} from './carriera.js'
+import {profile} from './profilo.js'
 import {garage,summary} from './officina.js'
 import {offlineLabel,toggleOffline} from './archivio.js'
 import {canHire,hireRack,PREMIUM,HIRE} from './maxi.js'
@@ -20,13 +21,11 @@ import {Sound} from './audio.js'
 import {icon,prepIcons,metric,euro,drawMap} from './ui.js'
 
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
-let stored;
-try{stored=localStorage.getItem(saveKey)}catch{}
-const config=restore(stored);
-const save=()=>{try{localStorage.setItem(saveKey,JSON.stringify(config))}catch{}};
+const {config,save,sync}=profile();
 let bikeTab=false,result=null,reserved=false;
 const extraReady=()=>reserved&&!free&&!sprint&&canHire(config);
 const pad=new Controls();
+let launchAt=0;
 const keyCaps=all('.key');
 let dismissed='',tutorialDone=false,missed=false;
 let returnTo='',view=null,coach='',steerTime=0,lastResize=0,usedPower=false,seenCurve=false,looking=null;
@@ -59,6 +58,7 @@ const points=zones.map(z=>net.near(z[1]));
 const places=[...new Map(data.pizzerie.filter(p=>p[2]).map(p=>[p[2],net.near(p)])).entries()].sort((a,b)=>a[0].localeCompare(b[0],'it'));
 let shop=-1,orders=null,daily=null,sprint=null,openClass=false;
 const stock=()=>!!sprint&&!sprint.open;
+const canSetRain=()=>state==='home'||ride.free||!sprint&&!ride.done&&!ride.move&&!(ride.intro&&ride.zone===0);
 const inWorkshop=()=>state!=='ride'||ride.finished||free||!sprint&&!ride.move&&!ride.hold&&!ride.encounter;
 const dayEntry=()=>{
  const challenge=dailyChallenge(net,places);if(!challenge)return '';
@@ -114,7 +114,7 @@ function syncScreen(){
  $('[data-act=screen]').innerHTML=icon(screenMode?'minimize':'fullscreen')
 }
 function resetKeys(){
- pad.clear();looking=null;stage.freeLook=0;stage.freePitch=0;all('.key').forEach(n=>n.classList.remove('pressed'))
+ launchAt=0;pad.clear();looking=null;stage.freeLook=0;stage.freePitch=0;all('.key').forEach(n=>n.classList.remove('pressed'))
 }
 function show(next){
  state=next;document.body.dataset.state=next;
@@ -132,7 +132,7 @@ function rackOption(){
  if(config.deliveries<3||state==='ride'&&!ride.finished)return '';
  if(!canHire(config))reserved=false;
  return '<button class="row rack" data-act="rack" aria-pressed="'+reserved+'" '+(canHire(config)?'':'disabled')+'>'+
-  icon(reserved?'on':'box')+'<span>Turno Maxi<small>+'+euro(PREMIUM)+' a tappa senza urti né pieghe estreme</small>'+
+  icon(reserved?'on':'box')+'<span>Turno Maxi<small>+'+euro(PREMIUM)+' a tappa senza urti forti né pieghe estreme</small>'+
   '<small>'+(reserved?'Noleggio al primo gas':'Un turno · Sprint escluso')+'</small></span><b>'+euro(HIRE)+'</b></button>'
 }
 function account(){
@@ -142,6 +142,7 @@ function clearMeeting(){
  $('#parking').hidden=true;$('#hud').classList.remove('meet','drop');$('#gain').textContent=''
 }
 function start(replay=false,sky=''){
+ sync();
  if(!replay)forecast=sky;
  clearMeeting();album.reset();stage.effects.reset();resetReward();
  $('#albumMeter').hidden=!free;
@@ -154,7 +155,10 @@ function start(replay=false,sky=''){
  ride.intro=config.school<9&&!daily;
  ride.roundIndex=daily?daily.roundIndex:replay?ride.roundIndex:config.wins[recordId()]||0;
  if(zone===0&&shop<0&&ride.intro)ride.roundIndex=0;
- ride.offerDouble=!daily&&!ride.intro&&!free&&shop<0&&ride.roundIndex%2===1;
+ // Expose the choice early in Fratte. Vary later rounds without
+ // replacing every individual customer request with the same challenge.
+ ride.offerDouble=!daily&&!ride.intro&&!free&&shop<0&&
+  (ride.roundIndex%2===1||zone===5&&!ride.roundIndex||zone===4&&ride.roundIndex%3===2);
  if(!free&&shop<0)orders=itinerary(net,zone,ride.roundIndex);
  ride.reset(shop>=0?7:zone,free,free?origin:null,free?null:orders);ride.assist=config.assist;
  weather();
@@ -167,6 +171,7 @@ function start(replay=false,sky=''){
  avg=0;frames=0;show('ride');stage.render(0,false);latest=performance.now()
 }
 function backHome(){
+ sync();album.count();
  forecast='';
  if(daily){shop=-1;zone=0;free=false}
  stage.sprint=sprint=daily=null;ride.daily=ride.stock=false;ride.random=null;ride.offerDouble=false;ride.roundIndex=0;
@@ -191,15 +196,20 @@ function signal(k,value){
  if(k==='collect'){
   const {kind,amount,chain}=value;
   if(!free&&!stock()&&(kind==='pass'||kind==='curve'||kind==='dodge'))save();
+  if(kind==='slice'){
+   stage.effects.burst('bonus');
+   audio.fx('bonus',value.count*2);
+   reward(value.count===3?'Tris ⚡':'Spicchi '+value.count+'/3',amount);return
+  }
   stage.effects.burst(kind);
   audio.fx(kind==='turbo'||kind==='yield'?'bonus':kind,chain);
-  const title=({yield:'Precedenza',pass:value.drafted?'Scia!':'Sorpasso',dodge:value.close?'A pelo!':'Schivata',curve:'Piega',turbo:'Carico!',bonus:'Bonus'})[kind]||'Bonus';
+  const title=({yield:'Precedenza',pass:value.drafted?'Scia!':'Sorpasso',dodge:value.close?'A pelo!':'Schivata',curve:value.trail?'Staccata!':'Piega',turbo:'Carico!',bonus:'Bonus'})[kind]||'Bonus';
   reward((value.skill?value.skill+' · ':'')+(kind==='bonus'&&!free?'':title),amount,learned);return
  }
  if(k==='finish'||k==='timeout'){
   audio.fx(k==='finish'?'finish':'late');
   if(k==='finish'&&!sprint){
-   result=earnStars(config,recordId(),ride);save()
+   sync();result=earnStars(config,recordId(),ride);save()
   }
   openPanel(k);return
  }
@@ -211,7 +221,7 @@ function signal(k,value){
   resetKeys();audio.fx('tap');prompt='';
   $('#hud').classList.add('meet');$('#parking').hidden=false;
   $('#line').textContent=value.fee===100?'«Dottò, lo guardo io!»':'«Capo, qui sta sicuro!»';
-  $('#fee').textContent='Paga '+value.fee/100+' €';
+  $('#fee').textContent='Paga '+euro(value.fee);
   $('#paid').textContent='+'+euro(value.pay.net);$('#paidQuality').textContent=parkingGrade(value.pay);
   $('#delay').textContent='Al piano · '+value.wait+' s';
   $('[data-act=walk]').disabled=!value.walk;
@@ -220,6 +230,7 @@ function signal(k,value){
   const ceiling=choice=>ride.rating(ride.pts+choice.quality+100*(2-ride.done),ride.jobsWon||choice.extra||ride.done<2);
   const different=!sprint&&value.walk&&ceiling(value.pay)!==ceiling(value.walk);
   $('.choiceLabel').textContent=different?'Incasso netto · Stelle possibili':
+   value.walk&&value.pay.extra&&!value.walk.extra?'Al piano perdi il bonus':
    sprint&&value.walk?(value.pay.hot&&!value.walk.hot?'Al piano perdi il record':'Al piano · +'+value.wait+' s sul cronometro'):
    value.walk?.quality<91&&value.pay.quality>=91?'Per 3 ★ serve il 91% di media':'Incasso netto · Qualità';
   for(const [el,option] of [['#paidQuality',value.pay],['#walkedQuality',value.walk]]){
@@ -246,7 +257,7 @@ function signal(k,value){
  if(impacts[k]){
   stage.effects.burst(k);audio.fx('bump');stage.shake=stage.effects.reduced?0:.66;$('#crash').classList.add('hit');setTimeout(()=>$('#crash').classList.remove('hit'),140);
   if(config.sound&&phone&&navigator.userActivation?.hasBeenActive)navigator.vibrate?.(35);
-  flash((ride.maxi?.lost?'Maxi perso · ':'')+impacts[k]+(value?.delay?' −'+value.delay+' s':'')+(free?'':' · '+ride.quality+'%'),1120,'alert')
+  flash((ride.maxi?.lost?'Maxi perso · ':'')+impacts[k]+(!sprint&&value?.delay?' −'+value.delay+' s':'')+(free?'':' · '+ride.quality+'%'),1120,'alert')
  }
 }
 function ratingDetail(r){
@@ -263,8 +274,8 @@ const mapTag='<canvas id="atlas"></canvas>';
 function controlsHelp(touch){
  const sections=[
   ['wheel','Due pollici',[
-   ['straight','Gas', 'Tieni il giallo. Scorri sul rosso per frenare.'],
-   ['left','Sterzo', 'Tocco breve per spostarti, tieni per girare.'],
+   ['straight','Gas', config.oneHand?'Sul giallo sterza ↔ e frena ↓. Puoi anche toccare il rosso.':'Tieni il giallo. Scorri sul rosso per frenare.'],
+   ['left','Sterzo', 'Tocca per schivare, tieni per girare. Scorri fra le frecce per dosare.'],
    ['bolt','Turbo', 'Scorri in su sul gas o tocca il fulmine. Frena per interromperlo.'],
    ['cam','Visuale','Trascina il paesaggio. La fotocamera cambia altezza.']
   ]],
@@ -280,14 +291,17 @@ function controlsHelp(touch){
   ]],
   ['box','Consegne e mance',[
    ['home','Fermati alla casa','Entro 13 m. Mira al cerchio piccolo per uno stop preciso.'],
-   ['pin','P blu gratis','Fuori dal blu puoi pagare o salire al piano. Al piano guadagni di più, ma perdi tempo.'],
+   ['pin','P blu gratis','Frena quando gli angoli diventano verdi. Fuori dalla P puoi pagare o salire al piano. Controlla se perdi il bonus.'],
    ['clock','Calda da 85%','Urti e ritardo rovinano la pizza. Le richieste dei clienti sono facoltative.'],
    ['rain','Pioggia','Attivala prima del turno. Tutorial sul Lungomare e Sprint restano asciutti.']
   ]],
   ['bolt','Serie e sorpassi',[
-   ['engine','Scia','Segui un veicolo. Quando la scia diventa dorata, superalo sul lato libero.'],
+   ['engine','Scia','Scia dorata? Supera sul lato libero e dai gas per lo slancio.'],
+   ['pin','Arrivo','La barra sulla strada stima dove ti fermerai. Verde quando puoi centrare il bersaglio.'],
+   ['slice','Tre spicchi','Raccoglili in fila per caricare il turbo e incassare 1 € durante le consegne.'],
+   ['brake','Staccata','Frena mentre entri in curva. Raddrizza e dai gas per una spinta in uscita.'],
    ['bolt','Serie','Concatena schivate, pieghe e sorpassi per ricaricare il turbo. Due secondi contromano interrompono la serie.'],
-   ['brake','Semaforo rosso','Fermati 3–10 m prima delle strisce per un bonus.']
+   ['brake','Semaforo rosso','Fermati 3–10 m prima delle strisce. Incassi il bonus e il tempo si ferma fino al verde.']
   ]]
  ];
  if(!touch)[sections[0],sections[1]]=[sections[1],sections[0]];
@@ -296,7 +310,18 @@ function controlsHelp(touch){
   lines.map(([symbol,name,tip])=>'<div>'+icon(symbol)+'<span><b>'+name+'</b>'+tip+'</span></div>').join('')+
   '</details>').join('')+'</div>'
 }
+function pairText(duo){
+ const leg=q=>metric(q.metres)+' · +'+euro(q.prize);
+ return leg(duo.current)+' ⇄ '+leg(duo.other)
+}
+function refreshPrices(){
+ if(modal!=='garage'||!sync())return false;
+ openPanel('garage');
+ $('#heading').textContent='Prezzi aggiornati';
+ return true
+}
 function openPanel(mode){
+ if(mode==='garage'||mode==='zones'){sync();album.count()}
  if(mode==='album'&&modal!=='sight'&&modal!=='album')albumReturn=modal;
  if(mode==='garage'&&modal!=='garage')returnTo=modal;
  if(mode==='gps'&&modal!=='gps')view=null;
@@ -327,7 +352,7 @@ function openPanel(mode){
  }else if(mode==='gps'){
   title.textContent=ride.waypoint?'Tappa intermedia':free?'Giro libero':'Destinazione';
   card.className='gpscard';
-  content=mapTag+'<p>'+(ride.duo?.alt?'Tocca il 2 per servirlo prima.':'Tocca per aggiungere una tappa.')+'</p><div class="maptools"><button data-act="zoomout" aria-label="Allontana">−</button><button data-act="zoomin" aria-label="Avvicina">+</button><button data-act="center" aria-label="Centra">'+icon('gps')+'</button><button data-act="route" class="'+(config.guide?'selected':'')+'">GPS '+(config.guide?'✓':'off')+'</button>'+(ride.waypoint?'<button data-act="direct" aria-label="Togli tappa">'+icon('close')+' Tappa</button>':'')+'</div><div class="row">'+icon('pin')+'<span id="here"></span><b>'+metric(free&&!ride.waypoint?ride.odometer:ride.left)+'</b></div><div class="end">'+(ride.duo?.alt?btn('swap','Inverti ordine','swap'):'')+btn('close','Riprendi','play','primary')+'</div>'
+  content=mapTag+'<p>'+(ride.canSwap()?pairText(ride.duo):'Tocca per aggiungere una tappa.')+'</p><div class="maptools"><button data-act="zoomout" aria-label="Allontana">−</button><button data-act="zoomin" aria-label="Avvicina">+</button><button data-act="center" aria-label="Centra">'+icon('gps')+'</button><button data-act="route" class="'+(config.guide?'selected':'')+'">GPS '+(config.guide?'✓':'off')+'</button>'+(ride.waypoint?'<button data-act="direct" aria-label="Togli tappa">'+icon('close')+' Tappa</button>':'')+'</div><div class="row">'+icon('pin')+'<span id="here"></span><b>'+metric(free&&!ride.waypoint?ride.odometer:ride.left)+'</b></div><div class="end">'+(ride.canSwap()?btn('swap','Inverti ordine','swap'):'')+btn('close','Riprendi','play','primary')+'</div>'
  }else if(mode==='garage'){
   title.textContent='Officina';card.className='garage';
   content=garage(config,bikeTab,stock()&&!ride.finished)+(bikeTab?'':rackOption())
@@ -335,12 +360,12 @@ function openPanel(mode){
   title.textContent='Opzioni';
   content=row('audioSetting','Audio',config.sound?'sound':'mute',icon(config.sound?'on':'off'))+
    row('music','Musica','music',icon(config.music?'on':'off'))+
-   row('oneHand','Sterza anche sul gas','left',icon(config.oneHand?'on':'off'))+
+   row('oneHand',config.oneHand?'Gas ↔ sterza · ↓ frena':'Sterza anche sul gas','left',icon(config.oneHand?'on':'off'))+
    row('assist','Stabilizza lo sterzo','wheel',icon(config.assist?'on':'off'))+
    row('cam',config.far?'Visuale alta':'Visuale vicina','cam')+
    row('light',stage.dusk?'Tramonto':'Giorno',stage.dusk?'moon':'sun')+
-   (state==='home'||ride.free?row('rain','Pioggia · +1 € a pizza','rain',icon(config.rain?'on':'off')):'')+
-   (config.school<9?row('skip','Termina tutorial','close'):'')+row('help','Comandi','help')+(state==='home'&&offlineLabel()?row('offline',offlineLabel(),'box'):'')+'<button class="small" data-act="about">Mappa e crediti</button>'
+   (canSetRain()?row('rain',free?'Pioggia':'Pioggia · +1 € a pizza','rain',icon(ride.wet?'on':'off')):'')+
+   (config.school<9?row('skip','Termina tutorial','close'):'')+row('help','Comandi','help')+(offlineLabel()?row('offline',offlineLabel(),'box'):'')+'<button class="small" data-act="about">Mappa e crediti</button>'
  }else if(mode==='help'){
   title.textContent='Comandi';
   content=(state==='home'?row('learn','Ripeti il tutorial','play'):'')+controlsHelp(phone)
@@ -359,7 +384,7 @@ function openPanel(mode){
   $('[data-act=close]').hidden=true;
   content=(won&&!sprint?'<div class="star">'+stars(ride.stars)+'</div>':'')+'<div class="amount">'+euro(ride.money)+'</div><p class="center">'+safeRound()+' · '+ride.done+'/3 · '+metric(ride.odometer)+'</p>'+
    summary(config,ride,result)+(sprint?'':ratingDetail(ride))+account()+row('garage','Officina','spanner','<b>'+euro(config.bank)+'</b>')+(sprint?dayScore():!result?.newBest&&config.best[recordId()]?'<p class="center">Record '+euro(config.best[recordId()])+'</p>':'')+
-   '<div class="end">'+btn('home','Menu','home')+(won?btn('restart','Riprova','restart')+btn('next',shop>=0?'Nuovi ordini':'Avanti',nextSky()==='rain'?'rain':nextSky()==='dusk'?'moon':'play','primary'):btn('restart','Riprova','restart','primary'))+'</div>'
+   '<div class="end">'+btn('home','Menu','home')+(won?btn('restart','Riprova','restart')+(sprint?btn('opposite',sprint.open?'Di serie':'Open','swap','primary'):btn('next',shop>=0?'Nuovi ordini':'Avanti',nextSky()==='rain'?'rain':nextSky()==='dusk'?'moon':'play','primary')):btn('restart','Riprova','restart','primary'))+'</div>'
  }
  body.innerHTML=content;
  if(mode==='finish'&&shop<0){
@@ -393,6 +418,7 @@ function paintAtlas(){
    let b=c.getBoundingClientRect();
    let [x,z]=c.project((e.clientX-b.left)/b.width,(e.clientY-b.top)/b.height);
    if(ride.duo?.alt&&dist({x,z},ride.duo.alt)*c.view.scale*b.width/c.width<=21){
+    if(!ride.canSwap())return;
     ride.swapDoors();view=null;minimapAt=-200;openPanel('gps');return
    }
    const p=net.near([x,z]);ride.via(p);config.guide=true;save();view=null;openPanel('gps')
@@ -468,6 +494,7 @@ document.addEventListener('click',async e=>{
    break
   }
   case 'skill':{
+   if(refreshPrices())break;
    if(modal==='garage'&&buySkill(config)){
     const y=$('#card').scrollTop;
     equip();save();audio.fx('drop');openPanel('garage');$('#card').scrollTop=y
@@ -475,6 +502,7 @@ document.addEventListener('click',async e=>{
    break
   }
   case 'buy':{
+   if(refreshPrices())break;
    if(modal==='garage'&&buy(config,Number(el.dataset.id))){
     const y=$('#card').scrollTop;
     save();audio.fx('drop');openPanel('garage');$('#card').scrollTop=y
@@ -485,7 +513,7 @@ document.addEventListener('click',async e=>{
   case 'dismiss':dismissed=coach;lesson('');break;
   case 'skip':config.school=9;save();lesson('');openPanel('options');break;
   case 'skipDrop':if(ride.hold&&!modal)ride.step(ride.hold);break;
-  case 'boost':if(!modal&&state==='ride')ride.turbo();break;
+  case 'boost':requestTurbo();break;
   case 'center':view=null;paintAtlas();break;
   case 'zoomin':case 'zoomout':{
    const v=$('#atlas').view;view={...v,scale:mapScale(v.scale*(a==='zoomin'?1.65:1/1.65))};paintAtlas();break
@@ -495,7 +523,7 @@ document.addEventListener('click',async e=>{
    if(ride.swapDoors()){
     view=null;minimapAt=-200;
     if(modal==='gps')openPanel('gps');
-    else{hud(performance.now());flash(ride.address||'Altro cliente',1200,'good')}
+    else{hud(performance.now());flash(metric(ride.duo.current.metres)+' · +'+euro(ride.duo.current.prize),1200,'good')}
    }
    break;
   case 'direct':ride.via(null);view=null;openPanel('gps');break;
@@ -505,6 +533,10 @@ document.addEventListener('click',async e=>{
   case 'restart':start(true);break;
   case 'ghost':config.ghost=stage.ghostOn=!config.ghost;save();openPanel(modal);break;
   case 'category':openClass=el.dataset.id==='1';openPanel('daily');break;
+  case 'opposite':
+   if(!sprint||modal!=='finish')break;
+   openClass=!sprint.open;
+   // Same daily course in the other class.
   case 'race':{
    daily=dailyChallenge(net,places);if(!daily)break;
    shop=daily.shop;orders=daily.orders;origin=null;free=false;start(true);break
@@ -525,7 +557,7 @@ document.addEventListener('click',async e=>{
   case 'offline':await toggleOffline(()=>{
    const label=$('[data-act=offline] span');if(label)setText(label,offlineLabel())
   });break;
-  case 'rain':config.rain=!config.rain;weather();stage.render(0,state==='home');save();openPanel('options');break;
+  case 'rain':if(!canSetRain())break;if(forecast==='rain')forecast='';config.rain=!ride.wet;weather();stage.render(0,state==='home');save();openPanel('options');break;
   case 'light':if(forecast==='dusk')forecast='';config.dusk=!stage.dusk;stage.weather(false);stage.light(config.dusk);stage.weather(ride.wet);stage.render(0,state==='home');save();openPanel('options');break;
   case 'music':config.music=audio.music=!audio.music;audio.mix();save();openPanel('options');break;
   case 'oneHand':config.oneHand=!config.oneHand;save();openPanel('options');break;
@@ -536,8 +568,26 @@ document.addEventListener('click',async e=>{
 if(!document.fullscreenEnabled)$('[data-act=screen]').hidden=true;
 document.addEventListener('fullscreenchange',syncScreen);
 window.addEventListener('contextmenu',e=>e.preventDefault());
+// Swiping, using Shift or tapping the bolt can start a ride before
+// the simulation has sampled the first accelerator frame.
+function firstGas(){
+ if(!ride.move&&reserved)sync();
+ if(!ride.move&&extraReady()&&hireRack(ride,config)){
+  reserved=false;save();audio.fx('bonus')
+ }
+}
+function requestTurbo(){
+ if(modal||state!=='ride'||pad.read().brake||!ride.turboReady)return;
+ firstGas();ride.turbo()
+}
 function controls(){
  const frame=pad.read();
+ // A tap skips the exchange at rest. Holding the same press rolls
+ // straight into the next order after the road comes back into view.
+ if(launchAt){
+  if(!frame.gas||performance.now()>=launchAt)launchAt=0;
+  else frame.gas=false
+ }
  for(const el of keyCaps)el.classList.toggle('pressed',frame[el.dataset.key]);
  return frame
 }
@@ -546,24 +596,29 @@ for(const button of keyCaps){
   const key=button.dataset.key;
   if(modal||state!=='ride'||ride.encounter)return;
   if(ride.hold&&ride.done===3){ride.step(ride.hold);return}
-  if(ride.hold>0&&(key!=='gas'||!ride.depart()))return;
+  if(ride.hold>0){
+   if(key!=='gas'||!ride.depart())return;
+   launchAt=performance.now()+240
+  }
   e.preventDefault();audio.enable();
   button.setPointerCapture(e.pointerId);
-  pad.down(e.pointerId,key,e.clientX,e.clientY);button.classList.add('pressed')
+  pad.down(e.pointerId,key,e.clientX,e.clientY,button.parentElement.getBoundingClientRect());button.classList.add('pressed')
  };
  button.onpointermove=e=>{
   if(!pad.fingers.has(e.pointerId))return;
   const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-key]');
   pad.move(e.pointerId,target?.dataset.key,e.clientX,config.oneHand,e.clientY)
-  if(pad.swipe(e.pointerId,e.clientX,e.clientY,ride.charge>=.99&&!ride.boost&&!ride.hold))ride.turbo()
+  if(pad.swipe(e.pointerId,e.clientX,e.clientY,ride.turboReady))requestTurbo()
  };
  button.onlostpointercapture=button.onpointerup=button.onpointercancel=e=>{
+  if(pad.fingers.get(e.pointerId)?.key==='gas')launchAt=0;
   pad.up(e.pointerId,e.type!=='pointerup');button.classList.remove('pressed')
  }
 }
 const pane=$('#hud');
 pane.addEventListener('pointerdown',e=>{
  if(modal||state!=='ride'||ride.encounter||ride.hold||e.target.closest('button')||looking)return;
+ if(e.clientY>=Math.min($('#steer').getBoundingClientRect().top,$('#pedals').getBoundingClientRect().top))return;
  looking={id:e.pointerId,x:e.clientX,y:e.clientY};
  pane.setPointerCapture(e.pointerId)
 });
@@ -582,15 +637,18 @@ onkeydown=e=>{
  if(state==='home'){if(e.code==='Enter'&&document.activeElement===document.body){audio.enable();start()}return}
  if(ride.encounter)return;
  if(ride.hold&&ride.done===3&&!e.repeat&&codes[e.code]==='gas'){ride.step(ride.hold);return}
- if(ride.hold>0&&(e.repeat||codes[e.code]!=='gas'||!ride.depart()))return;
- if(e.code.startsWith('Shift')&&!e.repeat)ride.turbo();
+ if(ride.hold>0){
+  if(e.repeat||codes[e.code]!=='gas'||!ride.depart())return;
+  launchAt=performance.now()+240
+ }
+ if(e.code.startsWith('Shift')&&!e.repeat)requestTurbo();
  if(e.code==='KeyC'&&!e.repeat)camera();
  if(e.code==='KeyM'&&!e.repeat)openPanel('gps');
  if(e.code==='KeyP'&&!e.repeat)openPanel('pause');
  if(e.code==='KeyU'&&!e.repeat)ride.reverse();
  if(codes[e.code]){e.preventDefault();if(!e.repeat)pad.keyDown(e.code)}
 };
-onkeyup=e=>pad.keyUp(e.code);
+onkeyup=e=>{if(codes[e.code]==='gas')launchAt=0;pad.keyUp(e.code)};
 function pause(){resetKeys();if(!modal&&state==='ride'&&!ride.finished)openPanel('pause')}
 document.addEventListener('visibilitychange',()=>{audio.setActive(!document.hidden);if(document.hidden)pause()});
 window.addEventListener('blur',pause);
@@ -623,6 +681,7 @@ function lesson(id){
  if(id){prompt='';setText($('#flash'),'')}
  if(!id)return;
  let [selector,touch,keys]=lessons[id];
+ if(config.oneHand&&(id==='go'||id==='free'))touch='Gas · ↔ sterza · ↓ frena';
  $('#lesson').textContent=phone?touch:keys;
  for(let el of all(selector))el.classList.add('teach')
 }
@@ -645,7 +704,7 @@ function teach(r,stop,curve,turn){
    else if(!free&&shop<0&&zone===0&&d>92&&d<156&&
     (r.hint?.kind==='lavori'||(r.z-r.e.a.z)*r.e.dx-(r.x-r.e.a.x)*r.e.dz < -2.25)){
     id='right'
-   }else if(d>243&&d<297&&r.bay&&r.range<95&&!r.hint){
+   }else if(r.bay&&r.range<98&&r.range>Math.max(46,r.v*1.35+r.v*r.v/(2*r.brakes)+8)&&!r.hint){
     const b=r.bay,side=(b.z-r.z)*b.dx-(b.x-r.x)*b.dz;
     const straight=r.e.dx*b.dx+r.e.dz*b.dz>.998;
     id=!straight||abs(side)<b.width?'bay':side>0?'bayR':'bayL'
@@ -680,12 +739,18 @@ const request=$('#request'),objectiveName=request.querySelector('span'),rewardVa
 const combo=$('#combo'),chainText=combo.querySelector('b'),chainBar=combo.querySelector('i');
 const condition=$('#quality'),heat=$('#heat');
 function setText(el,copy){if(el.textContent!==String(copy))el.textContent=copy}
+let orderShown,orderResult,resultSince;
 function orderHud(r,focus){
  const objective=r.objective;
- request.hidden=!objective||(focus&&!r.duo?.alt)||!!r.hold||!!r.encounter;
+ if(orderShown!==r.job||orderResult!==objective?.state){
+  orderShown=r.job;orderResult=objective?.state;resultSince=r.seconds
+ }
+ const resolved=orderResult==='won'||orderResult==='lost';
+ request.hidden=!objective||(focus&&!r.duo?.alt)||!!r.hold||!!r.encounter||
+  (resolved&&!r.duo?.alt&&r.seconds-resultSince>2.2);
  if(!request.hidden){
   const {state,text}=objective;
-  const choose=!!r.duo?.alt;
+  const choose=r.canSwap();
   request.classList.toggle('choose',choose);
   if(request.disabled===choose)request.disabled=!choose;
   if(request.dataset.result!==state)request.dataset.result=state;
@@ -714,11 +779,11 @@ function hud(t,brakeHeld){
   if(sprint)setText($('#elapsed'),clock(r.seconds));
   setText($('#done'),r.done);setText($('#seconds'),Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0'));$('#time').classList.toggle('warn',secs<16)
  }
- $('#uturn').hidden=!(r.v<2&&!r.hold);
+ $('#uturn').hidden=!(r.v<2&&!r.hold&&(r.move||free||r.done||r.wrong));
  setText($('#speed strong'),Math.round(r.v*3.6));$('#speedbar').style.strokeDashoffset=100-min(100,r.v*100/(r.maxSpeed+7));
  $('#power').style.setProperty('--p',360*r.charge+'deg');
  $('#power').classList.toggle('charged',r.charge>=.99);$('#power').classList.toggle('burn',r.boost>0);
- $('#rush').classList.toggle('on',r.boost>0);
+ $('#rush').classList.toggle('on',r.boost>0||r.pulling);
  let turn=r.instr,a=turn?.angle||0,gps=config.guide&&(!free||r.waypoint),notify=gps&&turn&&turn.m<112&&turn.m<r.left-10&&r.range>15;
  let curve=notify&&abs(a)>.53&&abs(a)<2.6;
  const safe=curve?clamp(Math.sqrt(21.8*r.grip*(turn.w*.6+1)/Math.tan(abs(a)*.5)),5.4,16):0;
@@ -740,7 +805,7 @@ function hud(t,brakeHeld){
  const precise=preciseStop(r),target=precise||STOP_RADIUS;
  // Warn before the braking point, without telling the rider to stop outside the bay.
  const approach=approaching&&!r.hold&&!r.encounter;
- const brakeAt=max(target,(precise?2.3:r.bay?4.8:8.5)+r.v*r.v/(2*r.brakes)+r.v*.30);
+ const brakeAt=max(target,(precise?2.3:r.bay?4.8:8.5)+r.brakingDistance+r.v*.30);
  const stop=approach&&r.range<=brakeAt;
  const slowing=approach&&r.v>5&&r.range<=brakeAt+r.v*.92&&(!notify||turn.m>r.range-5);
  $('#nav').classList.toggle('braking',tooFast||slowing||stop);
@@ -753,15 +818,15 @@ function hud(t,brakeHeld){
  $('#speed').classList.toggle('warn',tooFast||slowing||stop);
  missed=!free&&!approaching&&r.range<41;
  teach(r,stop,curve&&(tooFast||turn.m<=8),turn);
- orderHud(r,stop||slowing||tooFast||!!coach);
+ orderHud(r,stop||slowing||tooFast||!!coach||!!r.hint||!!r.draftSide);
  let hint='',tone='';
  const light=r.move&&r.light;
  const red=light&&light.color==='red'&&light.m<min(43,max(16,r.v*r.v/(2*r.brakes)+r.v+12));
- if(stop&&inBay(r)&&r.v<3){hint='Sosta gratis ✓';tone='good'}
+ if(stop&&inBay(r)&&r.v<3){hint='';tone='good'}
  else if(stop){hint=r.v<1.6?(r.park?'✓':'Lascia il gas'):brakeHeld||coach==='brake'?'':'Frena!';tone='alert'}
- else if(slowing&&!r.hint&&!coach){hint='Lascia il gas';tone='alert'}
+ else if(slowing&&!r.hint&&!coach){hint=config.school<9?'Lascia il gas':'';tone='alert'}
  else if(coach.startsWith('bay'))hint='';
- else if(r.bay&&approaching&&r.range<74&&r.range>target&&!r.hint){hint='P blu · Sosta gratis';tone='parking'}
+ else if(r.bay&&approaching&&r.range<74&&r.range>target&&!r.hint&&config.school<9&&dismissed!=='bayL'&&dismissed!=='bayR'&&dismissed!=='bay'){hint='P blu · Sosta gratis';tone='parking'}
  else if(r.range<23&&approaching&&r.v<2)hint='Ancora '+metric(r.range-target);
  else if(missed)hint=r.v>=2?'Casa superata · Frena':coach?'':'Inverti';
  else if(!r.move&&!r.done&&extraReady()){hint='Maxi · −'+euro(HIRE)+' al via';tone='parking'}
@@ -774,16 +839,16 @@ function hud(t,brakeHeld){
  else if(red&&!coach){
   tone=light.won?'good':'rosso';
   if(light.won)hint='Verde tra '+Math.ceil(light.left)+' s';
-  else if(light.m>=3&&light.m>r.v*r.v/(2*r.brakes)+2&&light.left>r.v/r.brakes+.25)hint=light.window?'Tieni il freno':'Rosso · Stop '+(free?'+ turbo':'+0,35 €')
+  else if(light.m>=3&&light.m>r.v*r.v/(2*r.brakes)+2&&light.left>r.v/r.brakes+.25)hint=light.window?'Fermati qui':'Rosso · Stop '+(free?'+ turbo':'+0,35 €')
  }else if(r.draftSide&&!coach&&!braking&&!stop){hint=r.draftSide===1?'Scia · Passa a destra':'Scia · Passa a sinistra';tone='good'}
  else if(!r.move&&sprint){hint='Calde '+sprint.hot+'/3 · '+HOT_QUALITY+'%';tone='good'}
- else if(!r.move&&r.duo?.alt){hint='Tocca Doppia per scegliere';tone='good'}
+ else if(!r.move&&r.canSwap()){hint=r.duo.premium?'Tocca ⇄ · '+metric(r.duo.other.metres)+' · +'+euro(r.duo.other.prize):'Tocca Doppia per scegliere';tone='good'}
  else if(!r.move&&r.wet&&!r.done){hint=free?'Asfalto bagnato':'Bagnato · +1 € a pizza';tone='parking'}
  else if(!r.move&&r.job){hint=r.customer.order+' · '+r.customer.name;tone='good'}
  else if(!r.move&&shop>=0&&r.done===0)hint=roundName();
  else if(!r.move&&r.free)hint='Scorri per guardarti intorno';
  if(r.hold||r.encounter||coach==='free')hint='';
- album.notify(r,t,(r.free||r.v<12)&&!coach&&!hint&&!r.hold&&!r.encounter&&!braking&&!stop&&!r.finished);
+ album.notify(r,t,(r.free||r.v<12)&&!r.canSwap()&&!coach&&!hint&&!r.hold&&!r.encounter&&!braking&&!stop&&!r.finished);
  if(!prompt||t>=until||stop||tone==='alert'||tone==='rosso'){
   prompt='';
   const label=$('#flash');setText(label,coach?'':hint);if(label.className!==tone)label.className=tone
@@ -796,20 +861,20 @@ function frame(time){
  let dt=clamp(delta,0,stage.cpu?.3:.12);latest=time;
  if(state==='ride'){
   let ctrl=controls();
-  if(ctrl.gas&&extraReady()&&hireRack(ride,config)){reserved=false;save();audio.fx('bonus')}
-  if((coach==='steer'&&ctrl.left)||(coach==='right'&&ctrl.right)||(coach==='brake'&&ctrl.brake)||
-     ((coach==='turnL'||coach==='bayL')&&ctrl.left)||((coach==='turnR'||coach==='bayR')&&ctrl.right)){
-   dismissed=coach;
-  }
-  if(ctrl.left||ctrl.right||abs(ctrl.drag)>.2)steerTime+=dt;
+  if(ctrl.gas&&!ride.move)firstGas();
   let elapsed=dt,n=Math.ceil(elapsed/.023);
   for(let i=0;i<n&&!modal;i++){
    let step=elapsed/n,steer=pad.steering(ctrl,step,ride);
+   if(Math.abs(steer)>.12){
+    steerTime+=step;
+    if(steer<0?coach==='steer'||coach==='turnL'||coach==='bayL':coach==='right'||coach==='turnR'||coach==='bayR')dismissed=coach
+   }
+   if(coach==='brake'&&ctrl.brake)dismissed=coach;
    ride.step(step,{gas:ctrl.gas,brake:ctrl.brake,steer})
   }
   if(!modal){
    if(sprint)sprint.track(ride);
-   audio.motor(ride.v,ctrl.gas,!ride.encounter&&!ride.hold,ctrl.brake,ride.boost>0);hud(time,ctrl.brake);
+   audio.motor(ride.v,ctrl.gas,!ride.encounter&&!ride.hold,ctrl.brake,ride.boost>0,ride.slide,ride.draft,ride.pulling,ride.wet);hud(time,ctrl.brake);
    avg+=min(delta,.25);frames++;
    if((frames>=34||stage.cpu&&frames>=6&&avg/frames>.10)&&time-lastResize>1700){
     let fps=frames/avg;avg=0;frames=0;

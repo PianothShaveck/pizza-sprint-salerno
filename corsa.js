@@ -1,10 +1,11 @@
+import {prepareLine,rideLine} from './slalom.js';
 import {loadStack,strain} from './maxi.js';
 import {deliveryLimit,impactDelay} from './tempi.js';
 import {newOrder,objective,quality,receipt,parking,HANDOFF,STOP_RADIUS} from './ordini.js';
 import {creditSkill,dropSkill,turboSeconds,impactScale} from './specialita.js';
 import {twoDoors,doubleJob} from './doppia.js';
 import {parkingBay,inBay} from './sosta.js';
-import {Crossings} from './incroci.js';
+import {Crossings,trafficSeconds,waitAtRed} from './incroci.js';
 export {HANDOFF,STOP_RADIUS};
 export const {min,max,sin,cos,hypot,abs,atan2,PI}=Math;
 export const clamp=(v,l,h)=>max(l,min(h,v)),mix=(a,b,t)=>a+(b-a)*t,wrap=a=>atan2(sin(a),cos(a)),dist=(a,b)=>hypot(a.x-b.x,a.z-b.z);
@@ -137,8 +138,8 @@ export class Ride{
   this.net=net;this.ground=ground;this.emit=emit;this.assist=true;this.tune=[0,0,0,0];this.serial=0;this.reset(0)
  }
  reset(id,free=false,origin=null,order=null){
-  Object.assign(this,{finished:false,maxi:null,zone:id,free,done:0,money:0,pts:0,odometer:0,seconds:0,move:false,cool:0,stun:0,park:0,hold:0,roll:0,v:0,steer:0,lean:0,cars:[],crashes:0,fares:0,tips:0,fees:0,encounter:null,bill:null,bonus:0,bag:0,chain:0,passes:0,charge:1,boost:0,events:[],cell:null,prevWorld:null,waypoint:null,trail:[],hint:null,expired:0,bruises:0,drift:0});
-  this.chainLimit=7;this.chainTime=this.bestChain=this.dodges=this.curves=0;
+  Object.assign(this,{finished:false,maxi:null,zone:id,free,done:0,money:0,pts:0,odometer:0,seconds:0,signalWait:0,move:false,cool:0,stun:0,park:0,hold:0,roll:0,v:0,steer:0,lean:0,cars:[],crashes:0,fares:0,tips:0,fees:0,encounter:null,bill:null,bonus:0,bag:0,chain:0,passes:0,charge:1,boost:0,events:[],cell:null,prevWorld:null,waypoint:null,trail:[],hint:null,expired:0,bruises:0,drift:0});
+  this.trios=0;this.chainLimit=7;this.chainTime=this.bestChain=this.dodges=this.curves=0;
   this.draft=this.draftGap=this.draftSide=this.drafts=this.against=0;
   this.draftCar=null;this.blockedCredits=false;
   this.takenCorners=new Set;this.paidLights=new Set;this.light=null;this.vehicleId=0;
@@ -152,6 +153,12 @@ export class Ride{
  }
  get maxSpeed(){return 21+this.tune[0]*1.65+(this.setup?.speed??0)}
  get brakes(){return (14.8+this.tune[1]*2.15+(this.setup?.brake??0))*(this.wet?.88:1)}
+ // Integrate braking plus quadratic drag along the current grade.
+ // This is a forecast at the present heading, not an automatic stop.
+ get brakingDistance(){
+  const deceleration=this.brakes+this.slope*5;
+  return Math.log1p(.003*this.v*this.v/deceleration)/.006
+ }
  get grip(){return (1+this.tune[2]*.115)*(this.setup?.grip??1)*(this.wet?.91:1)}
  begin(p){
   if(this.done===1&&this.offerDouble&&!this.free){
@@ -172,8 +179,9 @@ export class Ride{
   }
   this.time=this.limit;this.damage=0;this.park=0;this.move=false;this.bag=0;
   if(this.maxi)loadStack(this);
+  this.slide=this.kick=this.scrape=0;this.pulling=false;
   this.charge=min(1,this.charge+.48);this.boost=0;this.steer=0;this.hint=null;
-  this.events=this.events.filter(q=>!q.hit&&dist(this,q)>26&&(!this.goal||dist(q,this.goal)>18));
+  this.events=this.events.filter(q=>!q.hit&&dist(this,q)>26&&(!this.goal||dist(q,this.goal)>(q.kind==='incidente'?42:18)));
   this.cars=this.cars.filter(c=>dist(c,this)>25);
   this.populate(true);
   Object.assign(this,newOrder(this));
@@ -196,8 +204,11 @@ export class Ride{
  }
  // Change only the destination, never the driving state or timer. If
  // the other door is reached before the selected one, serve it first.
+ canSwap(arrival=false){
+  return !!this.duo?.alt&&(arrival||this.range>STOP_RADIUS+4)&&this.done===1&&!this.hold&&!this.encounter&&!this.finished
+ }
  swapDoors(arrival=false){
-  if(!this.duo?.alt||!arrival&&this.range<=STOP_RADIUS+4||this.done!==1||this.hold||this.encounter||this.finished)return false;
+  if(!this.canSwap(arrival))return false;
   const alt=this.duo.alt;
   this.duo.alt=this.goal;this.duo.reverse=!this.duo.reverse;
   this.stops[2]=this.goal=alt;this.stops[3]=this.duo.alt;
@@ -209,7 +220,7 @@ export class Ride{
  // delivery radius are tied to the original order, also when ignoring GPS.
  via(p){
   this.routeEdge=null;
-  if(!p||p===this.goal||dist(this,p)<12){
+  if(!p||p===this.goal||dist(this,p)<14){
    this.waypoint=null;this.trail=[];if(this.goal)this.net.plan(this.goal)
   }else{
    this.trail=[];this.waypoint=p;
@@ -227,7 +238,16 @@ export class Ride{
   this.range=this.goal?dist(this,this.goal):Infinity;
   if(dest){
    let prefix=null,k=0;
-   if(e.rev&&(e.b.to===e.rev||this.s+e.a.cost+9<m+e.b.cost)){
+   // A free start can point down any street at a junction. Until the
+   // scooter leaves the junction, give the turn from its actual heading
+   // instead of routing round the block or back along a zero-length leg.
+   const exit=e.a.to;
+   const atStart=exit&&exit!==e&&max(this.s,this.odometer)<min(e.w,exit.w)*.5-.35;
+   if(atStart){
+    e=exit;m=e.l;this.route[0]=e;
+    const angle=wrap(e.dir-this.heading);
+    if(abs(angle)>.2)this.instr={m:0,angle,name:e.r[0],node:e.a,w:e.w}
+   }else if(e.rev&&(e.b.to===e.rev||this.s+e.a.cost+9<m+e.b.cost)){
     if(this.move&&!this.wrong&&cos(this.heading-e.dir)>.15){
      if(this.routeEdge!==e){
       this.routeEdge=e;this.link=forwardLink(e,dest)
@@ -236,7 +256,7 @@ export class Ride{
     }
     if(!prefix){e=e.rev;m=this.s;this.route[0]=e}
    }
-   if(cos(this.heading-e.dir)<-.45)this.instr={m:0,angle:PI,name:e.r[0],node:e.a};
+   if(!atStart&&cos(this.heading-e.dir)<-.45)this.instr={m:0,angle:PI,name:e.r[0],node:e.a};
    let j=0;
    while(this.route.length<3500){
     let f=prefix&&k<prefix.length?prefix[k++]:
@@ -259,24 +279,44 @@ export class Ride{
   this.slope=clamp((this.ground(x+u*4,z+v*4)-this.ground(x-u*2,z-v*2))/6,-.27,.27);
   this.roll=mix(this.roll,clamp(this.steer*.52+this.drift,-.61,.61)*min(1,this.v/5),min(1,dt*9))
  }
+ // Count each two-way street once, including incoming one-way streets.
+ junction(p){
+  let count=p.out.length;
+  for(const e of p.inc)if(!e.rev)count++;
+  return count>2
+ }
  // Integrate an independent body. Steering and kerb contacts use only local
  // asphalt and heading. They never consult the GPS path or the next stop.
- drive(dt,input){
+ drive(dt,input,brake=false){
   const speed=this.v;
   this.steer=mix(this.steer,input,1-Math.exp(-dt*(input?14:22)));
-  let yaw=this.steer*min(2.92,(.98+speed*.25),21.8/max(1,speed))*this.grip;
-  let dir=this.e.dir+(cos(this.heading-this.e.dir)<0?PI:0);
-  let delta=wrap(dir-this.heading);
+  const steering=this.steer*min(2.92,(.98+speed*.25),21.8/max(1,speed))*this.grip;
+  // Briefly load the front wheel by braking *into* a turn. Fade the
+  // extra yaw out at low speed and when countersteering. No GPS snap.
+  const loading=brake&&!this.cool&&!this.stun?this.steer*clamp((speed-6)/5,0,1):0;
+  this.slide=mix(this.slide,loading,1-Math.exp(-dt*(loading?13:18)));
+  if(abs(this.slide)<.002)this.slide=0;
+  let yaw=steering*(1+max(0,this.slide*Math.sign(input))*(this.wet?.14:.23));
+  const backward=cos(this.heading-this.e.dir)<0;
+  const dir=this.e.dir+(backward?PI:0),delta=wrap(dir-this.heading);
+  const remaining=backward?this.s:this.e.l-this.s;
   this.drift=0;
-  if(this.assist&&abs(delta)<.89&&abs(input)<.12&&speed>.1){
+  if(this.assist&&remaining>0&&abs(delta)<1.17&&abs(input)<.12&&speed>.1){
    // Straighten a released handlebar, but make the rider take larger
-   // bends. The assist never chooses a junction from the GPS path.
-   const damping=1-clamp((abs(delta)-.3)*1.5,0,.62);
+   // bends. Never pull the bars back towards the end of a blind alley.
+   const damping=(1-clamp((abs(delta)-.3)*1.5,0,.62))*clamp((1.17-abs(delta))/.37,0,1);
    yaw+=delta*min(9,4+speed*.4)*damping;
    this.drift=clamp(delta*.66,-.32,.32)
   }
   this.heading=wrap(this.heading+dt*yaw);
   const sx=sin(this.heading),sz=-cos(this.heading);
+  // At a fork the centre of a side street can pass under a wheel going
+  // straight. Compare lateral drift over the width of the approach.
+  // Include the remaining yaw of a released handlebar (same decay as above)
+  // only for road selection. The body still moves on its actual heading.
+  const fork=this.s<this.e.w&&this.junction(this.e.a)||this.e.l-this.s<this.e.w&&this.junction(this.e.b);
+  const coast=fork&&dt?steering*dt/Math.expm1(dt*22):0;
+  const mx=coast?sin(this.heading+coast):sx,mz=coast?-cos(this.heading+coast):sz;
   let x=this.x+speed*sx*dt,z=this.z+speed*sz*dt;
   const cell=this.net.key(x,z);
   if(this.cell!==cell){this.cell=cell;this.local=this.net.streetAt(x,z)}
@@ -286,47 +326,68 @@ export class Ride{
    const t=clamp(dx*q.dx+dz*q.dz,0,q.l),rx=dx-q.dx*t,rz=dz-q.dz*t;
    let d=Math.sqrt(rx*rx+rz*rz),outside=d-q.w*.5+.35;
    if(outside<clear){clear=outside;wall=q;ox=rx;oz=rz}
-   let grade=d+max(0,outside)*3+(1-abs(q.dx*sx+q.dz*sz))*1.55;
+   const lateral=abs(q.dx*mz-q.dz*mx)*this.e.w;
+   const alignment=fork?lateral:(1-abs(q.dx*sx+q.dz*sz))*1.55;
+   // Keep a parallel lane even where the two strips overlap for several
+   // metres after the fork. This preference ends at either kerb or endpoint.
+   const inside=t>0&&t<q.l&&outside<=0&&(q===this.e||q===this.e.rev);
+   const grade=(inside?min(d,lateral):d)+max(0,outside)*3+alignment;
    if(grade<best){best=grade;edge=oriented(q,this.heading);s=edge===q?t:q.l-t}
   }
+  this.scrape=clear>0&&speed>3?this.scrape+dt:0;
+  if(this.scrape>.18){this.chain=this.chainTime=0;this.kick=0}
   if(clear>0&&wall){
    let len=hypot(ox,oz),out=(sx*ox+sz*oz)/len;
    x-=ox/len*clear;z-=oz/len*clear;
    let back=cos(wall.dir-this.heading)<0,turn=wrap(wall.dir+(back?PI:0)-this.heading);
    if(out*speed>8.3&&speed>11)this.impact(6,'curb');
    if(out>0&&speed>.1){
-    this.v*=Math.exp(-dt*out*out*3.4);
-    this.heading+=turn*min(1,dt*11);
-    this.drift=clamp(turn,-.3,.3)
+    this.v*=Math.exp(-dt*(out*out*3.4+(this.scrape>.18?.48:0)));
+    // At a round end cap the street tangent points into the wall. Leave
+    // the bars free and let a head-on stop enable the standing U-turn.
+    if(abs(ox*wall.dx+oz*wall.dz)>.001){
+     if(out>.9)this.v=0
+    }else{
+     this.heading+=turn*min(1,dt*11);
+     this.drift=clamp(turn,-.3,.3)
+    }
    }
   }
   this.odometer+=hypot(x-this.x,z-this.z);this.x=x;this.z=z;
   const changed=edge!==this.e,ds=s-this.s;
   this.e=edge;this.s=s;this.pose(dt);
+  const wasWrong=this.wrong,first=this.route[0];
+  this.wrong=!edge.rev&&cos(this.heading-edge.dir)<-.65;
   this.range=this.goal?dist(this,this.goal):Infinity;
   if(this.waypoint&&dist(this,this.waypoint)<14){this.via(null);this.emit('via')}
-  else if(changed||this.range<17||this.left<17||this.instr?.m===0||abs(ds)>3)this.distance();
+  else if(changed||wasWrong!==this.wrong||first!==edge&&first!==edge.rev||
+    this.range<17||this.left<17||this.instr?.m===0||abs(ds)>3)this.distance();
   else{
    let step=this.route[0]===edge?ds:-ds;
    if(this.instr)this.instr.m=max(0,this.instr.m-step);
    this.left-=step
   }
-  this.wrong=!edge.rev&&cos(this.heading-edge.dir)<-.65
   if(abs(input)>.18&&speed>3)this.lastSteer=this.seconds;
   // A clean bend needs a real change of street direction and a steady exit.
   // Track the physical junction once per shift, independently of navigation.
   let c=this.corner;
   if(this.cool||clear>0||speed<5||!this.move||(c&&this.odometer-c.at>32))this.corner=null;
   else if(!c){
-   if(abs(input)>.28&&abs(delta)<.42)this.corner={at:this.odometer,heading:this.heading,dir,settled:0}
+   if(abs(input)>.28&&abs(delta)<.42)this.corner={at:this.odometer,heading:this.heading,dir,settled:0,loaded:0}
   }else{
    const out=edge.dir+(cos(this.heading-edge.dir)<0?PI:0);
    const turn=abs(wrap(out-c.dir));
+   if(!c.node&&brake&&abs(input)>.33&&speed>7)
+    c.loaded+=Math.sign(input)*dt*min(1,abs(this.slide)*2.5);
    if(changed&&!c.node&&turn>.45)c.node=cos(this.heading-edge.dir)>0?edge.a:edge.b;
-   c.settled=abs(wrap(out-this.heading))<.2&&abs(this.steer)<.27?c.settled+dt:0;
+   // Unassisted riders straighten the final few degrees by hand.
+   // Allow a small corrective input without requiring perfect alignment.
+   const steady=this.assist?.2:.47;
+   c.settled=abs(wrap(out-this.heading))<steady&&abs(this.steer)<(this.assist?.27:.4)?c.settled+dt:0;
    if(c.settled>.14){
     if(c.node&&turn>.66&&turn<2.6&&abs(wrap(this.heading-c.heading))>.58&&!this.takenCorners.has(c.node)){
-     this.takenCorners.add(c.node);this.credit('curve')
+     const trail=c.loaded*Math.sign(wrap(out-c.dir))>=.082;
+     this.takenCorners.add(c.node);this.credit('curve',false,false,trail)
     }
     this.corner=null
    }
@@ -334,25 +395,32 @@ export class Ride{
  }
  reverse(){
   if(this.v>2||this.hold||this.encounter)return false;
-  this.heading=wrap(this.heading+PI);this.steer=0;this.v=0;
+  this.slide=this.kick=0;this.pulling=false;
+  this.heading=wrap(this.heading+PI);this.steer=0;this.v=0;this.drift=0;this.corner=null;
   if(this.e.rev){this.e=this.e.rev;this.s=this.e.l-this.s}
+  this.wrong=!this.e.rev&&cos(this.heading-this.e.dir)<-.65;
   this.pose(0);this.distance();this.emit('turn');return true
  }
  impact(value,kind){
   if(this.cool>0)return;
+  this.kick=this.slide=0;this.pulling=false;
   this.chainTime=0;this.corner=null;this.lastSteer=-Infinity;
   this.cool=1.05;this.damage+=value*(1-.2*this.tune[3])*(this.setup?.damage??1);this.crashes++;this.chain=0;this.boost=0;
   const loss=kind==='incidente'||kind==='bump'?.62:kind==='curb'?.24:.4;
   const delay=impactDelay(this,value);this.time=max(0,this.time-delay);
+  if(this.duo)this.duo.penalty=(this.duo.penalty||0)+delay;
+  if(this.maxi)strain(this,0,this.v<6?.52:value<=9?.72:1);
   this.v*=1-loss*impactScale(this);
-  if(this.maxi)strain(this,0,true);
   this.stun=.16*impactScale(this);this.emit(kind,{delay})
  }
+ get turboReady(){
+  return this.charge>=.99&&!this.boost&&!this.hold&&!this.encounter&&!this.finished
+ }
  turbo(){
-  if(this.charge<.99||this.boost||this.hold||this.encounter||this.finished)return false;
+  if(!this.turboReady)return false;
   this.move=true;this.charge=0;this.boost=turboSeconds(this);this.emit('turbo');return true
  }
- credit(kind,close=false,drafted=false){
+ credit(kind,close=false,drafted=false,trail=false){
   let amount=kind==='bonus'?50:0,charge=kind==='turbo'?1:.27;
   if(kind==='yield'){amount=35;charge=.35}
   else if(!cash(kind)){
@@ -363,14 +431,17 @@ export class Ride{
    if(kind==='curve')this.curves++;
    this.chainTime=this.chainLimit;this.chain++;this.bestChain=max(this.chain,this.bestChain);
    const streak=min(6,this.chain-1);
-   const reward=drafted?90:kind==='pass'?35:close?45:15;
+   // A good exit opens a short acceleration window. It neither spends
+   // turbo nor drives the scooter if the player lifts off the throttle.
+   if(trail||drafted)this.kick=drafted?.8:.68;
+   const reward=drafted?90:trail?65:kind==='pass'?35:close?45:15;
    amount=reward+[0,5,15,25,40,55,70][streak];
    charge=.18+.035*min(4,streak)+(drafted?.36:close?.1:kind==='pass'?.06:0)
   }
   this.charge=min(1,this.charge+charge);
   if(!this.free)this.bag+=amount;
   const skill=creditSkill(this,kind,drafted);
-  this.emit('collect',{kind,amount:this.free?0:amount,chain:this.chain,close,drafted,skill})
+  this.emit('collect',{kind,amount:this.free?0:amount,chain:this.chain,close,drafted,trail,skill})
  }
  // Each neighbourhood has a different pace, spacing and mix. Choose it from
  // the current position, also for custom starts and cross-district rides.
@@ -470,7 +541,8 @@ export class Ride{
    if(fixedLane!==undefined)lane=fixedLane;
    if(kind==='portiera')lane=sign*(e.w*.5-.86);
    let p=along(e,s,lane);
-   if(this.goal&&dist(p,this.goal)<(car?14:20)||this.duo?.alt&&dist(p,this.duo.alt)<(car?14:20))return;
+   const gap=car?14:kind==='incidente'?42:20;
+   if(this.goal&&dist(p,this.goal)<gap||this.duo?.alt&&dist(p,this.duo.alt)<gap)return;
    if(!start&&!car&&!cash(kind)&&this.net.lights?.reserved(p))return;
    // Allow time to change lanes between successive hazards, especially
    // around the bends of Casa Manzo. Pickups can sit closer to the action.
@@ -535,6 +607,7 @@ export class Ride{
    if(this.cars.length<profile.cars&&random()<.23)kind='auto';
    place(e,s,(!e.r[2]&&kind==='auto')||random()<.5?1:-1,kind,5+random()*5)
   }
+  prepareLine(this,ahead,first,start)
  }
  // Follow one object from approach to clearance. Being behind a vehicle on a
  // parallel road cannot turn into a pass much later at the next intersection.
@@ -557,6 +630,9 @@ export class Ride{
    return
   }
   a.age+=dt;a.ahead=ahead;
+  // Rebase before the rider actually steers. A curved centreline can
+  // shift the apparent lane by half a metre on an otherwise straight run.
+  if(!pass&&this.lastSteer<a.at-.35)a.entry=lane;
   // Follow a moving vehicle on our actual street, then pull out. Charge
   // earlier at high closing speeds to leave time for a thumb response.
   // No reward until the rider clears the vehicle without touching it.
@@ -565,17 +641,19 @@ export class Ride{
    const gap=ahead-l,closing=this.v-o.speed;
    const straight=o.e===e||this.lookRoad?.has(o.e);
    const clear=straight&&!o.indicator&&!o.atRed&&!o.braking&&!o.follow&&o.speed>=3&&this.v>=8&&!this.wrong;
-   const behind=abs(side)<w&&cos(this.heading-o.dir)>.94&&
-    gap>max(4,closing*.7)&&gap<min(6+closing*1.85,closing*2.65,31);
+   const behind=abs(side)<w+.32&&cos(this.heading-o.dir)>.925&&
+    gap>max(4,closing*.7)&&gap<min(9+closing*1.95,closing*3.1,31);
    if(clear&&behind&&!this.boost){
     if(!a.wake)a.wakeAt=this.seconds;
     if(!a.wake||abs(side)<a.alignment){a.wakeLane=lane;a.alignment=abs(side)}
-    a.wake=min(1,(a.wake||0)+dt/clamp(.49-closing*.008,.3,.46));
+    a.wake=min(1,(a.wake||0)+dt/clamp(.45-closing*.008,.29,.43));
     if(a.wake===1)a.readyUntil=this.seconds+2.6
    }else if(!clear||!(a.readyUntil>=this.seconds)){
-    a.wake=0;a.readyUntil=0
+    // Losing the slipstream for one sample shouldn't destroy a
+    // build-up. Withdraw the passing suggestion immediately, however.
+    a.wake=max(0,(a.wake||0)-dt*2.35);a.readyUntil=0;a.guided=0
    }
-   if(a.wake&&gap>2&&(!this.draftCar||gap<this.draftGap)){
+   if(a.wake&&clear&&gap>2&&(!this.draftCar||gap<this.draftGap)){
     this.draft=a.wake;this.draftCar=o;this.draftGap=gap;
     const red=this.light?.color==='red'&&this.light.m<ahead+12;
     let hint=a.wake===1&&!red&&!this.hint&&gap>closing*(a.guided?.48:.8)&&abs(side)<w+.25?this.passingSpace(o,w):0;
@@ -620,7 +698,18 @@ export class Ride{
   const goal=clamp(o.lane+dir*(width+.04),-edge,edge);
   const shift=clamp(goal-o.lane-side,-dt*11,dt*11)*cos(this.heading-o.e.dir);
   // Resolve only across the rider, never push back into the previous street.
-  this.x+=cos(this.heading)*shift;this.z+=sin(this.heading)*shift
+  const x=this.x+cos(this.heading)*shift,z=this.z+sin(this.heading)*shift;
+  // At a junction the collider and rider can belong to different
+  // streets. Keep the correction inside the union of asphalt strips.
+  let distance=Infinity,cx=x,cz=z;
+  for(const q of this.local||[this.e]){
+   const dx=x-q.a.x,dz=z-q.a.z;
+   const t=clamp(dx*q.dx+dz*q.dz,0,q.l),rx=dx-q.dx*t,rz=dz-q.dz*t;
+   const len=hypot(rx,rz),outside=len-q.w*.5+.35;
+   if(outside<=0){cx=x;cz=z;break}
+   if(outside<distance){distance=outside;cx=x-rx*outside/len;cz=z-rz*outside/len}
+  }
+  this.x=cx;this.z=cz
  }
  // Keep a single priority order for a junction. The nearer arrival goes
  // first, then the lower stable id. A vehicle already across keeps priority
@@ -629,7 +718,9 @@ export class Ride{
   const node=c.junction;
   if(d<c.length+1||d>18)return false;
   const dx=node.x-this.x,dz=node.z-this.z;
-  if(abs(dx)<32&&abs(dz)<32&&abs(cos(c.dir-this.heading))<.8){
+  const light=this.light;
+  const riderRed=light?.color==='red'&&light.m<32&&dist(light.p,node)<24;
+  if(!riderRed&&abs(dx)<32&&abs(dz)<32&&abs(cos(c.dir-this.heading))<.8){
    const front=dx*sin(this.heading)-dz*cos(this.heading);
    if(front> -2.6&&front<max(2.6,this.v*1.25)&&abs(dx*cos(this.heading)+dz*sin(this.heading))<3.4)return true
   }
@@ -767,7 +858,7 @@ export class Ride{
    // Avoid trapping a rider for an entire block behind a slow van that
    // just turned into a narrow lane. Braking and priority still apply.
    const cruise=c.e.w<5.4?clamp(c.v,7,8):c.v;
-   c.allowed=lights?lights.limit(c,cruise,this.seconds):cruise
+   c.allowed=lights?lights.limit(c,cruise,trafficSeconds(this)):cruise
   }
   for(let c of this.cars){
    const {e,width,length}=c,w=width+.34,l=length+.86;
@@ -857,39 +948,46 @@ export class Ride{
     this.bill=null;this.begin(this.goal);this.emit('next')}
    return
   }
-  this.cool=max(0,this.cool-dt);this.stun=max(0,this.stun-dt);
   if(gas)this.move=true;
+  const wait=this.move?waitAtRed(this,dt,gas):0,elapsed=dt-wait;
+  this.cool=max(0,this.cool-elapsed);this.stun=max(0,this.stun-elapsed);
   if(this.move){
-   this.chainTime=max(0,this.chainTime-dt);
+   this.signalWait+=wait;
+   this.chainTime=max(0,this.chainTime-elapsed);
    if(!this.chainTime)this.chain=0;
-   this.time-=dt;this.seconds+=dt;
+   this.time-=elapsed;this.seconds+=elapsed;
    if(this.time<=0){this.finished=true;this.emit('timeout');return}
   }
-  if(brake)this.boost=0;
+  if(brake){this.boost=0;if(!wait)this.kick=0}
+  this.kick=max(0,this.kick-elapsed);
+  this.pulling=!!(gas&&!brake&&this.kick&&!this.boost);
   this.boost=max(0,this.boost-dt);this.charge=min(1,this.charge+dt*this.v/460);
   let accel=brake?-this.brakes:this.boost?17:gas?(9.8+this.tune[0]*.85)*(this.setup?.launch??1)-this.v*.24:-3.9;
-  let top=this.maxSpeed+(this.boost?7:0);
+  if(this.pulling)accel+=7.8;
+  let top=this.maxSpeed+(this.boost?7:this.pulling?2.45:0);
   if(this.v>top)accel=min(accel,-6.8);
-  if(!this.stun)this.v=clamp(this.v+dt*(accel-.003*this.v*this.v-this.slope*5),0,max(this.v,top));
-  this.drive(dt,steer);
+  if(!this.stun||brake)this.v=clamp(this.v+dt*(accel-.003*this.v*this.v-this.slope*5),0,max(this.v,top));
+  this.drive(dt,steer,brake);
   if(this.maxi&&this.move)strain(this,dt);
   // Briefly crossing the mouth of a one-way street is harmless. Only
   // sustained riding against its direction suspends precision bonuses.
   this.against=this.wrong?this.against+(this.v>1?dt:0):0;
   this.blockedCredits=this.against>=2-1e-8;
   if(this.blockedCredits){this.chain=this.chainTime=0;this.corner=null}
-  if(this.move)this.traffic(dt,brake);
+  if(this.move){this.traffic(dt,brake);rideLine(this)}
   if(this.time<=0){this.finished=true;this.emit('timeout');return}
   const j=this.job;
   if(j?.kind==='turbo'&&j.progress<j.target){
    j.progress=this.boost>0?j.progress+this.odometer-j.last:0;
    j.last=this.odometer
   }
-  if(this.duo?.alt&&this.done===1&&(brake||this.v<5)&&dist(this,this.duo.alt)<STOP_RADIUS+4)this.swapDoors(true);
-  if(this.range<=STOP_RADIUS&&this.v<1.6&&(!gas||brake)){
+  // Braking for a corner beside the other customer is not a delivery.
+  const other=this.duo?.alt&&this.done===1&&dist(this,this.duo.alt)<=STOP_RADIUS;
+  if((this.range<=STOP_RADIUS||other)&&this.v<1.6&&(!gas||brake)){
    this.park+=dt;
    if(this.park>.27){
-    this.v=0;this.boost=0;
+    if(other)this.swapDoors(true);
+    this.v=0;this.kick=this.slide=this.boost=0;this.pulling=false;
     if(this.done===this.meet&&!inBay(this)){
      this.encounter=parking(this);this.emit('parking',this.encounter)
     }else this.deliver()
