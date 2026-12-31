@@ -215,6 +215,8 @@ h1{font:1.95rem/1.15 Race;letter-spacing:-.025em;margin:0}p{margin:8px 0 12px;li
 #speed.warn strong,#hud #speed.warn #speedbar{color:#ffae82;stroke:#ff8157}
 #nav.braking{background:#8c3022f7;border-color:#ff9761}
 #nav.braking #routeArrow{color:#ffdb78}
+#nav.onTarget{background:#0d4643f5;border-color:#76ffb5}
+#nav.onTarget #routeArrow{color:#76ffb5}
 #card .coins{color:#ffdc58;font:1.47rem Bar}
 #card .upgrade{min-height:74px;padding:12px 10px;display:grid;grid-template-columns:32px 1fr auto;gap:10px;line-height:1.05;background:#ffffff0b}
 #card .upgrade:not([disabled]){background:#2b5765;border-color:#50ccbd96}

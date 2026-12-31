@@ -90,3 +90,17 @@ ride.crashes=3;assert.equal(ride.rating(290,true),1)
 ride.crashes=2;assert.equal(ride.rating(290,true),2)
 ride.crashes=1;assert.equal(ride.rating(290,true),3)
 console.log('Tre al volo · zona, ordine, completato, calde, urti, centesimi, riserva (s)',stats)
+
+// A request only offsets one pothole or kerb. Preserve the raw count for
+// other modes, statistics and actual damage, even with three requests.
+ride.crashes=3;ride.minorHits=2
+assert.equal(ride.rating(290,0),1)
+assert.equal(ride.rating(290,3),2)
+assert.equal(ride.crashes,3)
+ride.crashes=2
+assert.equal(ride.rating(290,1),3)
+assert.equal(ride.rating(272,1),2)
+ride.minorHits=0
+assert.equal(ride.rating(290,1),2)
+ride.reset(0)
+assert.equal(ride.minorHits,0)

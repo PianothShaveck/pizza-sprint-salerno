@@ -159,6 +159,7 @@ export class Sound{
    for(let i=0;i<n;i++){const f=i%2?606:771;ping(f,f,.235,.085,.23*i,'triangle')}
    return
   }
+  if(k==='soft'){ping(112,60,.13,.14,0,'triangle');return}
   if(k==='bump'){this.burst(.31,720,.74);ping(145,30,.32,.55,0,'triangle');return}
   if(k==='turbo'){this.burst(.76,1630,.31);ping(98,480,.59,.22);return}
   if(k==='pass'||k==='dodge'||k==='curve'){

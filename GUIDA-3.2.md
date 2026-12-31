@@ -4,7 +4,7 @@
 
 ## Scegli tu la strada
 
-1. Dalla schermata iniziale scegli **Giro libero**. Scorri la mappa, avvicina due dita per allontanarti oppure cerca una via con la lente. Tocca l’asfalto. Sulle strade a doppio senso puoi girare la freccia prima di partire.
+1. Dalla schermata iniziale scegli **Giro libero**. Per vedere i dintorni, sposta la mappa, tocca **Luoghi** e scegli una categoria. Scorri la mappa, avvicina due dita per allontanarti oppure cerca una via con la lente. Tocca l’asfalto. Sulle strade a doppio senso puoi girare la freccia prima di partire.
 2. **Traffico** e **Persone** si possono spegnere separatamente, anche dalla pausa. Le preferenze valgono per i giri liberi. Qui puoi lasciare lo scooter fermo quanto vuoi. Niente ordini, buche, cantieri, incidenti fissi o spicchi da inseguire.
 3. Riapri la mappa. **Tappa GPS** indica la strada, **Teletrasporto** ti sposta subito sul tratto scelto. Riparti da fermo. Il salto non aggiunge chilometri, cartoline o turbo. Per riprendere la raccolta guida per almeno 18 m.
 4. All’estremità di una strada segui l’arco di ritorno. Se continui a dare gas lo scooter rallenta e si orienta per rientrare. Per girarti altrove fermati e usa l’inversione. Puoi scegliere un altro ramo a un bivio anche col GPS acceso.
@@ -39,6 +39,10 @@ In marcia scegli sulla mappa una meta ad almeno 80 m. Tocca il cronometro, poi *
 ## Cosa cambia il guadagno
 
 La base entra nel portafoglio a ogni porta. Mance e bonus arrivano con la terza pizza. Un urto riduce i bonus di manovra ancora nel bauletto. Sotto il 50% di qualità perdi il premio della richiesta e la base scende fino a zero al 20%. Nei turni normali due stelle richiedono almeno il 72% medio e al massimo due urti. Per tre servono il 91%, al massimo un urto e almeno una richiesta riuscita.
+
+Una richiesta riuscita compensa un solo urto lieve contro una buca o un bordo nel calcolo delle stelle. La qualità persa resta visibile sul conto. Se vedi una buca puoi schivarla per il bonus oppure rallentare a **30 km/h** o meno prima di attraversarla senza danni.
+
+Sui rettilinei vicino al cliente, la barra trasversale indica dove ti fermeresti frenando subito. Il navigatore mostra lo spazio di frenata stimato. La barra diventa verde se raggiungi la zona richiesta. Le curve e i cambi di pendenza possono spostare il punto di arresto.
 
 La **P blu** è gratis. Se la manchi, confronta sulle due scelte l’incasso a turno completo e la qualità. Salire a piedi richiede tempo e raffredda la pizza fuori dal bauletto. A volte la mancia persa supera il costo della sosta. Con una pattuglia vicina puoi fare una segnalazione e liberare il posto in tre secondi. Se senti la sirena dell’ambulanza, guarda il lato indicato e lascia spazio. Se sei già accostato, rallenta. Il passaggio riuscito ricarica parte del turbo.
 

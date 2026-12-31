@@ -1,3 +1,4 @@
+import {preciseStop} from './specialita.js'
 import {STOP_RADIUS} from './ordini.js'
 
 const {abs,min,max,sqrt,hypot,floor}=Math
@@ -98,4 +99,22 @@ export function inBay(p,bay=p.bay){
  if(!bay)return false
  const x=p.x-bay.x,z=p.z-bay.z
  return abs(x*bay.dx+z*bay.dz)<=bay.half+1e-8&&abs(z*bay.dx-x*bay.dz)<=bay.width+1e-8
+}
+
+
+// Prediction shared by the road marking and the instrument panel. A
+// forecast is only meaningful on a straight approach to the actual door.
+// The rider can still choose any route, including with navigation off.
+export function brakePreview(r){
+ if(!r.goal||r.hold||r.encounter||r.range>60||abs(r.steer)>.43)return null
+ const dx=Math.sin(r.heading),dz=-Math.cos(r.heading)
+ const u=r.goal.x-r.x,v=r.goal.z-r.z,along=u*dx+v*dz
+ if(along<0||abs(v*dx-u*dz)>STOP_RADIUS)return null
+ const distance=r.brakingDistance,remaining=along-distance
+ const target=preciseStop(r)||STOP_RADIUS
+ if(remaining>target+13||remaining< -target-6)return null
+ const x=r.x+dx*distance,z=r.z+dz*distance
+ const bay=inBay({x,z},r.bay)
+ const hit=hypot(x-r.goal.x,z-r.goal.z)<=target
+ return {x,z,distance,bay,hit,late:remaining<0&&!hit}
 }

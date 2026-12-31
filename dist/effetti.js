@@ -1,6 +1,4 @@
-import {inBay} from './sosta.js'
-import {preciseStop} from './specialita.js'
-import {STOP_RADIUS} from './ordini.js'
+import {brakePreview} from './sosta.js'
 import * as T from './three.module.js'
 import {clamp,cos,sin,rng} from './corsa.js'
 
@@ -138,26 +136,29 @@ export class Effects{
   }
   // Project the braking point onto the same rectangle used for payment.
   // Four green corners pin the target to the road, even when GPS is off.
-  if(r.goal&&r.range<53){
-   const bay=r.bay,d=r.brakingDistance;
-   const projected={x:r.x+dx*d,z:r.z+dz*d};
-   const parked=bay&&inBay(projected,bay);
-   const target=preciseStop(r)||STOP_RADIUS;
-   const remaining=(r.goal.x-projected.x)*dx+(r.goal.z-projected.z)*dz;
-   // A narrow tyre mark shows where a full brake now would end.
-   // Hide it on sharp turns, where a straight-line forecast misleads.
-   if(d>2.3&&Math.abs(r.steer)<.43&&remaining>=-target-4&&remaining<target+11){
-    const hits=Math.hypot(projected.x-r.goal.x,projected.z-r.goal.z)<=target;
-    const c=parked||hits?mint:remaining<0?red:gold;
+  const projected=brakePreview(r)
+  if(projected){
+   const {distance:d,bay:parked,hit,late}=projected,bay=r.bay
+   if(d>2.3){
+    const c=parked||hit?mint:late?red:gold
     const asphalt=r.net.streetAt(projected.x,projected.z).some(e=>{
      const x=projected.x-e.a.x,z=projected.z-e.a.z;
      const s=clamp(x*e.dx+z*e.dz,0,e.l);
      return Math.hypot(x-s*e.dx,z-s*e.dz)<e.w/2-.45
     });
-    if(asphalt)for(const outline of [true,false]){
-     const w=outline?.76:.67,half=outline?.23:.14,col=outline?ink:c;
-     ground(d-half,-w,col,.95);ground(d-half,w,col,.95);
-     ground(d+half,w,col,.95);ground(d+half,-w,col,.95)
+    if(asphalt){
+     // A short, tapered brake trace leads to the crossbar. Keep the
+     // ends visible either side of the rider at low speed.
+     for(const side of [-1,1]){
+      const w=side*.77,from=Math.max(1.7,d-5.3)
+      ground(from,side*.54,c,0);ground(from,side*.35,c,0)
+      ground(d-.26,w-side*.25,c,.58);ground(d-.26,w,c,.58)
+     }
+     for(const outline of [true,false]){
+      const w=outline?1.06:.96,half=outline?.38:.23,col=outline?ink:c
+      ground(d-half,-w,col,.97);ground(d-half,w,col,.97)
+      ground(d+half,w,col,.97);ground(d+half,-w,col,.97)
+     }
     }
    }
    if(parked){

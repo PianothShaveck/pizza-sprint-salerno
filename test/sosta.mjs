@@ -3,7 +3,7 @@ import {Ride,rng,field,streets,dist,STOP_RADIUS,zones,wrap,clamp,nearbyOrders} f
 import {Driver,load} from './driver.mjs'
 import {preventivo} from './pilota.mjs'
 import {itinerary} from '../dist/itinerari.js'
-import {inBay,parkingBay} from '../dist/sosta.js'
+import {brakePreview,inBay,parkingBay} from '../dist/sosta.js'
 import {Controls} from '../dist/comandi.js'
 const map=load('salerno'),net=streets(map),ground=field(load('relief')),r=new Ride(net,ground)
 let free
@@ -138,3 +138,19 @@ if(process.argv.includes('--esteso')){
  for(let zone=0;zone<zones.length;zone++)for(let i=1;i<=10;i++)park(zone,i,itinerary(net,zone,i))
 }
 console.log(links+' ingressi su asfalto, '+parked+' soste raggiunte, tutorial a 45/60/90 Hz, alternative e GPS OK')
+
+const approach={x:0,z:30,heading:0,steer:0,range:30,goal:{x:0,z:0},brakingDistance:15}
+assert(!brakePreview(approach).hit)
+approach.brakingDistance=20
+assert(brakePreview(approach).hit)
+approach.job={kind:'precision',target:6}
+assert(!brakePreview(approach).hit)
+approach.brakingDistance=26
+assert(brakePreview(approach).hit)
+approach.bay={x:0,z:5,dx:0,dz:-1,half:2,width:1}
+assert(brakePreview(approach).bay)
+assert(!brakePreview({...approach,steer:.6}))
+assert(!brakePreview({...approach,heading:Math.PI}))
+assert(!brakePreview({...approach,goal:null}))
+assert(!brakePreview({...approach,goal:{x:16,z:0}}))
+assert(brakePreview({...approach,brakingDistance:37}).late)

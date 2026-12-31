@@ -11,6 +11,9 @@ import {twoDoors,doubleJob} from './doppia.js';
 import {parkingBay,inBay} from './sosta.js';
 import {Crossings,trafficSeconds,waitAtRed} from './incroci.js';
 export {HANDOFF,STOP_RADIUS};
+export const POTHOLE_KMH=30;
+// Compare displayed km/h so that a visible 30 never costs an impact.
+export const softCrossing=v=>Math.round(v*3.6)<=POTHOLE_KMH;
 export const {min,max,sin,cos,hypot,abs,atan2,PI}=Math;
 export const clamp=(v,l,h)=>max(l,min(h,v)),mix=(a,b,t)=>a+(b-a)*t,wrap=a=>atan2(sin(a),cos(a)),dist=(a,b)=>hypot(a.x-b.x,a.z-b.z);
 export function rng(seed){return ()=>((seed=(Math.imul(seed,1664525)+1013904223)|0)>>>0)/4294967296}
@@ -150,7 +153,7 @@ export class Ride{
   this.lastPass=null;this.lastSteer=-Infinity;
   this.pending=this.payout=this.stopsClose=this.maxiSafe=this.stopsHot=0;
   this.bundle=!free&&bundle?{...bundle,hot:0,grades:[]}:null;
-  Object.assign(this,{finished:false,maxi:null,zone:id,free,done:0,money:0,pts:0,odometer:0,seconds:0,signalWait:0,move:false,cool:0,stun:0,park:0,hold:0,roll:0,v:0,steer:0,lean:0,cars:[],crashes:0,fares:0,tips:0,fees:0,encounter:null,bill:null,bonus:0,bag:0,chain:0,passes:0,charge:1,boost:0,events:[],cell:null,prevWorld:null,waypoint:null,trail:[],hint:null,expired:0,bruises:0,drift:0});
+  Object.assign(this,{finished:false,maxi:null,zone:id,free,done:0,money:0,pts:0,odometer:0,seconds:0,signalWait:0,move:false,cool:0,stun:0,park:0,hold:0,roll:0,v:0,steer:0,lean:0,cars:[],crashes:0,fares:0,tips:0,fees:0,encounter:null,bill:null,bonus:0,bag:0,chain:0,passes:0,charge:1,boost:0,events:[],cell:null,prevWorld:null,waypoint:null,trail:[],hint:null,expired:0,minorHits:0,drift:0});
   this.sinceWarp=0;
   this.trios=0;this.chainLimit=7;this.chainTime=this.bestChain=this.dodges=this.curves=0;
   this.draft=this.draftGap=this.draftSide=this.drafts=this.against=0;
@@ -513,6 +516,8 @@ export class Ride{
  }
  impact(value,kind){
   if(this.cool>0)return;
+  const before=this.quality
+  if(kind==='buca'||kind==='curb')this.minorHits++
   this.kick=this.slide=0;this.pulling=false;
   this.chainTime=0;this.corner=null;this.lastPass=null;this.lastSteer=-Infinity;
   this.cool=1.05;this.damage+=value*(1-.2*this.tune[3])*(this.setup?.damage??1);this.crashes++;this.chain=0;this.boost=0;
@@ -523,7 +528,7 @@ export class Ride{
   this.v*=1-loss*impactScale(this);
   const lossCents=this.free?0:Math.ceil(this.looseBonus/20)*5;
   this.bag-=lossCents;
-  this.stun=.16*impactScale(this);this.emit(kind,{delay,lossCents})
+  this.stun=.16*impactScale(this);this.emit(kind,{delay,lossCents,loss:Math.max(0,before-this.quality)})
  }
  get turboReady(){
   return this.charge>=.99&&!this.boost&&!this.hold&&!this.encounter&&!this.finished
@@ -979,9 +984,16 @@ export class Ride{
    if(abs(gap)<l&&abs(side)<w){
     if(!q.contact){
      q.contact=q.hit=q.spent=true;
-     this.impact(q.kind==='buca'?9:q.kind==='lavori'?14:22,q.kind)
+     // A rider boxed in by traffic can feather the brake and roll
+     // through. Sample once at contact, including when leaving a stop.
+     if(q.kind==='buca'){
+      q.soft=softCrossing(this.v)
+      if(q.soft){
+       if(this.v>1.3)this.emit('suspension')
+      }else this.impact(clamp(Math.round((this.v*3.6-POTHOLE_KMH)*.42),2,9),q.kind)
+     }else this.impact(q.kind==='lavori'?14:22,q.kind)
     }
-    if(q.kind!=='buca'||this.v>5)this.deflect(q,side,w,dt)
+    if(q.kind!=='buca'||!q.soft&&this.v>5)this.deflect(q,side,w,dt)
    }else if(abs(gap)>l+4||abs(side)>w+1.5)q.contact=q.hit=false;
    this.precision(q,abs(align)>.77?'dodge':null,align>0?gap:-gap,side,w,l,dt)
   }
@@ -1189,10 +1201,16 @@ export class Ride{
   const skill=dropSkill(this);if(skill)bill.skill=skill;
   this.emit('drop',bill);return true
  }
+ // A satisfied request can offset one minor mistake per shift. It
+ // never restores heat, money or time, or changes the actual crash log.
+ ratedHits(request=this.jobsWon){
+  return this.crashes-(request&&this.minorHits>0?1:0)
+ }
  // Parking alternatives and the final scoreboard use the same thresholds.
  rating(points,request,hot=this.bundle?.hot){
   if(this.bundle)return hot===3?3:hot>=2?2:1;
-  return points>=273&&this.crashes<=1&&request?3:points>=216&&this.crashes<=2?2:1
+  const hits=this.ratedHits(request)
+  return points>=273&&hits<=1&&request?3:points>=216&&hits<=2?2:1
  }
  get stars(){return this.done<3?0:this.rating(this.pts,this.jobsWon)}
 }

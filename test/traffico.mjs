@@ -34,6 +34,27 @@ function pass(car,lane=-.9){
   for(let i=-20;i<=8;i++)sample(car,i/2,i<-13?0:lane,{steer:i===-13&&lane!==0})
 }
 
+// Crossing a pothole slowly is a deliberate alternative to a swerve.
+// It cannot earn a dodge or throw the rider into a neighbouring lane.
+for(const [kmh,damage] of [[5,0],[30,0],[30.4,0],[31,2],[40,4],[62,9]]){
+ fixture()
+ const hole={...position(20,1),kind:'buca'}
+ r.events=[hole]
+ sample(hole,-1,1,{v:kmh/3.6})
+ assert.equal(r.damage,damage)
+ assert.equal(r.crashes,Number(damage>0))
+ if(!damage)assert(Math.hypot(r.x-hole.x,r.z-hole.z)<1.001)
+ else assert.equal(events.find(e=>e.name==='buca').payload.loss,damage)
+ sample(hole,0,1,{v:17})
+ assert.equal(r.damage,damage,'Misura una volta sola')
+ assert.equal(r.dodges,0)
+ assert.equal(r.bag,0)
+}
+fixture()
+const gate={...position(18,1),kind:'lavori'}
+r.events=[gate]
+sample(gate,0,1,{v:4})
+assert.equal(r.crashes,1)
 // The previous implementation rewarded a pass even 113 m down another road.
 fixture()
 let car=vehicle()
