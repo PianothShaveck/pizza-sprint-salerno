@@ -133,6 +133,129 @@ export function monumenti(){
     box(0,55.55,0,1.1,.14,.15,0x513a2b);
     done('Campanile del Duomo',lon,lat,5.5,angle)
   }
+  // The axis and corner positions follow OSM ways 1572255916/7. In this
+  // frame +X points along the nave, +Z towards Via Roberto il Guiscardo.
+  function duomo(){
+    const travertine=0xf5dfb9,plaster=0xf0cd91,tufa=0xcb9b6b,brick=0xa6644b;
+    const bronze=0x304741,glass=0x354854,deep=0x483a39,roof=0xbf6445;
+    const cornice=(x,y,z,w,c=travertine)=>box(x,y,z,w,.29,.47,c);
+    function opening(x,z,r,spring,top){
+      const rim=(i,R,v)=>[x+R*cos(i*P/14),spring+R*sin(i*P/14),z+v];
+      for(let j=0;j<14;j++){
+        const a=rim(j,r,0),b=rim(j+1,r,0);
+        quad(a,b,[b[0],top,z],[a[0],top,z],plaster);
+        quad(a,b,rim(j+1,r,-1.34),rim(j,r,-1.34),tufa);
+        quad(rim(j,r,.04),rim(j+1,r,.04),rim(j+1,r+.32,.04),rim(j,r+.32,.04),j%2?travertine:0xeacb9e)
+      }
+    }
+    // Broad pale portal with a real opening through to the courtyard.
+    local(0,0,P/2);
+    for(const s of [-1,1]){
+      box(s*9.97,-4,-2.62,14.95,15.54,3.04,plaster);
+      box(s*9.97,-3,-1.12,14.96,4.27,.23,tufa);
+      for(let j=0;j<3;j++){
+        const x=s*(6.37+j*4.29);
+        arch(x,2.4,-1.056,1.72,3.41,glass,travertine,.16);
+        rect(x,2.39,-1.026,.105,3.29,tufa);
+        cornice(x,2.16,-1.11,2.28);
+        rect(x,8.48,-1.05,1.63,1.25,deep);
+        for(let l=-1;l<=1;l++)rect(x+l*.41,8.48,-1.02,.083,1.25,tufa)
+      }
+      for(const x of [3.38,4.21,16.91]){
+        box(s*x,.18,-1.04,.59,10.89,.48,travertine);
+        box(s*x,10.41,-1.02,.88,.52,.73,tufa);
+        box(s*x,.04,-1.02,.91,1.29,.71,travertine)
+      }
+      // Stone lions at the foot of the entrance.
+      const x=s*2.83;
+      box(x,.15,-.21,.91,1.25,1.72,tufa);
+      box(x,1.32,-.21,1,.2,1.89,travertine);
+      box(x,1.57,-.25,.57,.53,1.23,0xe4c293);
+      tube(x,1.66,.22,.33,.41,.58,8,0xcca478);
+      tube(x,2.16,.31,.36,.25,.36,8,travertine);
+      box(x,2.14,.63,.36,.19,.2,travertine);
+      for(const k of [-1,1]){
+        box(x+k*.194,1.49,.47,.16,.28,.49,travertine);
+        box(x+k*.135,2.32,.601,.062,.047,.048,deep)
+      }
+    }
+    for(let i=0;i<8;i++)box(0,-1.52,1.08-i*.29,4.89,1.52+i*.185,.31,0xecd2ab);
+    box(0,-2.1,-2.67,5.04,3.41,3.4,travertine);
+    opening(0,-1.09,2.51,5.28,11.44);
+    cornice(0,11.32,-1.13,35.06);cornice(0,11.69,-1.19,35.27);
+    rect(0,8.5,-1.015,4.8,1.68,travertine);
+    for(let j=-1;j<=1;j++)rect(0,9.24+j*.31,-.993,3.35-.44*Math.abs(j),.071,0x987655);
+    tri([-5.3,11.96,-1.14],[0,15.42,-1.14],[5.3,11.96,-1.14],plaster);
+    for(const s of [-1,1])quad([s*5.45,11.86,-1.05],[0,15.37,-1.05],[0,15.81,-1.05],[s*5.45,12.27,-1.05],travertine);
+    box(0,15.4,-1.46,.17,1.99,.18,bronze);box(0,16.52,-1.46,1.23,.16,.18,bronze);
+
+    // The atrium, its arcades and the bronze doors at the far end.
+    local(0,0);
+    box(19.45,-2.42,0,31.12,3.73,25.98,0xe3c7a2);
+    box(19.45,-4,-15.31,31.12,14.13,5.13,plaster);
+    box(19.45,-4,15.62,31.12,14.13,5.67,plaster);
+    box(15.71,-4,21.69,21.82,13.43,7.46,0xd3a571);
+    for(const s of [-1,1]){
+      local(19.49,0,s===1?P:0);
+      for(let j=0;j<7;j++){
+        const x=-13.26+j*4.42;
+        if(j<6)opening(x+2.21,-10.52,2.14,4.25,7.23);
+        tube(x,1.28,-10.52,.265,.205,3.03,7,travertine);
+        box(x,4.12,-10.52,.65,.25,.65,tufa)
+      }
+      cornice(0,7.15,-10.52,27.32);
+    }
+    local(0,0);
+    tube(19.3,1.32,0,2.03,2.12,.41,14,tufa);tube(19.3,1.73,0,1.94,1.94,.04,14,0x5ca7a9);
+    tube(19.3,1.76,0,.32,.24,1.02,8,travertine);tube(19.3,2.78,0,.32,.96,.29,10,travertine);
+
+    // The aisle facing the street, pitched roofs and three east apses.
+    local(0,0);
+    box(71.64,-5,.82,73.43,18.3,38.94,0xdaa979);
+    box(71.64,12.85,.82,73.43,8.58,18.2,0xeac28f);
+    for(const s of [-1,1]){
+      const p=(u,v,h)=>[u,h,.82+v*s];
+      quad(p(34.56,0,25.54),p(108.76,0,25.54),p(108.76,9.44,21.4),p(34.56,9.44,21.4),s>0?roof:0x9e5941);
+      quad(p(34.56,9.06,16.6),p(108.76,9.06,16.6),p(108.76,19.87,13.26),p(34.56,19.87,13.26),s>0?0xcf7550:brick);
+    }
+    for(const u of [34.94,108.32]){
+      tri([u,21.4,-8.28],[u,25.5,.82],[u,21.4,9.92],tufa);
+      for(const s of [-1,1])tri([u,13.21,.82+s*9.09],[u,16.58,.82+s*9.09],[u,13.21,.82+s*19.48],plaster)
+    }
+    for(const [z,r,x] of [[-13.25,4.87,108.58],[.9,7.77,109.48],[14.09,5.75,107.32]]){
+      const h=r>6?16.8:12.08;
+      tube(x,-5,z,r,r,5+h,14,tufa);tube(x,h,z,r+.29,r+.29,.3,14,travertine);
+      tube(x,h+.3,z,r+.37,0,2.4,14,roof)
+    }
+    for(const s of [-1,1]){
+      local(71.65,.82,s>0?0:P);
+      cornice(0,13.08,19.47,73.51);
+      for(let j=0;j<10;j++){
+        const x=-32.7+j*7.26;
+        arch(x,5.94,19.506,1.61,4.11,glass,tufa,.17);
+        rect(x,5.91,19.54,.085,3.71,travertine);
+        arch(x,17.4,9.14,1.73,2.94,glass,travertine,.17);
+        box(x-3.52,-4,19.47,.72,16.95,.49,tufa);
+        box(x-3.52,11.96,19.47,.9,.42,.71,travertine)
+      }
+    }
+    local(15.71,25.44);
+    cornice(0,9.19,0,21.98);
+    for(let i=-2;i<=2;i++){
+      const x=i*4;
+      arch(x,-2.77,.04,2.53,6.45,deep,travertine,.23);
+      arch(x,4.85,.04,1.23,2.79,glass,travertine,.13);
+      rect(x,-2.77,.071,.18,5.41,bronze)
+    }
+    local(34.84,.82,P/2);
+    for(const s of [-1,0,1]){
+      const x=s*7.82;
+      arch(x,1.32,.025,s?3.1:4.7,s?5.25:7.24,bronze,travertine,.36);
+      for(let i=-1;i<=1;i++)for(let j=0;j<4;j++)rect(x+i*.82,1.76+j*.91,.06,.71,.76,0x587065);
+    }
+    arch(0,12.93,.028,5.22,6.3,glass,travertine,.3);
+    done('Duomo di Salerno',14.76-44.9/84450,40.67+1137.1/111050,121,.276)
+  }
   function verdi(lon,lat,angle){
     const stucco=0xf0ac86,trim=0xffd0a6,base=0xaa8372,shade=0xbd7859,glass=0x46586a,entry=0x352e30;
     function medallion(x,y,z){
@@ -713,6 +836,7 @@ export function monumenti(){
   crescent();
   verdi(14.7523574,40.6787978,.105);
   campanile(14.7597478,40.679964,.261);
+  duomo();
   castle();
   forte();
   stadio();

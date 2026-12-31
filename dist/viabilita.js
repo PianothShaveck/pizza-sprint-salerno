@@ -1,11 +1,16 @@
 // The OSM import retains motorways, private driveways and disconnected roads
 // as scenery. Render the *same* network as the physics and the radar. Some
 // OSM ways cross the boundary, so counting complete ways alone is not enough.
-const pointKey=(x,z)=>Math.round(x*10)*1e6+Math.round(z*10);
+export const pointKey=(x,z)=>Math.round(x*10)*1e6+Math.round(z*10);
 export function roadSections({points,edges,roads}){
  const counts=new Uint32Array(roads.length),nodes=new Map();
  for(let i=0;i<points.length;i++)nodes.set(pointKey(...points[i]),i);
- for(let [, ,i] of edges)counts[i]++;
+ const degree=new Uint8Array(points.length),width=new Float32Array(points.length),junctions=new Map();
+ for(let [a,b,i] of edges){
+  counts[i]++;degree[a]++;degree[b]++;
+  width[a]=Math.max(width[a],roads[i][1]);width[b]=Math.max(width[b],roads[i][1])
+ }
+ for(let i=0;i<points.length;i++)if(degree[i]>=3)junctions.set(pointKey(...points[i]),.5*width[i]+.23);
  const partial=new Map(),open=[],closed=[],gates=[];
  for(let i=0;i<roads.length;i++){
   const road=roads[i];
@@ -45,5 +50,5 @@ export function roadSections({points,edges,roads}){
    }
   }
  }
- return {open,closed,gates}
+ return {open,closed,gates,junctions}
 }

@@ -2,11 +2,15 @@ import * as T from './three.module.js'
 import {rng,cos,sin,PI,min,max,abs,hypot,atan2,clamp,dist} from './corsa.js'
 import {Batch,facade,boat,palm,tela,texture} from './forme.js'
 import {monumenti} from './monumenti.js'
-import {roadSections} from './viabilita.js'
+import {roadSections,pointKey} from './viabilita.js'
 import {Illuminations} from './luci.js'
 import {Pedestrians} from './passeggio.js'
+import {water,mainland} from './golfo.js'
 const tile=128,F=Math.floor,K=(i,j)=>i+j*400;
 const skip=new Set([93219444,104213919,398179921,670934102,274364814,274913998,1483059609,672183803,124048428,51014450,619260920,619260921,619260922]);
+// Keep the cathedral's surveyed walls for camera clearance, but replace
+// the two generic apartment blocks with the nave and the cloister.
+const cathedral=new Set([1572255916,1572255917]);
 const muro=[0xffdca1,0xf6ab80,0xffefdb,0xf1ba90,0xfbddb9,0xf9eac9,0xf4c888,0xfff0cc,0xf7b7a0,0xf3dbba,0xe5c09b,0xf6e6c6];
 
 const marconi=[0xe4f0e2,0xf4eece,0xfffcf4,0xe7916d,0xffe6c1,0xeee6d4,0xc0e1e4,0xf8c66c];
@@ -44,6 +48,20 @@ function paving(){
  c.fillStyle='#fff1d923';c.fillRect(1,1,3,.6);c.fillRect(5,5,3,.6);
  return c.canvas
 }
+function distantWall(){
+ const c=tela(128,256),random=rng(4811);
+ c.fillStyle='#fdffff';c.fillRect(0,0,128,256);
+ for(let j=0;j<8;j++){
+  c.fillStyle='#e7edef';c.fillRect(0,j*32+28,128,4);
+  for(let i=0;i<4;i++){
+   c.fillStyle=random()>.37?'#b4c5d2':'#cddee7';
+   c.fillRect(i*32+7,j*32+6,17,18);
+   c.fillStyle='#96adba';c.fillRect(i*32+4,j*32+22,23,3)
+  }
+ }
+ c.fillStyle='#a1b3ac';c.fillRect(0,254,128,2);
+ const map=texture(c,true);map.wrapT=T.ClampToEdgeWrapping;return map
+}
 function nearWay(x,z,roads){
  let best=999,r,angle;
  for(let w of roads){let [d,a]=atLine(x,z,w[4]);if(d-w[1]*.5<best){r=w;best=d-w[1]*.5;angle=a}}
@@ -63,7 +81,7 @@ export class City{
   // Short portions of a long way are drawn only on the cells it crosses.
   // Keep the original available in map.roads for routing and minimap display.
   const indexLine=(kind,r,slot,margin)=>{
-   let p=r[slot],last=new Map();
+   let p=r[slot],last=new Map(),length=0;
    for(let i=2;i<p.length;i+=2){
     let x0=p[i-2],z0=p[i-1],x1=p[i],z1=p[i+1];
     let x=F((min(x0,x1)-margin)/tile),X=F((max(x0,x1)+margin)/tile);
@@ -73,13 +91,18 @@ export class City{
      let entry=last.get(cell);
      if(!entry||entry.end!==i-2){
       let branch=r.slice();branch[slot]=[x0,z0];
+      branch.startS=length;branch.firstIndex=i-2;
       cell[kind].push(branch);entry={p:branch[slot],end:i};last.set(cell,entry)
      }
      entry.p.push(x1,z1);entry.end=i
     }
+    length+=hypot(x1-x0,z1-z0)
    }
   };
-  const {open,closed,gates}=roadSections(map);
+  const {open,closed,gates,junctions}=roadSections(map);
+  this.junctions=junctions;
+  this.markings=new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true,transparent:true,
+   depthWrite:false,opacity:.76,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,forceSinglePass:true});
   this.illuminations=new Illuminations(open,(x,z)=>this.cell(F(x/tile),F(z/tile)),Y);
   for(let r of closed)indexLine('closed',r,4,14);
   for(let r of open){
@@ -90,7 +113,7 @@ export class City{
   for(let l of map.land)index('areas',l,l[1],2);
   for(let [id,h,p] of map.buildings){
    index('shadows',[id,h,p],p,22);
-   if(!skip.has(id))this.cell(F(p[0]/tile),F(p[1]/tile)).build.push([id,h,p])
+   if(!skip.has(id)&&!cathedral.has(id))this.cell(F(p[0]/tile),F(p[1]/tile)).build.push([id,h,p])
   }
   for(let p of map.cross)index('cross',p,p,9);
   let seed=rng(515);
@@ -232,7 +255,10 @@ export class City{
   }
   this.illuminations.light(dusk);
   this.mountains.color.set(dusk?0xe4b0ba:0xffffff);
-  this.offshore.color.set(dusk?0x946892:0x58aaca);
+  this.markings.color.set(dusk?0xe8beb2:0xffffff);
+  if(this.pending)this.pending.g.material.color.set(dusk?0xd89ba4:0xffffff);
+  this.offshore.userData.light(dusk);
+  this.mainland.material.color.set(dusk?0xc09494:0x9abdb9);
   this.distant.color.set(dusk?0xffbeac:0xffffff);
   for(let m of this.live.values()){
    m.children[0].material.color.set(dusk?0xd89ba4:0xffffff);
@@ -274,7 +300,7 @@ export class City{
   this.scene.add(b.mesh(),face.mesh(new T.MeshBasicMaterial({map:texture(c)})))
  }
  backdrop(){
-  let hills=new Map,Y=this.Y,grid=this.cpu?168:126,sea=new Batch(),seed=rng(528);
+  let hills=new Map,Y=this.Y,grid=this.cpu?168:126,seed=rng(528);
   for(let x=-9200;x<13400;x+=grid)for(let z=-10500;z<8200;z+=grid){
    let a=Y(x,z),d=Y(x+grid,z),e=Y(x+grid,z+grid),f=Y(x,z+grid);
    if(max(a,d,e,f)<6)continue;
@@ -286,8 +312,8 @@ export class City{
   }
   let terrain=this.mountains=new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true,fog:false});
   for(let b of hills.values())this.scene.add(b.mesh(terrain));
-  this.offshore=new T.MeshBasicMaterial({color:0x58aaca,side:T.DoubleSide,fog:false});
-  sea.quad([-16000,-2,18500],[20000,-2,18500],[20000,-2,-13000],[-16000,-2,-13000],0xffffff);this.scene.add(sea.mesh(this.offshore));
+  this.offshore=water();this.scene.add(this.offshore);
+  this.mainland=mainland(this.map.coast);this.scene.add(this.mainland);
   let boats=new Batch();
   for(let i=0;i<55;i++){
    let x=-620+seed()*4500,z=-836+max(0,x+130)*.425+max(0,x-1250)*.35+seed()*200+80;
@@ -296,7 +322,7 @@ export class City{
    if(this.noWater(x,z))continue;
    boat(boats,x,max(1.05,Y(x,z)),z,i<4?1.55+i*.21:.76+seed()*1.45)
   }
-  this.scene.add(boats.mesh());
+  this.boats=boats.mesh();this.scene.add(this.boats);
   // Moorings and two passenger boats on the waterfront, separated by basin.
   const ferries=new Batch();
   for(let [x,z,a] of [[610,-395,.18],[-506,-523,-.33]]){
@@ -319,8 +345,10 @@ export class City{
   // facades when a tile streams in. No camera-coordinate cut across town.
   const chunks=new Map();
   for(const [id,h,p] of this.map.buildings){
-   if(skip.has(id)||p.length>24||id%(this.cpu?11:6)!==0)continue;
+   if(skip.has(id)||cathedral.has(id)||p.length>24)continue;
    const y=Y(p[0],p[1]);
+   const shore=y<28&&p[1]>max(-1050,p[0]*.63-1410);
+   if(id%(this.cpu?11:shore?4:6)!==0)continue;
    if(h<5&&y<37||h<2||y>260)continue;
    let x=0,z=0;
    for(let j=0;j<p.length;j+=2){x+=p[j];z+=p[j+1]}
@@ -328,21 +356,27 @@ export class City{
    const key=K(F(x/1680),F(z/1680));
    if(!chunks.has(key))chunks.set(key,new Batch());
    const b=chunks.get(key),top=Y(x,z)+3.35*h-1.6;
+   const bottom=min(0,top-3.35*h-22);
    const pos=(j,v)=>[x*.16+p[j]*.84,v,z*.16+p[j+1]*.84];
    for(let j=0;j<p.length;j+=2){
     const k=(j+2)%p.length;
-    const col=[0x9db6c0,0xb7c9c7,0xb6b8ad,0xd1c4af][(id+j/2)%4];
-    b.quad(pos(j,top-3.35*h-22),pos(k,top-3.35*h-22),pos(k,top),pos(j,top),col);
-    b.tri(pos(j,top),pos(k,top),[x,top,z],0xb79c8b);
+    const col=[0xa6c0cb,0xc0d2cf,0xc2cac3,0xd7d5c8][(id+j/2)%4];
+    const repeat=max(1,Math.round(hypot(p[k]-p[j],p[k+1]-p[j+1])*.212))*.25;
+    b.quad(pos(j,bottom),pos(k,bottom),pos(k,top),pos(j,top),col,repeat,(top-bottom)/26.8,0,(bottom-top+3.35*h)/26.8);
+    b.tri(pos(j,top),pos(k,top),[x,top,z],0xbea798,[0,0,0,0,0,0]);
    }
   }
-  this.distant=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,fog:false});
+  this.distant=new T.MeshBasicMaterial({vertexColors:true,map:distantWall(),side:T.DoubleSide,fog:false});
   for(const b of chunks.values())this.scene.add(b.mesh(this.distant))
  }
  noWater(x,z){if(!this.test)this.test=tela(2);return !this.test.isPointInPath(this.coast,x,z)}
  ground(t,quality){
   let x=t.i*tile,z=t.j*tile,size=quality===2?(this.cpu?768:1024):quality?448:192,scale=size/tile,c=tela(size);
   const R=rng(K(t.i,t.j)*741);
+  // Raster lines alone are narrower than a texel at street level. A single
+  // batch sharpens the nearest paint without enlarging the terrain maps.
+  const paint=quality===2&&!this.cpu?new Batch():null;
+  const stones=quality===2?c.createPattern(this.paving,'repeat'):null;
   c.scale(scale,scale);c.translate(-x,-z);c.fillStyle=this.Y(x+64,z+64)>47?'#91b377':'#dac8a6';c.fillRect(x,z,tile,tile);
   for(let [i,p] of t.areas){linea(p,c);c.fillStyle=['','#82b964','#ffda9d','#55b2cd','#c4b8ac'][i];c.fill()}
   const centro=x<890&&x>-950&&z<-310&&z>-1450;
@@ -399,7 +433,7 @@ export class City{
      if(len<.2)continue;
      c.save();c.translate(p[i-2],p[i-1]);c.rotate(atan2(dz,dx));
      c.save();c.scale(.135,.13);
-     c.fillStyle=c.createPattern(this.paving,'repeat');
+     c.fillStyle=stones;
      c.fillRect(0,-v/.13,len/.135,v*2/.13);c.restore();
      c.fillStyle=old?'#cfbda699':'#47485545';
      for(let dir of [-1,1])c.fillRect(0,(v-.3)*dir,len,.19);
@@ -410,31 +444,62 @@ export class City{
   }
   if(quality){
    c.lineCap='butt';
-   for(let [name,w,one,major,p] of roads){
+   for(let road of roads){
+    const [name,w,one,major,p]=road;
     if(w<5)continue;
     let lungo=name.startsWith('Lungomare'),roma=name==='Via Roma',centred=!one||w>7.5;
-    if(centred||lungo&&w>=6.8){
+    const divided=centred||lungo&&w>=6.8;
+    let distance=road.startS;
+    if(divided){
+     if(paint)c.globalAlpha=.38;
+     c.lineDashOffset=distance;
      c.setLineDash(centred?[2.9,3.8]:[1.9,4.1]);stroke(p,.14,centred?'#ebe2d3':'#d7d4caac');c.setLineDash([])
+     c.globalAlpha=1;c.lineDashOffset=0
     }
     for(let i=2;i<p.length;i+=2){
      let dx=p[i]-p[i-2],dz=p[i+1]-p[i-1],len=hypot(dx,dz);
      if(len<.1)continue;
+     const x0=p[i-2],z0=p[i-1],ux=dx/len,uz=dz/len;
+     const from=this.junctions.get(pointKey(x0,z0))||0,to=len-(this.junctions.get(pointKey(p[i],p[i+1]))||0);
+     const owned=u=>F((x0+ux*u)/tile)===t.i&&F((z0+uz*u)/tile)===t.j;
+     const pt=(u,v)=>{
+      const X=x0+ux*u-uz*v,Z=z0+uz*u+ux*v;
+      return [X,this.Y(X,Z)+.017,Z]
+     };
+     const stripe=(a,b,v,width,col)=>{
+      if(b<=a||!owned((a+b)*.5))return;
+      const l=v-width*.5,h=v+width*.5;
+      paint.quad(pt(a,l),pt(a,h),pt(b,h),pt(b,l),col)
+     };
+     if(paint&&divided){
+      const on=centred?2.9:1.9,period=centred?6.7:6;
+      for(let u=-(distance%period);u<len;u+=period)stripe(max(from,u),min(to,u+on),0,.136,0xe9e0ca)
+     }
+     distance+=len;
      c.save();c.translate(p[i-2],p[i-1]);c.rotate(atan2(dz,dx));
-     c.fillStyle='#fbf4e3df';
      for(let dir of [-1,1]){
-      c.fillRect(0,(w*.5-.34)*dir,len,.125);
+      const edge=(w*.5-.34)*dir;
+      if(to<=from)continue;
+      c.fillStyle=paint?'#fbf4e355':'#fbf4e3df';
+      c.fillRect(from,edge-.0625,to-from,.125);
+      if(paint)for(let u=from;u<to;u+=3)stripe(u,min(to,u+3),edge,.124,0xfff4df);
       if(quality===2){
-       c.fillStyle='#35334436';c.fillRect(0,dir*(w*.5-.04),len,-dir*.21);
-       c.fillStyle='#fbf4e3df'
+       c.fillStyle='#35334436';c.fillRect(from,dir*(w*.5-.04),to-from,-dir*.21)
       }
      }
      if(len>10&&major&&one){
       c.fillStyle='#252b3a19';
       for(let d of [-1,1])for(let f of [-1,1])c.fillRect(0,d*w*.23+f*.62,len,.27);
-      if((i%8===0||len>38)&&!roma){
-       c.fillStyle='#eee6d4';
+      if(((i+road.firstIndex)%8===0||len>38)&&!roma&&to-from>7){
+       c.fillStyle=paint?'#eee6d44a':'#eee6d4';
+       const u=max(3,from+.5);
        for(let d of [-1,1]){
-        let y=d*w*.25;c.fillRect(3,y-.11,2,.22);c.beginPath();c.moveTo(4.5,y-.56);c.lineTo(5.96,y);c.lineTo(4.5,y+.56);c.fill()
+        const y=d*w*.25;
+        c.fillRect(u,y-.10,1.58,.2);c.beginPath();c.moveTo(u+1.5,y-.48);c.lineTo(u+2.74,y);c.lineTo(u+1.5,y+.48);c.fill();
+        if(paint&&owned(u+1.35)){
+         paint.quad(pt(u,y-.1),pt(u,y+.1),pt(u+1.5,y+.1),pt(u+1.5,y-.1),0xf5ebd7);
+         paint.tri(pt(u+1.5,y-.48),pt(u+1.5,y+.48),pt(u+2.74,y),0xf5ebd7)
+        }
        }
       }
      }
@@ -470,12 +535,20 @@ export class City{
   let n=quality===2?32:quality===1?16:8,g=new T.PlaneGeometry(tile,tile,n,n);g.rotateX(-PI/2);g.translate(x+64,0,z+64);
   let attr=g.attributes.position;
   for(let i=0;i<attr.count;i++)attr.setY(i,this.Y(attr.getX(i),attr.getZ(i)));
-  let mat=new T.MeshBasicMaterial({map:texture(c),side:T.DoubleSide,color:this.dusk?0xd89ba4:0xffffff}),mesh=new T.Mesh(g,mat);mesh.userData.unique=true;return mesh
+  let mat=new T.MeshBasicMaterial({map:texture(c),side:T.DoubleSide,color:this.dusk?0xd89ba4:0xffffff}),mesh=new T.Mesh(g,mat);
+  if(paint?.p.length){
+   const lines=paint.mesh(this.markings);lines.renderOrder=-3;mesh.add(lines)
+  }
+  mesh.userData.unique=true;return mesh
  }
- buildTile(t,q,ready=null){
+ // Streaming may suspend between buildings and street fixtures. The old
+ // tile stays live until all of the new meshes can be installed together.
+ *buildTile(t,q,ready=null){
+  let until=ready?performance.now()+1.8:Infinity;
   let group=new T.Group(),b=new Batch(),walls=new Batch(),doors=new Batch(),Y=this.Y;
   group.add(ready||this.ground(t,q));
   for(let [id,h,p] of t.build){
+   if(ready&&performance.now()>=until){yield;until=performance.now()+1.8}
    const random=rng(id),x0=p[0],z0=p[1],classic=x0<960&&z0<-420&&z0>-1650;
    const seafront=classic&&z0>-970&&z0<x0*.41-730;
    const beach=x0>1760&&z0>x0*.66-1475;
@@ -582,6 +655,7 @@ export class City{
    }
   }
   if(q)for(let [x,z,a,type,side,seed] of t.deco){
+   if(ready&&performance.now()>=until){yield;until=performance.now()+1.8}
    let r=rng(seed),y=Y(x,z),dx=sin(a)*side,dz=-cos(a)*side;
    if(type===0){
     if(q===2||!this.cpu)palm(b,x,y,z,4.35+r()*3.05,r,q===2);
@@ -729,6 +803,7 @@ export class City{
     b.tri([X-.072*cos(a),y+2.87,Z-.072*sin(a)],[X-.072*cos(a)+.21*sin(a),y+2.44,Z-.072*sin(a)-.21*cos(a)],[X-.072*cos(a)-.21*sin(a),y+2.44,Z-.072*sin(a)+.21*cos(a)],0xf7fbf9)
    }
   }
+  if(ready&&performance.now()>=until-.6)yield;
   if(b.p.length)group.add(b.mesh());
   if(walls.p.length)group.add(walls.mesh(this.wall));
   if(doors.p.length)group.add(doors.mesh(this.shops));
@@ -744,6 +819,22 @@ export class City{
   if(m.userData.crowd)this.crowds.delete(m.userData.crowd);
   m.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.userData.unique){o.material.map.dispose();o.material.dispose()}});
   this.scene.remove(m)
+ }
+ curbBlocked(x,z){
+  for(let i=F((x-6)/tile);i<=F((x+6)/tile);i++)for(let j=F((z-6)/tile);j<=F((z+6)/tile);j++){
+   const cell=this.tiles.get(K(i,j));if(!cell)continue;
+   for(const [u,v,a,type] of cell.deco){
+    const dx=u-x,dz=v-z;
+    if(type===5||abs(dx)>6||abs(dz)>6)continue;
+    if(type===9){
+     if(abs(dx*cos(a)+dz*sin(a))<5.4&&abs(dz*cos(a)-dx*sin(a))<2.1)return true;
+     continue
+    }
+    const radius=type===11?2.65:type===4||type===6||type===13?1.88:.84;
+    if(dx*dx+dz*dz<radius*radius)return true
+   }
+  }
+  return false
  }
  clearance(px,pz,dx,dz,maxD){
   let cell=this.cell(F(px/tile),F(pz/tile));
@@ -761,6 +852,7 @@ export class City{
  update(p,sync=false){
   if(!sync&&!this.pending&&!this.moreJobs&&abs(p.x-this.lastX)+abs(p.z-this.lastZ)<1.9)return;
   this.lastX=p.x;this.lastZ=p.z;
+  this.offshore.position.set(p.x,0,p.z);
   const x=F(p.x/tile),z=F(p.z/tile),needed=new Map(),jobs=[],rad=this.cpu?2:3;
   const forward=sin(p.heading||0),across=-cos(p.heading||0);
   for(let i=x-rad;i<=x+rad;i++)for(let j=z-rad;j<=z+rad;j++){
@@ -784,8 +876,7 @@ export class City{
   }
   jobs.sort((a,b)=>a.priority-b.priority);
   this.moreJobs=!sync&&jobs.length>1;
-  // Canvas painting and detailed street geometry are separate jobs.
-  // Keep the old tile live through both, then swap atomically.
+  // Finish the in-flight tile first. No timers or worker threads are used.
   if(this.pending){
    const slot=jobs.findIndex(j=>j.k===this.pending.k);
    if(slot>0)jobs.unshift(jobs.splice(slot,1)[0])
@@ -793,13 +884,16 @@ export class City{
   for(let {i,j,d,k,q,m} of jobs){
    let cell=this.cell(i,j);
    if(!sync&&q===2&&!this.pending&&m&&d>8){
-    this.pending={k,q,g:this.ground(cell,q)};break
+    const g=this.ground(cell,q);
+    this.pending={k,q,g,work:this.buildTile(cell,q,g)};break
    }
-   const ready=this.pending?.k===k?this.pending.g:null;
-   const next=this.buildTile(cell,q,ready);
-   if(ready)this.pending=null;
+   const work=this.pending?.work||this.buildTile(cell,q);
+   let result=work.next();
+   while(!result.done&&(sync||d<=8))result=work.next();
+   if(!result.done)break;
+   this.pending=null;
    if(m)this.remove(m);
-   this.live.set(k,next);
+   this.live.set(k,result.value);
    if(!sync)break
   }
   for(let m of this.landmarks)m.object.visible=dist(p,m.object.position)<(m.radius+420)
