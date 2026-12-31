@@ -264,7 +264,7 @@ function controlsHelp(touch){
  const sections=[
   ['wheel','Due pollici',[
    ['straight','Gas', 'Tieni il giallo. Scorri sul rosso per frenare.'],
-   ['left','Sterzo', 'Tocco breve per spostarti, tieni per girare.'],
+   ['left','Sterzo', 'Tocca per schivare, tieni per girare. Scorri fra le frecce per dosare.'],
    ['bolt','Turbo', 'Scorri in su sul gas o tocca il fulmine. Frena per interromperlo.'],
    ['cam','Visuale','Trascina il paesaggio. La fotocamera cambia altezza.']
   ]],
@@ -327,7 +327,7 @@ function openPanel(mode){
  }else if(mode==='gps'){
   title.textContent=ride.waypoint?'Tappa intermedia':free?'Giro libero':'Destinazione';
   card.className='gpscard';
-  content=mapTag+'<p>'+(ride.duo?.alt?'Tocca il 2 per servirlo prima.':'Tocca per aggiungere una tappa.')+'</p><div class="maptools"><button data-act="zoomout" aria-label="Allontana">−</button><button data-act="zoomin" aria-label="Avvicina">+</button><button data-act="center" aria-label="Centra">'+icon('gps')+'</button><button data-act="route" class="'+(config.guide?'selected':'')+'">GPS '+(config.guide?'✓':'off')+'</button>'+(ride.waypoint?'<button data-act="direct" aria-label="Togli tappa">'+icon('close')+' Tappa</button>':'')+'</div><div class="row">'+icon('pin')+'<span id="here"></span><b>'+metric(free&&!ride.waypoint?ride.odometer:ride.left)+'</b></div><div class="end">'+(ride.duo?.alt?btn('swap','Inverti ordine','swap'):'')+btn('close','Riprendi','play','primary')+'</div>'
+  content=mapTag+'<p>'+(ride.canSwap()?'Tocca il 2 per servirlo prima.':'Tocca per aggiungere una tappa.')+'</p><div class="maptools"><button data-act="zoomout" aria-label="Allontana">−</button><button data-act="zoomin" aria-label="Avvicina">+</button><button data-act="center" aria-label="Centra">'+icon('gps')+'</button><button data-act="route" class="'+(config.guide?'selected':'')+'">GPS '+(config.guide?'✓':'off')+'</button>'+(ride.waypoint?'<button data-act="direct" aria-label="Togli tappa">'+icon('close')+' Tappa</button>':'')+'</div><div class="row">'+icon('pin')+'<span id="here"></span><b>'+metric(free&&!ride.waypoint?ride.odometer:ride.left)+'</b></div><div class="end">'+(ride.canSwap()?btn('swap','Inverti ordine','swap'):'')+btn('close','Riprendi','play','primary')+'</div>'
  }else if(mode==='garage'){
   title.textContent='Officina';card.className='garage';
   content=garage(config,bikeTab,stock()&&!ride.finished)+(bikeTab?'':rackOption())
@@ -393,6 +393,7 @@ function paintAtlas(){
    let b=c.getBoundingClientRect();
    let [x,z]=c.project((e.clientX-b.left)/b.width,(e.clientY-b.top)/b.height);
    if(ride.duo?.alt&&dist({x,z},ride.duo.alt)*c.view.scale*b.width/c.width<=21){
+    if(!ride.canSwap())return;
     ride.swapDoors();view=null;minimapAt=-200;openPanel('gps');return
    }
    const p=net.near([x,z]);ride.via(p);config.guide=true;save();view=null;openPanel('gps')
@@ -485,7 +486,7 @@ document.addEventListener('click',async e=>{
   case 'dismiss':dismissed=coach;lesson('');break;
   case 'skip':config.school=9;save();lesson('');openPanel('options');break;
   case 'skipDrop':if(ride.hold&&!modal)ride.step(ride.hold);break;
-  case 'boost':if(!modal&&state==='ride')ride.turbo();break;
+  case 'boost':requestTurbo();break;
   case 'center':view=null;paintAtlas();break;
   case 'zoomin':case 'zoomout':{
    const v=$('#atlas').view;view={...v,scale:mapScale(v.scale*(a==='zoomin'?1.65:1/1.65))};paintAtlas();break
@@ -536,6 +537,17 @@ document.addEventListener('click',async e=>{
 if(!document.fullscreenEnabled)$('[data-act=screen]').hidden=true;
 document.addEventListener('fullscreenchange',syncScreen);
 window.addEventListener('contextmenu',e=>e.preventDefault());
+// Swiping, using Shift or tapping the bolt can start a ride before
+// the simulation has sampled the first accelerator frame.
+function firstGas(){
+ if(!ride.move&&extraReady()&&hireRack(ride,config)){
+  reserved=false;save();audio.fx('bonus')
+ }
+}
+function requestTurbo(){
+ if(modal||state!=='ride'||pad.read().brake||!ride.turboReady)return;
+ firstGas();ride.turbo()
+}
 function controls(){
  const frame=pad.read();
  for(const el of keyCaps)el.classList.toggle('pressed',frame[el.dataset.key]);
@@ -549,13 +561,13 @@ for(const button of keyCaps){
   if(ride.hold>0&&(key!=='gas'||!ride.depart()))return;
   e.preventDefault();audio.enable();
   button.setPointerCapture(e.pointerId);
-  pad.down(e.pointerId,key,e.clientX,e.clientY);button.classList.add('pressed')
+  pad.down(e.pointerId,key,e.clientX,e.clientY,button.parentElement.getBoundingClientRect());button.classList.add('pressed')
  };
  button.onpointermove=e=>{
   if(!pad.fingers.has(e.pointerId))return;
   const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-key]');
   pad.move(e.pointerId,target?.dataset.key,e.clientX,config.oneHand,e.clientY)
-  if(pad.swipe(e.pointerId,e.clientX,e.clientY,ride.charge>=.99&&!ride.boost&&!ride.hold))ride.turbo()
+  if(pad.swipe(e.pointerId,e.clientX,e.clientY,ride.turboReady))requestTurbo()
  };
  button.onlostpointercapture=button.onpointerup=button.onpointercancel=e=>{
   pad.up(e.pointerId,e.type!=='pointerup');button.classList.remove('pressed')
@@ -564,6 +576,7 @@ for(const button of keyCaps){
 const pane=$('#hud');
 pane.addEventListener('pointerdown',e=>{
  if(modal||state!=='ride'||ride.encounter||ride.hold||e.target.closest('button')||looking)return;
+ if(e.clientY>=Math.min($('#steer').getBoundingClientRect().top,$('#pedals').getBoundingClientRect().top))return;
  looking={id:e.pointerId,x:e.clientX,y:e.clientY};
  pane.setPointerCapture(e.pointerId)
 });
@@ -583,7 +596,7 @@ onkeydown=e=>{
  if(ride.encounter)return;
  if(ride.hold&&ride.done===3&&!e.repeat&&codes[e.code]==='gas'){ride.step(ride.hold);return}
  if(ride.hold>0&&(e.repeat||codes[e.code]!=='gas'||!ride.depart()))return;
- if(e.code.startsWith('Shift')&&!e.repeat)ride.turbo();
+ if(e.code.startsWith('Shift')&&!e.repeat)requestTurbo();
  if(e.code==='KeyC'&&!e.repeat)camera();
  if(e.code==='KeyM'&&!e.repeat)openPanel('gps');
  if(e.code==='KeyP'&&!e.repeat)openPanel('pause');
@@ -685,7 +698,7 @@ function orderHud(r,focus){
  request.hidden=!objective||(focus&&!r.duo?.alt)||!!r.hold||!!r.encounter;
  if(!request.hidden){
   const {state,text}=objective;
-  const choose=!!r.duo?.alt;
+  const choose=r.canSwap();
   request.classList.toggle('choose',choose);
   if(request.disabled===choose)request.disabled=!choose;
   if(request.dataset.result!==state)request.dataset.result=state;
@@ -777,7 +790,7 @@ function hud(t,brakeHeld){
   else if(light.m>=3&&light.m>r.v*r.v/(2*r.brakes)+2&&light.left>r.v/r.brakes+.25)hint=light.window?'Tieni il freno':'Rosso · Stop '+(free?'+ turbo':'+0,35 €')
  }else if(r.draftSide&&!coach&&!braking&&!stop){hint=r.draftSide===1?'Scia · Passa a destra':'Scia · Passa a sinistra';tone='good'}
  else if(!r.move&&sprint){hint='Calde '+sprint.hot+'/3 · '+HOT_QUALITY+'%';tone='good'}
- else if(!r.move&&r.duo?.alt){hint='Tocca Doppia per scegliere';tone='good'}
+ else if(!r.move&&r.canSwap()){hint=r.duo.premium?'Tocca Doppia · cambia premio':'Tocca Doppia per scegliere';tone='good'}
  else if(!r.move&&r.wet&&!r.done){hint=free?'Asfalto bagnato':'Bagnato · +1 € a pizza';tone='parking'}
  else if(!r.move&&r.job){hint=r.customer.order+' · '+r.customer.name;tone='good'}
  else if(!r.move&&shop>=0&&r.done===0)hint=roundName();
@@ -796,7 +809,7 @@ function frame(time){
  let dt=clamp(delta,0,stage.cpu?.3:.12);latest=time;
  if(state==='ride'){
   let ctrl=controls();
-  if(ctrl.gas&&extraReady()&&hireRack(ride,config)){reserved=false;save();audio.fx('bonus')}
+  if(ctrl.gas&&!ride.move)firstGas();
   if((coach==='steer'&&ctrl.left)||(coach==='right'&&ctrl.right)||(coach==='brake'&&ctrl.brake)||
      ((coach==='turnL'||coach==='bayL')&&ctrl.left)||((coach==='turnR'||coach==='bayR')&&ctrl.right)){
    dismissed=coach;

@@ -196,8 +196,11 @@ export class Ride{
  }
  // Change only the destination, never the driving state or timer. If
  // the other door is reached before the selected one, serve it first.
+ canSwap(arrival=false){
+  return !!this.duo?.alt&&(arrival||this.range>STOP_RADIUS+4)&&this.done===1&&!this.hold&&!this.encounter&&!this.finished
+ }
  swapDoors(arrival=false){
-  if(!this.duo?.alt||!arrival&&this.range<=STOP_RADIUS+4||this.done!==1||this.hold||this.encounter||this.finished)return false;
+  if(!this.canSwap(arrival))return false;
   const alt=this.duo.alt;
   this.duo.alt=this.goal;this.duo.reverse=!this.duo.reverse;
   this.stops[2]=this.goal=alt;this.stops[3]=this.duo.alt;
@@ -348,8 +351,11 @@ export class Ride{
   if(this.maxi)strain(this,0,true);
   this.stun=.16*impactScale(this);this.emit(kind,{delay})
  }
+ get turboReady(){
+  return this.charge>=.99&&!this.boost&&!this.hold&&!this.encounter&&!this.finished
+ }
  turbo(){
-  if(this.charge<.99||this.boost||this.hold||this.encounter||this.finished)return false;
+  if(!this.turboReady)return false;
   this.move=true;this.charge=0;this.boost=turboSeconds(this);this.emit('turbo');return true
  }
  credit(kind,close=false,drafted=false){
