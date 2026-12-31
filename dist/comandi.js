@@ -2,6 +2,37 @@
 // tap duration in simulation seconds, so quick taps survive a dropped frame.
 const direction=key=>key==='left'?-1:key==='right'?1:0;
 const pedal=key=>key==='gas'||key==='brake';
+const vertical=(touch,x,y)=>Math.abs(x-touch.x)<=(touch.y-y)*.62;
+function arrow(touch,over,x){
+ const next=direction(over);
+ if(!touch.bounds?.width)return next||touch.steer;
+ // A press anywhere on a button starts at full lock. Only an inward
+ // slide switches to proportional steering centred between the arrows.
+ const {left,width}=touch.bounds,mid=left+width/2;
+ const inward=(touch.x-x)*touch.steer;
+ if(!touch.sliding&&next!==-touch.steer&&inward<=Math.min(7,Math.abs(touch.x-mid)/2))return touch.steer;
+ touch.sliding=true;
+ const d=x-mid,full=Math.max(12,Math.min(24,width*.2));
+ return Math.sign(d)*Math.min(1,Math.max(0,Math.abs(d)-5)/(full-5))
+}
+function throttleSteer(touch,x,y){
+ // A mostly vertical swipe should not turn the scooter. After firing
+ // the boost, let the rider steer from the top of that same swipe.
+ const above=touch.boosted&&touch.y-y>=17;
+ const origin=above?touch.boostX:touch.x,d=x-origin;
+ if(!above&&vertical(touch,x,y))return 0;
+ // On a narrow phone the brake and screen edge can both be less
+ // than 56 px away. Keep a dead zone even for off-centre starts.
+ let travel=56;
+ if(touch.bounds?.width){
+  const {left,width}=touch.bounds;
+  const room=d<0?origin-(left+width/2):left+width+10-origin;
+  travel=Math.max(14,Math.min(travel,room))
+ }
+ const dead=Math.min(14,travel*.6);
+ if(Math.abs(d)<=dead)return 0;
+ return Math.sign(d)*Math.min(1,(Math.abs(d)-dead)/(travel-dead))
+}
 export const codes={ArrowUp:'gas',ArrowDown:'brake',ArrowLeft:'left',ArrowRight:'right',
  KeyW:'gas',KeyS:'brake',Space:'brake',KeyA:'left',KeyD:'right'};
 
@@ -9,26 +40,31 @@ export class Controls{
  constructor(){
   this.keys=new Map();
   this.fingers=new Map();
+  this.taps=new Map();
   this.clear()
  }
  clear(){
-  this.keys.clear();this.fingers.clear();
-  this.pulse=0;this.dir=0
+  this.keys.clear();this.fingers.clear();this.taps.clear();this.dir=0
  }
- press(key){
-  if(direction(key)){
-   this.dir=direction(key);
-   this.pulse=.225
-  }
+ press(source,steer,tap=true){
+  // Resolve chords on input, even if both buttons are released
+  // before the next frame. A cancellation only removes its own tap.
+  this.taps.delete(source);
+  if(!steer)return;
+  const {left,right}=this.read();
+  if(left&&right){this.taps.clear();return}
+  if(this.dir!==Math.sign(steer))this.taps.clear();
+  this.dir=Math.sign(steer);
+  if(tap)this.taps.set(source,.225)
  }
  keyDown(code){
   if(!codes[code]||this.keys.has(code))return;
-  this.keys.set(code,codes[code]);this.press(codes[code])
+  this.keys.set(code,codes[code]);this.press(code,direction(codes[code]))
  }
  keyUp(code){this.keys.delete(code)}
- down(id,key,x,y=0){
-  this.press(key);
-  this.fingers.set(id,{key,x,y,steer:0,boosted:false})
+ down(id,key,x,y=0,bounds){
+  const touch={key,x,y,bounds,steer:direction(key),boosted:false};
+  this.fingers.set(id,touch);this.press(touch,touch.steer)
  }
  swipe(id,x,y,ready=true){
   const p=this.fingers.get(id);
@@ -38,58 +74,73 @@ export class Controls{
   // re-arms a swipe without interrupting the throttle.
   if(up<17)p.boosted=false;
   if(p.boosted||!ready)return false;
-  if(up<49||Math.abs(x-p.x)>up*.62)return false;
-  p.boosted=true;return true
+  if(up<49||!vertical(p,x,y)||this.read().brake)return false;
+  p.boosted=true;p.boostX=x;return true
  }
  move(id,over,x,oneHand=false,y){
   const touch=this.fingers.get(id);
   if(!touch)return;
   if(direction(touch.key)){
-   if(direction(over)&&touch.key!==over){
-    touch.key=over;this.press(over)
-   }
+   if(pedal(over))return;
+   const steer=arrow(touch,over,x);
+   if(steer===touch.steer)return;
+   touch.steer=steer;
+   // A wobble near full lock must not start another minimum tap.
+   const crossed=steer===-direction(touch.key);
+   if(crossed)touch.key=steer<0?'left':'right';
+   this.press(touch,steer,crossed)
   }else if(pedal(over)&&over!==touch.key){
-   touch.key=over;touch.x=x;touch.y=y??touch.y;touch.steer=0;touch.boosted=false
-  }else if(touch.key==='gas'&&oneHand){
-   // A thumb can rest off-centre. Only the displacement beyond the
-   // dead zone counts, without a sudden jump at its boundary.
-   const d=x-touch.x;
-   touch.steer=Math.sign(d)*Math.min(1,Math.max(0,Math.abs(d)-14)/42)
+   touch.key=over;touch.x=x;touch.y=y??touch.y;touch.steer=0;touch.boosted=false;
+   if(over==='gas'&&touch.bounds?.width)touch.center=touch.bounds.left+touch.bounds.width*.75
+  }else if(touch.key==='gas'){
+   // Returning from the brake, the thumb enters the gas at its left
+   // edge. Let it settle on the pedal before counting a right turn.
+   if(touch.center!=null&&touch.x<touch.center&&x>touch.x)touch.x=Math.min(x,touch.center);
+   touch.steer=oneHand?throttleSteer(touch,x,y):0
   }
  }
  up(id,cancel=false){
   const touch=this.fingers.get(id);
-  if(cancel&&touch&&direction(touch.key)===this.dir)this.pulse=0;
+  if(cancel&&touch)this.taps.delete(touch);
   this.fingers.delete(id)
  }
  read(){
-  let left=false,right=false,gas=false,brake=false,drag=0;
+  let left=0,right=0,gas=false,brake=false,drag=0,arrows=false;
   for(const key of this.keys.values()){
-   if(key==='left')left=true;
-   if(key==='right')right=true;
+   if(key==='left')left=1;
+   if(key==='right')right=1;
    if(key==='gas')gas=true;
    if(key==='brake')brake=true
   }
   for(const touch of this.fingers.values()){
-   if(touch.key==='left')left=true;
-   if(touch.key==='right')right=true;
-   if(touch.key==='gas'){gas=true;drag=touch.steer}
+   if(direction(touch.key)){
+    arrows=true;
+    left=Math.max(left,-touch.steer);
+    right=Math.max(right,touch.steer)
+   }
+   if(touch.key==='gas'){gas=true;drag=drag||touch.steer}
    if(touch.key==='brake')brake=true
   }
-  if(left&&right)this.pulse=0;
-  return {left,right,gas:gas&&!brake,brake,drag}
+  const frame={left:left>0,right:right>0,gas:gas&&!brake,brake,drag:arrows?0:drag};
+  if(arrows&&left<1&&right<1)frame.strength=Math.max(left,right);
+  return frame
  }
  steering(frame,dt,ride){
   // With stabilisation disabled there is no return to the street tangent.
   // Let the player make short corrective inputs. At low speed a scooter
   // yaws much faster, so a fixed pulse oversteers in a narrow alley.
-  if(this.pulse&&ride){
+  let limit=.225;
+  if(this.taps.size&&ride){
    const rate=Math.min(2.92,.98+ride.v*.25,21.8/Math.max(1,ride.v))*ride.grip;
-   this.pulse=Math.min(this.pulse,ride.assist?Math.max(.085,.245/rate):.055)
+   limit=ride.assist?Math.max(.085,.245/rate):.055
   }
-  const tap=this.pulse>0?this.dir:0;
-  this.pulse=Math.max(0,this.pulse-dt);
-  if(frame.left||frame.right)return Number(frame.right)-Number(frame.left);
+  const tap=this.taps.size?this.dir:0;
+  for(const [source,remaining] of this.taps){
+   const left=Math.min(remaining,limit)-dt;
+   if(left>0)this.taps.set(source,left);
+   else this.taps.delete(source)
+  }
+  if(frame.left||frame.right)return (Number(frame.right)-Number(frame.left))*(frame.strength??1);
   return tap||frame.drag
  }
 }

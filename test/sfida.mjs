@@ -10,6 +10,9 @@ assert.equal(clock(65.93),'1:05,9')
 assert.equal(clock(59.99),'1:00,0')
 function record(time,quality=100,storage=store,open=false){
  const race=new Sprint(day,storage,open)
+ return finish(race,time,quality)
+}
+function finish(race,time,quality=100){
  const r={done:0,seconds:0,heading:3.12,x:0,z:100,roll:-.2}
  for(;r.done<3;){
   race.track(r)
@@ -39,7 +42,43 @@ assert.equal(readRecord('2027-01-01',store),null)
 const p=race.ghost({seconds:.1,done:0})
 assert(Math.abs(p.x-1)<.01&&Math.abs(p.heading)>3)
 assert.equal(race.ghost({seconds:10,done:0}),null)
+assert.deepEqual(race.ghost({seconds:.1,done:0}),p)
 assert.equal(race.ghost({seconds:.1,done:0,encounter:{}}),null)
+
+// Each split and the final record must match the visible cumulative clock.
+// Rounding three separate legs used to turn equal rides into new records.
+const memory={getItem(){return this.value},setItem(_,v){this.value=v}}
+const stale=new Sprint(day,memory),yesterday=new Sprint('2026-12-30',memory)
+for(const duration of [25.04,24.96]){
+ const race=record(duration,100,memory)
+ const expected=Math.round(duration*30)/10
+ assert.equal(race.time,expected)
+ assert.equal(readRecord(day,memory).time,expected)
+ const tie=record(duration,100,memory)
+ assert.equal(tie.delta,0)
+ assert(!tie.record)
+}
+const fastest=memory.value
+assert(!finish(stale,30).record)
+assert.equal(stale.delta,15.1)
+assert(!finish(yesterday,21).saved)
+assert.equal(memory.value,fastest)
+
+// A partial or repeated drop event cannot overwrite a working ghost.
+const partial=new Sprint(day,memory)
+for(let done=1;done<=3;done++){
+ const r={done,seconds:done*10,x:1,z:0,roll:0,heading:0}
+ partial.deliver(r,{quality:100})
+ partial.deliver(r,{quality:100})
+}
+assert.equal(partial.hot,3)
+assert(!partial.saved)
+assert.equal(memory.value,fastest)
+for(const [field,value] of [[5,0],[6,24000],[8,25000],[9,1800]]){
+ const damaged=JSON.parse(fastest)
+ damaged.legs[0][field]=value
+ assert.equal(readRecord(day,{getItem:()=>JSON.stringify(damaged)}),null)
+}
 // Worst case fallback: no sample until after the first 100 ms of each leg.
 const slowStore={getItem(){return this.value},setItem(_,v){this.value=v}}
 const slow=new Sprint(day,slowStore)

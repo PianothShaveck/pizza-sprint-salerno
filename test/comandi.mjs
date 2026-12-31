@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import {Controls} from '../dist/comandi.js'
+import {Ride,rng,field,streets,wrap} from '../dist/corsa.js'
+import {load} from './driver.mjs'
 const pad=new Controls();
 const turn=()=>pad.steering(pad.read(),.02);
 pad.down(1,'gas',346);
@@ -57,3 +59,127 @@ assert(!pad.swipe(8,300,666,true));
 assert(pad.swipe(8,300,618,true));
 pad.up(8);
 console.log('Nuovo swipe dopo carica, ritorno sul pedale o frenata OK');
+
+// Two opposite inputs can arrive and disappear between animation frames.
+for(const sample of [false,true]){
+ pad.clear();
+ pad.keyDown('KeyA');pad.keyDown('ArrowRight');
+ if(sample)assert.equal(turn(),0);
+ pad.keyUp('ArrowRight');assert.equal(turn(),-1);
+ pad.keyUp('KeyA');assert.equal(turn(),0);
+ pad.down(1,'right',100);pad.down(2,'left',40);
+ if(sample)assert.equal(turn(),0);
+ pad.up(2);pad.up(1);assert.equal(turn(),0);
+ pad.down(3,'left',40);pad.keyDown('KeyD');
+ if(sample)assert.equal(turn(),0);
+ pad.up(3,true);assert.equal(turn(),1);
+ pad.keyUp('KeyD');assert.equal(turn(),0)
+}
+for(const cancelled of [1,2]){
+ pad.clear();
+ pad.down(1,'left',30);pad.down(2,'left',45);
+ pad.up(3-cancelled);pad.up(3-cancelled,true); // lostpointercapture after pointerup
+ pad.up(cancelled,true);assert.equal(turn(),-1);
+ pad.keyDown('KeyD');pad.keyUp('KeyD');assert.equal(turn(),1)
+}
+console.log('Pressioni opposte, tastiera e annullamento indipendente OK');
+
+// 320 x 568 CSS pixels. Both steering limits must be reachable between
+// the brake pedal (right edge 255) and the edge of the screen.
+const pedals={left:211,width:94},arrows={left:15,width:95.6};
+pad.clear();pad.down(1,'gas',283,490,pedals);
+pad.move(1,null,257,true,490);assert.equal(turn(),-1);
+pad.move(1,'gas',269,true,490);assert.equal(turn(),0);
+pad.move(1,'gas',299,true,490);assert(turn()>0&&turn()<.2);
+pad.move(1,null,316,true,490);assert.equal(turn(),1);
+pad.down(2,'gas',274,501,pedals);assert.equal(turn(),1);
+pad.move(2,'brake',232,true,490);
+assert(pad.read().brake&&!pad.read().gas);
+assert(!pad.swipe(1,283,415));pad.up(2,true);
+pad.keyDown('Space');assert(!pad.swipe(1,283,415));pad.keyUp('Space');
+pad.move(1,null,303,true,420);
+assert(pad.swipe(1,303,420));assert.equal(turn(),0);
+pad.move(1,null,279,true,420);assert(turn()<0);
+pad.move(1,'gas',283,true,490);assert(!pad.swipe(1,283,490));assert.equal(turn(),0);
+pad.move(1,'brake',228,true,490);assert(!pad.read().gas);
+pad.move(1,'gas',262,true,490);assert(pad.read().gas);assert.equal(turn(),0);
+pad.move(1,'gas',283,true,490);assert.equal(turn(),0);
+pad.move(1,null,316,true,490);assert.equal(turn(),1);
+pad.up(1);pad.down(1,'gas',303,490,pedals);
+pad.move(1,null,311,true,490);assert.equal(turn(),0);
+pad.move(1,null,317,true,490);assert.equal(turn(),1);
+console.log('Sterzo a una mano su schermo stretto, turbo e freno simultanei OK');
+
+// Full pressure at rest, proportional steering when sliding inwards.
+// The throttle thumb cannot override a deliberate return to centre.
+for(const width of [arrows.width,126,169]){
+ const bounds={left:15,width},mid=15+width/2;
+ pad.clear();pad.down(1,'gas',283,490,pedals);
+ pad.move(1,null,316,true,490);assert.equal(turn(),1);
+ pad.down(2,'left',mid-10,490,bounds);
+ pad.move(2,'left',mid-7);assert.equal(turn(),-1);
+ pad.move(2,null,mid);assert.equal(turn(),0);
+ let previous=-1;
+ for(let d=-25;d<=25;d++){
+  pad.move(2,Math.abs(d)<5?null:d<0?'left':'right',mid+d);
+  const steer=turn();
+  assert(steer>=previous&&steer<=1);
+  if(d===-10)assert(steer<0&&steer>-.5);
+  if(d===10)assert(steer>0&&steer<.5);
+  previous=steer
+ }
+ assert.equal(previous,1);
+ pad.move(2,'left',mid-25);assert.equal(turn(),-1);
+ pad.move(2,'right',mid+25);assert.equal(turn(),1);
+ pad.move(2,'left',mid-25);pad.move(2,null,mid);assert.equal(turn(),0);
+ pad.up(2);assert.equal(turn(),1);
+ pad.up(1);assert.equal(turn(),0)
+}
+pad.down(1,'left',59,490,arrows);pad.move(1,null,63);
+assert.equal(turn(),0);
+pad.keyDown('KeyD');pad.keyUp('KeyD');assert.equal(turn(),1);
+pad.clear();pad.down(1,'left',37,490,arrows);
+for(let i=0;i<30;i++)assert.equal(turn(),-1);
+pad.move(1,'left',45);assert(turn()>-1);
+pad.move(1,'left',43);assert.equal(turn(),-1);
+pad.up(1);assert.equal(turn(),0);
+// Reset on blur, visibility change, or opening a menu. Late events for
+// the previous touches must neither restart the scooter nor replay taps.
+pad.down(1,'gas',283,490,pedals);pad.move(1,null,316,true,490);
+pad.keyDown('KeyW');pad.keyDown('KeyA');pad.down(2,'left',37,490,arrows);
+pad.clear();pad.move(1,'brake',230,true,490);
+pad.up(2,true);pad.keyUp('KeyA');assert(!pad.swipe(1,283,426));
+assert.deepEqual(pad.read(),new Controls().read());assert.equal(turn(),0);
+console.log('Modulazione, centro e inversione immediata su tre larghezze, reset OK');
+
+// Compare the actual trajectories at the first obstacle on Lungomare.
+const ride=new Ride(streets(load('salerno')),field(load('relief')));
+function trajectory(hz,action){
+ ride.random=rng(584);ride.reset(0);
+ pad.clear();pad.down(1,'gas',283,490,pedals);
+ let start,heading,angle;
+ for(let i=0;i<8*hz&&ride.odometer<82;i++){
+  if(start===undefined&&ride.odometer>=55){
+   start=i;heading=ride.heading;
+   if(action==='key'){pad.keyDown('KeyA');pad.keyUp('KeyA')}
+   else{
+    pad.down(2,'left',37,490,arrows);
+    if(action==='tap')pad.up(2);
+    if(action==='trim')pad.move(2,'left',52)
+   }
+  }
+  if(i-start===Math.ceil(.32*hz)){
+   angle=wrap(heading-ride.heading);pad.up(2)
+  }
+  const input=pad.read();
+  ride.step(1/hz,{...input,steer:pad.steering(input,1/hz,ride)})
+ }
+ assert(ride.odometer>=82&&ride.dodges===1&&!ride.crashes,action+' @ '+hz);
+ return {angle,x:ride.x,z:ride.z}
+}
+for(const hz of [45,60,90]){
+ assert.deepEqual(trajectory(hz,'tap'),trajectory(hz,'key'));
+ const trim=trajectory(hz,'trim'),hold=trajectory(hz,'hold');
+ assert(trim.angle>.05&&hold.angle>trim.angle*2)
+}
+console.log('Lungomare, 12 schivate con sterzo modulato, tocco, tastiera o pressione prolungata OK');
