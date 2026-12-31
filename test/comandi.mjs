@@ -98,11 +98,14 @@ assert(pad.read().brake&&!pad.read().gas);
 assert(!pad.swipe(1,283,415));pad.up(2,true);
 pad.keyDown('Space');assert(!pad.swipe(1,283,415));pad.keyUp('Space');
 pad.move(1,null,303,true,420);
+assert(!pad.swipe(1,303,420),'Una sterzata già iniziata non arma il turbo');
+pad.move(1,'gas',283,true,490);pad.move(1,null,303,true,420);
 assert(pad.swipe(1,303,420));assert.equal(turn(),0);
 pad.move(1,null,279,true,420);assert(turn()<0);
 pad.move(1,'gas',283,true,490);assert(!pad.swipe(1,283,490));assert.equal(turn(),0);
-pad.move(1,'brake',228,true,490);assert(!pad.read().gas);
-pad.move(1,'gas',262,true,490);assert(pad.read().gas);assert.equal(turn(),0);
+pad.move(1,'brake',228,true,490);assert(pad.read().gas&&turn()===-1);
+pad.move(1,'brake',228,true,519);assert(!pad.read().gas&&pad.read().brake&&turn()===-1);
+pad.move(1,'gas',262,true,490);assert(pad.read().gas&&turn()<0);
 pad.move(1,'gas',283,true,490);assert.equal(turn(),0);
 pad.move(1,null,316,true,490);assert.equal(turn(),1);
 pad.up(1);pad.down(1,'gas',303,490,pedals);
@@ -116,11 +119,11 @@ for(const width of [arrows.width,126,169]){
  const bounds={left:15,width},mid=15+width/2;
  pad.clear();pad.down(1,'gas',283,490,pedals);
  pad.move(1,null,316,true,490);assert.equal(turn(),1);
- pad.down(2,'left',mid-10,490,bounds);
- pad.move(2,'left',mid-7);assert.equal(turn(),-1);
+ pad.down(2,'left',mid-width*.28,490,bounds);
+ pad.move(2,'left',mid-width*.28+3);assert.equal(turn(),-1);
  pad.move(2,null,mid);assert.equal(turn(),0);
  let previous=-1;
- for(let d=-25;d<=25;d++){
+ for(let d=-30;d<=30;d++){
   pad.move(2,Math.abs(d)<5?null:d<0?'left':'right',mid+d);
   const steer=turn();
   assert(steer>=previous&&steer<=1);
@@ -129,19 +132,30 @@ for(const width of [arrows.width,126,169]){
   previous=steer
  }
  assert.equal(previous,1);
- pad.move(2,'left',mid-25);assert.equal(turn(),-1);
- pad.move(2,'right',mid+25);assert.equal(turn(),1);
+ pad.move(2,'left',mid-30);assert.equal(turn(),-1);
+ pad.move(2,'right',mid+30);assert.equal(turn(),1);
  pad.move(2,'left',mid-25);pad.move(2,null,mid);assert.equal(turn(),0);
  pad.up(2);assert.equal(turn(),1);
  pad.up(1);assert.equal(turn(),0)
 }
-pad.down(1,'left',59,490,arrows);pad.move(1,null,63);
+for(const start of [50,57,59]){
+ pad.clear();pad.down(1,'left',start,490,arrows);
+ let last=turn();
+ for(let d=1;d<53;d++){
+  pad.move(1,null,start+d);
+  const x=turn();assert(x>=last&&x-last<.073,'Salto al pixel '+d);
+  if(d<=5)assert.equal(x,-1);
+  last=x
+ }
+ assert.equal(last,1);pad.up(1);assert.equal(turn(),0,'Nessun impulso al rilascio dopo lo scorrimento')
+}
+pad.down(1,'left',37,490,arrows);pad.move(1,null,63);
 assert.equal(turn(),0);
 pad.keyDown('KeyD');pad.keyUp('KeyD');assert.equal(turn(),1);
 pad.clear();pad.down(1,'left',37,490,arrows);
 for(let i=0;i<30;i++)assert.equal(turn(),-1);
 pad.move(1,'left',45);assert(turn()>-1);
-pad.move(1,'left',43);assert.equal(turn(),-1);
+pad.move(1,'left',41);assert.equal(turn(),-1);
 pad.up(1);assert.equal(turn(),0);
 // Reset on blur, visibility change, or opening a menu. Late events for
 // the previous touches must neither restart the scooter nor replay taps.

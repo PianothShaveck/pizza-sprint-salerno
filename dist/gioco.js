@@ -268,7 +268,7 @@ const mapTag='<canvas id="atlas"></canvas>';
 function controlsHelp(touch){
  const sections=[
   ['wheel','Due pollici',[
-   ['straight','Gas', 'Tieni il giallo. Scorri sul rosso per frenare.'],
+   ['straight','Gas', config.oneHand?'Sul giallo sterza ↔ e frena ↓. Puoi anche toccare il rosso.':'Tieni il giallo. Scorri sul rosso per frenare.'],
    ['left','Sterzo', 'Tocca per schivare, tieni per girare. Scorri fra le frecce per dosare.'],
    ['bolt','Turbo', 'Scorri in su sul gas o tocca il fulmine. Frena per interromperlo.'],
    ['cam','Visuale','Trascina il paesaggio. La fotocamera cambia altezza.']
@@ -344,7 +344,7 @@ function openPanel(mode){
   title.textContent='Opzioni';
   content=row('audioSetting','Audio',config.sound?'sound':'mute',icon(config.sound?'on':'off'))+
    row('music','Musica','music',icon(config.music?'on':'off'))+
-   row('oneHand','Sterza anche sul gas','left',icon(config.oneHand?'on':'off'))+
+   row('oneHand',config.oneHand?'Gas ↔ sterza · ↓ frena':'Sterza anche sul gas','left',icon(config.oneHand?'on':'off'))+
    row('assist','Stabilizza lo sterzo','wheel',icon(config.assist?'on':'off'))+
    row('cam',config.far?'Visuale alta':'Visuale vicina','cam')+
    row('light',stage.dusk?'Tramonto':'Giorno',stage.dusk?'moon':'sun')+
@@ -571,7 +571,7 @@ for(const button of keyCaps){
   const key=button.dataset.key;
   if(modal||state!=='ride'||ride.encounter)return;
   if(ride.hold&&ride.done===3){ride.step(ride.hold);return}
-  if(ride.hold>0&&(key!=='gas'||!ride.depart()))return;
+  if(ride.hold>0){if(key==='gas')ride.depart();return}
   e.preventDefault();audio.enable();
   button.setPointerCapture(e.pointerId);
   pad.down(e.pointerId,key,e.clientX,e.clientY,button.parentElement.getBoundingClientRect());button.classList.add('pressed')
@@ -608,7 +608,7 @@ onkeydown=e=>{
  if(state==='home'){if(e.code==='Enter'&&document.activeElement===document.body){audio.enable();start()}return}
  if(ride.encounter)return;
  if(ride.hold&&ride.done===3&&!e.repeat&&codes[e.code]==='gas'){ride.step(ride.hold);return}
- if(ride.hold>0&&(e.repeat||codes[e.code]!=='gas'||!ride.depart()))return;
+ if(ride.hold>0){if(!e.repeat&&codes[e.code]==='gas')ride.depart();return}
  if(e.code.startsWith('Shift')&&!e.repeat)requestTurbo();
  if(e.code==='KeyC'&&!e.repeat)camera();
  if(e.code==='KeyM'&&!e.repeat)openPanel('gps');
@@ -649,6 +649,7 @@ function lesson(id){
  if(id){prompt='';setText($('#flash'),'')}
  if(!id)return;
  let [selector,touch,keys]=lessons[id];
+ if(config.oneHand&&(id==='go'||id==='free'))touch='Gas · ↔ sterza · ↓ frena';
  $('#lesson').textContent=phone?touch:keys;
  for(let el of all(selector))el.classList.add('teach')
 }

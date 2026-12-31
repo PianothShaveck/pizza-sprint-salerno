@@ -6,14 +6,18 @@ const vertical=(touch,x,y)=>Math.abs(x-touch.x)<=(touch.y-y)*.62;
 function arrow(touch,over,x){
  const next=direction(over);
  if(!touch.bounds?.width)return next||touch.steer;
- // A press anywhere on a button starts at full lock. Only an inward
- // slide switches to proportional steering centred between the arrows.
+ // Keep a full press under the resting thumb. If it landed by the
+ // inner rim, shift the centre enough to leave a continuous ramp.
  const {left,width}=touch.bounds,mid=left+width/2;
- const inward=(touch.x-x)*touch.steer;
- if(!touch.sliding&&next!==-touch.steer&&inward<=Math.min(7,Math.abs(touch.x-mid)/2))return touch.steer;
- touch.sliding=true;
- const d=x-mid,full=Math.max(12,Math.min(24,width*.2));
- return Math.sign(d)*Math.min(1,Math.max(0,Math.abs(d)-5)/(full-5))
+ const sign=direction(touch.key),span=Math.max(19,Math.min(26,width*.2));
+ if(!touch.sliding){
+  if((touch.x-x)*sign<=5)return sign;
+  touch.sliding=true;
+  touch.pivot=touch.x-sign*Math.max(span+5,Math.abs(touch.x-mid));
+  touch.span=span
+ }
+ const d=x-touch.pivot;
+ return Math.sign(d)*Math.min(1,Math.max(0,Math.abs(d)-5)/(touch.span-5))
 }
 function throttleSteer(touch,x,y){
  // A mostly vertical swipe should not turn the scooter. After firing
@@ -73,7 +77,7 @@ export class Controls{
   // A fresh upward movement starts at the pedal. Returning the thumb
   // re-arms a swipe without interrupting the throttle.
   if(up<17)p.boosted=false;
-  if(p.boosted||!ready)return false;
+  if(p.boosted||p.turning||!ready)return false;
   if(up<49||!vertical(p,x,y)||this.read().brake)return false;
   p.boosted=true;p.boostX=x;return true
  }
@@ -85,12 +89,18 @@ export class Controls{
    const steer=arrow(touch,over,x);
    if(steer===touch.steer)return;
    touch.steer=steer;
-   // A wobble near full lock must not start another minimum tap.
-   const crossed=steer===-direction(touch.key);
-   if(crossed)touch.key=steer<0?'left':'right';
-   this.press(touch,steer,crossed)
+   if(steer)touch.key=steer<0?'left':'right';
+   this.press(touch,steer,!touch.sliding)
+  }else if(oneHand&&touch.key==='gas'&&this.fingers.size===1&&y!=null){
+   // A thumb crossing the brake is still steering. Pull down to
+   // brake in the same turn, or press the red pedal independently.
+   const down=y-touch.y,room=(touch.bounds?.bottom??Infinity)-touch.y;
+   touch.braking=down>=(touch.braking?9:Math.min(28,Math.max(14,room)));
+   touch.steer=throttleSteer(touch,x,y);
+   if(!touch.boosted&&touch.steer)touch.turning=true;
+   if(Math.abs(x-touch.x)<12&&Math.abs(down)<17)touch.turning=false
   }else if(pedal(over)&&over!==touch.key){
-   touch.key=over;touch.x=x;touch.y=y??touch.y;touch.steer=0;touch.boosted=false;
+   touch.key=over;touch.x=x;touch.y=y??touch.y;touch.steer=0;touch.boosted=touch.turning=touch.braking=false;
    if(over==='gas'&&touch.bounds?.width)touch.center=touch.bounds.left+touch.bounds.width*.75
   }else if(touch.key==='gas'){
    // Returning from the brake, the thumb enters the gas at its left
@@ -118,7 +128,7 @@ export class Controls{
     left=Math.max(left,-touch.steer);
     right=Math.max(right,touch.steer)
    }
-   if(touch.key==='gas'){gas=true;drag=drag||touch.steer}
+   if(touch.key==='gas'){gas=true;if(touch.braking)brake=true;drag=drag||touch.steer}
    if(touch.key==='brake')brake=true
   }
   const frame={left:left>0,right:right>0,gas:gas&&!brake,brake,drag:arrows?0:drag};
