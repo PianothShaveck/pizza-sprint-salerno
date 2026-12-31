@@ -1,4 +1,4 @@
-import {Group,Vector3,IcosahedronGeometry,MeshLambertMaterial} from './three.module.js'
+import {Color,Group,Vector3,IcosahedronGeometry,MeshLambertMaterial} from './three.module.js'
 import {Part} from './forme.js'
 
 // Coordinate locali in metri, come salerno.json. L'asse +Z di ciascuna
@@ -35,6 +35,31 @@ export const INCONTRI=[
  ['panorama',2697,-1391.5,3.08,'Gli amici del sentiero','Casa Manzo',
   'Da qui conto tre navi nel golfo.','Quattro! Guarda dietro il molo.']
 ].map(([id,x,z,yaw,nome,luogo,battuta,replica])=>({id,x,z,yaw,nome,luogo,battuta,replica}))
+
+// A second set of pavement positions, checked against the OSM road widths.
+// Roll once when the game opens so search, navigation and rendering agree.
+const alternatives={
+ caffe:[2335.26,392.15,2.525,'Lungomare Marconi'],
+ gelati:[1363.14,-1530.3,-1.994],
+ aquilone:[3005.28,904.61,-.703],
+ palleggi:[-309.53,-904.25,-2.99],
+ foto:[1529.99,-151.55,2.773],
+ scopa:[-523.65,-893.03,-.134],
+ tela:[-250.08,-955.87,2.835,'Via Roma'],
+ bandiere:[5057.09,2485.57,-2.352],
+ limoni:[707.6,-1079.3,-1.843],
+ impasto:[-174.28,-927.67,2.784],
+ alici:[2092.03,-114.58,2.471]
+}
+const homes=INCONTRI.slice()
+export function collocaIncontri(random=Math.random){
+ for(const [i,p] of homes.entries()){
+  const other=alternatives[p.id]
+  if(!other||random()>=.5){INCONTRI[i]=p;continue}
+  const [x,z,yaw,luogo=p.luogo]=other
+  INCONTRI[i]={...p,x,z,yaw,luogo,alternate:true}
+ }
+}
 
 // In ordine di passaparola, dalla Villa alla curva e poi di nuovo alla Villa.
 // In ordine: ritorno, passaparola, seguito, pioggia e sera.
@@ -521,11 +546,14 @@ function football(b){
 }
 
 function palleggi(q){
+ q.target={}
  const players=sides.map(s=>person(q,s*1.19,0,-s*1.39,s<0?mare:corallo,
   {kick:s,size:.904,cap:s<0?sole:0,curls:s>0,skin:s>0?0xac6848:0xe9a276,accent:s<0?panna:sole,hello:s<0?1:0}))
  const ball=part(q,football)
  q.move((t,attention)=>{
   const phase=t/.9,u=phase-floor(phase),dir=floor(phase)%2? -1:1
+  const beat=Math.round(phase)
+  q.target.beat=beat;q.target.error=(phase-beat)*.9
   const flight=4*u*(1-u),dx=dir*(2*u-1)
   const base=(players[0].root.position.y*(1-dx)+players[1].root.position.y*(1+dx))/2
   ball.position.set(.602*dx,base+.325+.994*flight,.199)
@@ -544,6 +572,7 @@ function palleggi(q){
 }
 
 function impasto(q){
+ q.target={}
  q.shadow(.091,.727,.562,.338)
  const cook=person(q,-.401,0,.266,corallo,{apron:panna,cap:panna,accent:mare})
  const student=person(q,.624,-.226,-.584,mare,{apron:panna,size:.91,bun:true,hello:1})
@@ -556,6 +585,7 @@ function impasto(q){
  })
  q.move((t,attention)=>{
   const u=t%1.53,a=min(1,u/1.065),rise=4*a*(1-a)
+  q.target.beat=floor(t/1.53);q.target.error=u-.5325
   const h=1.136+.283*sin(PI*a)**.63-.081*sin(max(0,u-1.065)*PI/.465)
   for(const s of sides)cook.reach(s,s*.149,h,.366)
   pizza.position.set(0,h+.089+1.168*rise,.367)
@@ -566,24 +596,37 @@ function impasto(q){
  })
 }
 
+// Recolour just the chosen object. Geometry belongs to this scene,
+// whereas the material is shared with the rest of the city.
+function pigments(q,mesh,first,last,a,b){
+ q.choose=choice=>{
+  const colors=mesh.geometry.attributes.color,c=new Color(choice?b:a)
+  for(let i=first;i<last;i++)colors.setXYZ(i,c.r,c.g,c.b)
+  colors.needsUpdate=true
+ }
+}
 function tela(q){
  q.shadow(0,-.077,.459,.279)
  const painter=person(q,-.812,.326,1.731,0x275885,{bun:true,cap:granata,accent:sole,apron:0xf7c576})
  const model=person(q,1.029,-.039,-.62,sole,{beard:true,hair:grigio,glasses:true,hello:1})
  model.reach(1,.308,1.019,.043)
  model.reach(-1,-.298,1.04,.036)
- part(q,b=>{
+ let first,last
+ const canvas=part(q,b=>{
   for(const s of sides)b.pole(s*.327,-.056,.061,.033,1.936,legno,.034,s*.042,0)
   b.pole(0,-.051,-.421,.036,1.769,legno,.033,0,0)
   b.box(0,.762,.001,1,.076,.209,legno)
   b.box(0,.838,.057,.824,.901,.051,panna)
   b.box(0,.883,.111,.74,.812,.012,0x6abed4)
+  first=b.p.length/3
   b.oval(0,1.021,.138,.337,.147,.025,sole)
+  last=b.p.length/3
   b.oval(0,1.363,.143,.199,.277,.023,0xd99054)
   b.oval(0,1.547,.167,.214,.11,.015,grigio)
   for(const s of sides)b.box(s*.085,1.331,.16,.141,.073,.023,nero)
   b.box(0,1.381,.169,.13,.017,.024,nero)
  })
+ pigments(q,canvas,first,last,granata,0x2083df)
  painter.reach(-1,-.239,1.149,.222)
  part(painter.hand(-1),b=>{
   b.oval(0,.041,0,.145,.019,.193,panna)
@@ -743,11 +786,14 @@ function gelati(q){
    b.oval(i*.268,.85,.34,.112,.071,.116,[legno,panna,0xf57883,sole,0x96c581][i+2])
   }
  })
- part(vendor.hand(1),b=>{
+ let first
+ const cone=part(vendor.hand(1),b=>{
   b.pole(0,-.031,0,.008,.202,cuoio,.084)
+  first=b.p.length/3
   b.oval(0,.182,0,.089,.092,.091,legno)
   b.oval(.017,.277,0,.078,.073,.078,0xffc777)
  })
+ pigments(q,cone,first,cone.geometry.attributes.position.count,0xff5572,0x96c581)
  q.move((t,attention)=>{
   const offer=.5+.5*sin(t*2.7)
   vendor.reach(1,.376+.171*offer,1.169-.164*offer,.311+.061*offer)
@@ -765,6 +811,7 @@ function foto(q){
  const b=person(q,.629,-.108,-.683,blu,{glasses:true,curls:true,accent:corallo})
  wave(q,a,-1,1.08)
  wave(q,b,1)
+ q.choose=i=>{q.pose=i}
  part(p.hand(1),m=>{
   m.box(0,.043,0,.117,.209,.029,nero)
   m.box(0,.052,-.015,.104,.184,.008,0x68d2cc)
@@ -772,6 +819,11 @@ function foto(q){
   m.box(.034,.191,.021,.027,.039,.008,nero)
  })
  q.move((t,attention,r)=>{
+  if(q.pose===0){
+   a.reach(-1,-.31,.91,.16);b.reach(1,.31,.91,.16)
+  }else if(q.pose===1){
+   a.reach(-1,-.46,1.79,.16);b.reach(1,.46,1.79,.16)
+  }
   // Il telefono segue il passaggio da un lato all'altro dell'inquadratura.
   const side=(r.x-q.position.x)*cos(q.rotation.y)-(r.z-q.position.z)*sin(q.rotation.y)
   const pan=.21*sin(t*1.643)*(1-attention)+attention*max(-.31,min(.192,side*.039))
@@ -790,6 +842,7 @@ function aquilone(q){
  kid.reach(-1,-.143,1.273,.322)
  const anchor=kid.hand(1)
  part(anchor,b=>b.box(0,-.021,0,.116,.094,.084,sole))
+ q.choose=i=>{q.lineLength=i?4.8:1.55}
  const string=part(anchor,b=>b.pole(0,0,0,.009,1,panna,.009,0,0,4))
  const kite=part(anchor,b=>{
   const top=[0,.566,0],bottom=[0,-.821,0],hub=[0,0,.166]
@@ -813,7 +866,7 @@ function aquilone(q){
   kid.reach(1,.348,1.57+.119*drift,.317)
   kid.reach(-1,-.143-.219*attention,1.273+.339*attention,.322)
   string.rotation.z=-.242-.29*drift
-  string.scale.y=3.719
+  string.scale.y=q.lineLength??3.719
   kite.position.set(0,string.scale.y,0).applyQuaternion(string.quaternion)
   kite.rotation.set(.184*cos(t*2.6),-.314+.28*drift,.419*sin(t*2.86))
  })

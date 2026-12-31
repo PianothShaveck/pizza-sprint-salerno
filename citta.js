@@ -1,3 +1,5 @@
+import {trincerone,avenueGround} from './trincerone.js'
+import {stationWall} from './vernieri.js'
 import * as T from './three.module.js'
 import {rng,cos,sin,PI,min,max,abs,hypot,atan2,clamp,dist} from './corsa.js'
 import {Batch,TileBatch,facade,boat,palm,tela,texture} from './forme.js'
@@ -5,6 +7,8 @@ import {docks,sheds} from './banchina.js'
 import {Frontages,bespoke} from './facciate.js'
 import {gardenWater} from './parchi.js'
 import {Metro} from './metro.js'
+import {express,paintExpress,expressDetails} from './arterie.js'
+import {rampBoundary} from './martucci.js'
 import {monumenti} from './monumenti.js'
 import {roadSections,pointKey} from './viabilita.js'
 import {Illuminations} from './luci.js'
@@ -13,7 +17,8 @@ import {water,mainland,panoramaPlan,planUV} from './golfo.js'
 import {detailDistrict,beachHut,forecourt,footing,tiledRoof,tree,hillside} from './quartieri.js'
 import {terrain} from './suolo.js'
 const tile=128,F=Math.floor,K=(i,j)=>i+j*400;
-const skip=new Set([93219444,104213919,398179921,670934102,274364814,274913998,1483059609,672183803,124048428,51014450,619260920,619260921,619260922,382577434]);
+// The roof of Auditorium Umberto I is the conservatory terrace.
+const skip=new Set([93219444,104213919,398179921,670934102,274364814,274913998,1483059609,672183803,124048428,51014450,619260920,619260921,619260922,382577434,671117435]);
 // Keep the cathedral's surveyed walls for camera clearance, but replace
 // the two generic apartment blocks with the nave and the cloister.
 const cathedral=new Set([1572255916,1572255917]);
@@ -94,7 +99,7 @@ function distantTrees(b,t,Y){
   }
  }
 }
-function nearWay(x,z,roads){
+export function nearWay(x,z,roads){
  let best=999,r,angle;
  for(let w of roads){let [d,a]=atLine(x,z,w[4]);if(d-w[1]*.5<best){r=w;best=d-w[1]*.5;angle=a}}
  return [best,angle,r]
@@ -180,8 +185,8 @@ export class City{
   // The third OSM field is a flag, not a third coordinate. Use the actual
   // stop position of each active signal, including any kerb adjustment.
   const lightsAt=lights?.points||[];
-  for(const {x,z,e} of lightsAt){
-   index('cross',[x,z,true,atan2(e.dz,e.dx),e.w,!!e.rev,-e.w*.5,e.w*.5],[x,z],16)
+  for(const {x,z,e,walk} of lightsAt){
+   index('cross',[x,z,true,atan2(e.dz,e.dx),e.w,!!e.rev,walk ? .83-walk.far : -e.w*.5,e.w*.5],[x,z],16)
   }
   for(const [x,z,sig] of map.cross){
    if(sig&&lights)continue;
@@ -209,6 +214,10 @@ export class City{
    let t=this.cell(F(x/tile),F(z/tile)),[d]=nearWay(x,z,t.roads);
    if(d<.42||(x>-623&&x<-602&&z>-897&&z<-885&&type!==5)||t.shadows.some(o=>atLine(x,z,o[2])[0]<.8))return;
    let item=[x,z,a,type,side,seed()*4e5|0];
+   if(x>151&&x<202&&z> -1288&&z< -1248&&z-.5*x> -1359)return
+   if(x>81&&x<560&&abs(z-.5*x+1362.1)<9)return
+   if(x>2783&&x<2796&&z>-481&&z< -457)return
+   if(x>-653&&x< -592&&z< -1308&&z> -1349)return
    if(t.rail.some(p=>!p.span&&atLine(x,z,p.polygon)[0]<((type<=1||type===8)?3.3:1)))return;
    if(type===14&&hypot(x-5110,z-2430)<55)return;
    if((type<=1||type===8)&&hypot(x-1024,z+528)<8.6)return;
@@ -529,6 +538,10 @@ export class City{
   if(job&&performance.now()>=job.until)yield;
   for(let [i,p] of t.areas){linea(p,c);c.fillStyle=['','#82b964','#ffda9d','#55b2cd','#c4b8ac'][i];c.fill()}
   gardenWater(c,x,z);
+  if(t.i===1&&t.j===-10){
+   linea([155,-1274,166,-1274,197,-1256,198,-1249,174,-1246,155,-1261],c)
+   c.fillStyle='#cec1ac';c.fill()
+  }
   for(const part of t.rail){
    linea(part.polygon,c);c.fillStyle=part.span?'#665e56':'#827b69';c.fill()
    c.lineWidth=3.8;c.strokeStyle='#665b473a';c.stroke()
@@ -584,7 +597,9 @@ export class City{
    if(k===1)stroke(p,1.42,'#555b62')
   }
   let roads=t.roads;
-  for(const [,w,,,p] of t.closed){
+  for(const road of t.closed){
+   const [name,w,,,p]=road,route=express(name)
+   if(route){paintExpress(c,road,route,stroke);continue}
    stroke(p,w+.58,'#b1aa9c');stroke(p,w,'#c7bcac')
   }
   // Width is the only difference between sidewalks in each pass. Build
@@ -608,6 +623,7 @@ export class City{
    borders(3.65,'#645a474d');
    c.setLineDash([]);c.lineCap='round'
   }
+  avenueGround(c,roads,stroke)
   borders(.76,'#fff0d6');
   borders(.31,'#45404c');
   if(job&&performance.now()>=job.until)yield;
@@ -1035,6 +1051,8 @@ export class City{
    }
   }
   if(job&&performance.now()>=job.until-.27)yield;
+  if(q&&t.i>=0&&t.i<=4&&t.j>=-11&&t.j<=-9)trincerone(b,t,Y,nearWay,tile,q)
+  if(q&&t.closed.length)expressDetails(b,group,t,Y,nearWay,tile,q)
   if(q===2)detailDistrict(b,t,this,nearWay,tile);
   if(job&&performance.now()>=job.until-.45)yield;
   if(b.length)group.add(b.mesh(q?undefined:this.distant));
@@ -1099,6 +1117,8 @@ export class City{
    }
   }
   for(const [id,,a] of cell.shadows)if(!skip.has(id))clip(a)
+  if(px>149&&px<206&&pz> -1278&&pz< -1243)clip(stationWall)
+  if(px>-657&&px< -580&&pz< -1290&&pz> -1350)clip(rampBoundary)
   for(const part of cell.rail)if(!part.span)clip(part.polygon)
   return maxD
  }

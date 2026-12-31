@@ -65,8 +65,8 @@ function normal(s){
  return s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()
 }
 // Only the search box knows these names. Keep the map and album uncluttered.
-const scenery=addresses.map(([,name,x,z,reverse,aliases,tx,tz])=>({
- name,x,z,reverse,words:normal(name+' '+aliases),view:{x:tx,z:tz}
+const scenery=addresses.map(([,name,x,z,reverse,aliases,tx,tz,rise])=>({
+ name,x,z,reverse,words:normal(name+' '+aliases),view:{x:tx,z:tz,rise}
 }))
 export function addressMatches(net,s){
  return streetMatches(scenery,s,8).map(({name,x,z,reverse,words,view})=>{

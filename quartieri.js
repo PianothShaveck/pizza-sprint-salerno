@@ -374,6 +374,8 @@ export function detailDistrict(b,t,city,nearWay,size){
     for(const side of [-1,1]){
      const kind=river?'river':grade*side>0?'wall':'rail';
      const offset=side*(river?4.25:w*.5+1.79),X=x+nx*offset,Z=z+nz*offset;
+     if(X>76&&X<559&&Math.abs(Z-.5*X+1362.1)<11)continue // Moscati railings
+     if(kind==='wall'&&X> -647&&X< -591&&Z< -1308&&Z> -1348)continue // Martucci gate and stone ramp
      if(nearWay(X,Z,t.roads)[0]<length*.5+.32)continue;
      if(t.closed.length&&nearWay(X,Z,t.closed)[0]<length*.5+.32)continue;
      if(!river&&city.clearance(x,z,nx*side,nz*side,Math.abs(offset)+.28)<Math.abs(offset)+.2)continue;

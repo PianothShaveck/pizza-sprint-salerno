@@ -24,6 +24,18 @@ function pavement(net,e,side,along){
  return gap
 }
 
+// The two directions of the lungomare overlap in the road model.
+// Trace through both carriageways until there is room to stand.
+function footpath(net,e,shift){
+ const side=e.w*.5+.83
+ for(const along of [2.26,1.66,2.88]){
+  if(pavement(net,e,side,along-shift)<.7)continue
+  for(let far=side;far+side<=13.8;far+=.2){
+   if(pavement(net,e,-far,along-shift)>.7)return {along,side,far}
+  }
+ }
+}
+
 // OSM marks individual stop lines, sometimes on both carriageways. Group
 // the nearby lights of one junction, then face each one into its approach.
 // The timings are a game simulation, not municipal traffic schedules.
@@ -55,7 +67,8 @@ export class Crossings{
     let shift=0
     while(shift<min(6,e.l-2)&&pavement(net,e,e.w*.5+.55,1.25-shift)<.25)shift+=1.5
     const pedestrian=[3.7,-.3].find(d=>pavement(net,e,e.w*.5+.83,d-shift)>.7)
-    const p={e,x:e.b.x-e.dx*shift,z:e.b.z-e.dz*shift,group,pedestrian,offset:offset+(across?half:0)}
+    const walk=footpath(net,e,shift)
+    const p={e,walk,x:e.b.x-e.dx*shift,z:e.b.z-e.dz*shift,group,pedestrian,offset:offset+(across?half:0)}
     this.points.push(p)
     // Index the straight approach across tiny OSM segments, never a
     // parallel lane, the departure arm or an unrelated GPS itinerary.
@@ -168,21 +181,29 @@ function lantern(e){
  return lamps.get(key).clone()
 }
 
-// Keep the pedestrian entirely on the pavement, even if the player leaves
-// immediately. The raised hand is a response to stopping, not a blocking NPC.
+// One shared set of geometries per outfit. Separate hips and shoulders
+// let each pedestrian keep their own stride and acknowledge a stop.
 function walker(id){
  const key=id%3
  if(!locals.has(key)){
   const b=batch(),arm=batch(),skin=[0xffbd83,0x9b6244,0xd78c59][key]
   const shirt=[0x087d82,0xdf423e,0xffbc2c][key],hair=[0x522e28,0x221f28,0x362319][key]
   const navy=0x263855,white=0xfff4de
+  const legs=[]
   for(const s of [-1,1]){
-   b.rod(navy,[.102*s,.09,.03*s],[.09*s,.88,0],.067,.095,6)
-   b.box(white,.102*s,.055,.06+.03*s,.152,.11,.265)
+   const leg=batch()
+   leg.rod(navy,[0,-.78,.02],[0,0,0],.067,.095,6)
+   leg.box(white,0,-.815,.065,.152,.11,.265)
+   const limb=leg.finish()
+   limb.position.set(.103*s,.87,0)
+   legs.push(limb)
    b.box(navy,.053*s,1.515,.132,.025,.028,.022)
   }
-  b.rod(shirt,[.178,1.244,0],[.241,1.08,0],.093,.079,6)
-  b.rod(skin,[.241,1.08,0],[.275,.779,.08],.064,.05,6)
+  const right=batch()
+  right.rod(shirt,[0,0,0],[.063,-.164,0],.093,.079,6)
+  right.rod(skin,[.063,-.164,0],[.097,-.465,.08],.064,.05,6)
+  const sleeve=right.finish()
+  sleeve.position.set(.178,1.244,0)
   b.skin(shirt,[[.767,.185,.134,0],[1.129,.187,.134,0],[1.281,.218,.14,0],[1.35,.082,.08,0]],1)
   b.rod(white,[-.157,1.277,.129],[.161,.823,.151],.018)
   b.panel(0x9a5031,.172,.84,.13,.224,.205,.149)
@@ -196,10 +217,70 @@ function walker(id){
   arm.oval(skin,-.089,-.47,.072,.064,.089,.059,null,6,4)
   const body=b.finish(),hand=arm.finish()
   hand.position.set(-.178,1.244,0)
-  body.add(hand)
+  body.add(hand,sleeve,...legs)
   locals.set(key,body)
  }
  return locals.get(key).clone()
+}
+
+// Check the projected crossing before leaving the kerb, including cars
+// already committed on amber and riders continuing through the light.
+function occupied(p,r,from,to,seconds){
+ const {e,walk}=p
+ const x=p.x+e.dx*walk.along-e.dz*from,z=p.z+e.dz*walk.along+e.dx*from
+ const pace=(to-from)/seconds
+ function intersects(c,angle,speed,radius){
+  const u=c.x-x,v=c.z-z
+  if(u*u+v*v>90*90)return false
+  const dx=sin(angle)*speed+e.dz*pace,dz=-cos(angle)*speed-e.dx*pace
+  const t=max(0,min(seconds,-(u*dx+v*dz)/(dx*dx+dz*dz||1)))
+  return (u+t*dx)**2+(v+t*dz)**2<radius*radius
+ }
+ if(intersects(r,r.heading??0,r.v||0,1.58))return true
+ for(const c of r.cars||[])if(intersects(c,c.dir,c.speed,c.length+.6))return true
+ return false
+}
+function animateWalker(item,r,Y,now){
+ const {p,person:actor,root}=item,{e,walk}=p
+ const age=r.light?.p===p?now-r.light.at:Infinity
+ const wave=age>=0&&age<2.1?min(1,age*4,(2.1-age)*3):0
+ let stride=0,turn=-.63
+ if(walk){
+  const t=phase(p,now),cycle=Math.floor((now+p.offset)/period)
+  const delay=green+amber+.18+((e.b.i+cycle)%5)*.067
+  const duration=min(period-.29-delay,(walk.side+walk.far)/(1.46+e.b.i%4*.09))
+  if(item.cycle!==cycle){
+   if(item.departed){
+    item.left=!item.left
+    // Sometimes linger on the new pavement for a full cycle.
+    item.rest=(cycle+e.b.i)%3===0
+   }else item.rest=false
+   item.departed=false;item.cycle=cycle
+  }
+  const from=item.left?-walk.far:walk.side,to=item.left?walk.side:-walk.far
+  if(!item.rest&&!item.departed&&t>=delay&&t<delay+duration){
+   const elapsed=t-delay
+   // On first streaming into range a crossing may already be underway.
+   // A blocked walker can retry briefly, without jumping into the road.
+   const start=item.recent?elapsed:0
+   if(start<=.42&&!occupied(p,r,from,to,duration-start)){
+    item.departed=true;item.start=delay+start
+   }
+  }
+  item.recent=true
+  const u=item.departed?min(1,max(0,(t-item.start)/(delay+duration-item.start))):0
+  const side=from+(to-from)*u,d=walk.along
+  const weight=min(1,u*13,(1-u)*13)
+  stride=sin((to-from)*u*4.45)*.43*weight
+  const face=side>0?-1:1,heading=item.left?1:-1
+  turn=face*.63*(1-weight)+heading*1.57*weight
+  actor.position.set(side,Y(p.x-e.dz*side+e.dx*d,p.z+e.dx*side+e.dz*d)-root.position.y+.063*stride**2,-d)
+ }
+ const [hand,sleeve,a,b]=actor.children
+ hand.rotation.z=-.04-wave*(2.36+.32*sin(now*15))
+ hand.rotation.x=-stride*.76*(1-wave);sleeve.rotation.x=stride*.76
+ a.rotation.x=stride;b.rotation.x=-stride
+ actor.rotation.y=turn+.32*wave+.07*sin(now*2+e.b.i)
 }
 
 export class Signals{
@@ -230,6 +311,7 @@ export class Signals{
    const {p}=item,d=(p.x-r.x)**2+(p.z-r.z)**2
    if(d>105**2){
     if(item.root)item.root.visible=false
+    item.recent=false
     continue
    }
    if(!item.root)this.build(item)
@@ -242,11 +324,8 @@ export class Signals{
    const actor=item.person
    if(!actor)continue
    actor.visible=(!r.free||r.tourPeople!==false)&&d<48**2
-   if(!actor.visible)continue
-   const age=r.light?.p===p?trafficSeconds(r)-r.light.at:Infinity
-   const wave=age>=0&&age<2.1?min(1,age*4,(2.1-age)*3):0
-   actor.children[0].rotation.z=-.04-wave*(2.36+.32*sin(r.seconds*15))
-   actor.rotation.y=-.63+.32*wave+.07*sin(r.seconds*2+p.e.b.i)
+   if(!actor.visible){item.recent=false;continue}
+   animateWalker(item,r,this.Y,trafficSeconds(r))
   }
  }
 }
