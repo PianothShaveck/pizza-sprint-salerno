@@ -167,7 +167,9 @@ export class Stage{
   let pan=l*(landscape?1.17:0);
   cam.fov=mix((landscape?56:69)+r.v*.235+this.surge*5.4+tight*(landscape?12:8),landscape?44:56,l);cam.updateProjectionMatrix();
   cam.position.set(X-right*pan,up,Z-side*pan);
-  let pitch=mix((landscape?.289:.249)+high*.135-rush*.048,landscape?.165:.155,l)-h;
+  // Leave the bottom strip for the pedals and the first-ride hint.
+  const shortScreen=!landscape&&!this.framing?clamp((590-innerHeight)/110,0,1)*.067:0
+  let pitch=mix((landscape?.289:.249+shortScreen)+high*.135-rush*.048,landscape?.165:.155,l)-h;
   if(tight)pitch=mix(pitch,Math.atan((up-r.y-1.36)/distCam),tight);
   if(!this.framing)this.rise=mix(this.rise||0,home||r.encounter||r.hold?0:this.freePitch||0,1-Math.exp(-dt*12));
   pitch-=this.rise;

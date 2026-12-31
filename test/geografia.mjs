@@ -5,7 +5,7 @@ import {Group,Scene,Vector3} from '../dist/three.module.js'
 import {bespoke,Frontages} from '../dist/facciate.js'
 import {architecture} from '../dist/architetture.js'
 import {addresses} from '../dist/indirizzi.js'
-import {addressMatches,validPin} from '../dist/giro.js'
+import {addressMatches,validPin,nearbyPlaces,categories,approachPin,flipPin} from '../dist/giro.js'
 import {express,expressDetails,exits} from '../dist/arterie.js'
 import {trincerone} from '../dist/trincerone.js'
 import {City,nearWay} from '../dist/citta.js'
@@ -156,6 +156,19 @@ for(const p of bridges){
 }
 assert.equal(City.prototype.highView.call(viewCity,3732,1292),1)
 assert.equal(new Set(addresses.map(a=>a[1])).size,118)
+const centre={x:3732,z:1293}
+const ordered=nearbyPlaces(centre)
+assert.equal(ordered.length,addresses.length)
+assert.equal(ordered[0].name,'Metro Mercatello')
+assert.equal(nearbyPlaces(centre,'Parchi')[0].name,'Parco di Via Fornari')
+assert.deepEqual(new Set(categories.flatMap(c=>nearbyPlaces(centre,c))),new Set(ordered))
+for(const place of ordered){
+ const approach=approachPin(net,place),other=flipPin(approach)
+ assert(validPin(net,other))
+ assert.equal(other.name,place.name)
+ assert.equal(other.view,place.view)
+ assert.deepEqual(approach,addressMatches(net,place.name)[0].pin,place.name)
+}
 assert.equal(addressMatches(net,'metro').length,7)
 assert.equal(addressMatches(net,'metropolitana').length,7)
 assert.equal(addressMatches(net,'mariconda')[0].name,'Metro Mercatello')

@@ -1,6 +1,6 @@
 # Salerno dalla strada
 
-Apri **Giro libero**, tocca la lente e scrivi parte del nome. **Parti** ti porta su una strada percorribile vicino al luogo scelto. Durante il giro puoi usare **Teletrasporto** o arrivarci guidando con **Tappa GPS**. Se scegli la partenza o il teletrasporto, da fermo la visuale si orienta verso il luogo. Appena dai gas torna a seguire lo scooter. Con il movimento ridotto resta orientata sulla strada.
+In **Giro libero** sposta la mappa e tocca **Luoghi**. Le distanze in linea d’aria partono dal centro della mappa. Puoi scegliere una categoria dal menu in alto o scrivere parte del nome nella ricerca. **Parti** ti porta su una strada percorribile vicino al luogo scelto. Durante il giro puoi usare **Teletrasporto** o arrivarci guidando con **Tappa GPS**. Se scegli la partenza o il teletrasporto, da fermo la visuale si orienta verso il luogo. Appena dai gas torna a seguire lo scooter. Con il movimento ridotto resta orientata sulla strada.
 
 <img src="cinema.png" width="230" alt="The Space visto da viale Antonio Bandiera"> <img src="mercatello.png" width="230" alt="Ingresso del parco da via Fiume"> <img src="fratte.png" width="230" alt="La Sacra Famiglia a Fratte">
 

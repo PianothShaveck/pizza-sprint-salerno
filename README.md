@@ -8,7 +8,7 @@ Tre consegne per turno su 419,6 km di strade di Salerno. Puoi cambiare strada, m
 
 ## Un giro senza consegne
 
-Tocca **Giro libero**. Cerca una strada o scegli un punto della mappa, regola Traffico e Persone e premi **Parti**. Nessuna scadenza, nessuna buca. Puoi parlare con i gruppi, scattare foto e trovare cartoline. In corsa riapri la mappa e scegli fra **Tappa GPS** e **Teletrasporto**. Per sfidare il tuo fantasma tocca il cronometro accanto a una destinazione distante almeno 80 m.
+Tocca **Giro libero**. Sposta la mappa e tocca **Luoghi** per sfogliare i dintorni per categoria. Oppure cerca una strada o scegli un punto, regola Traffico e Persone e premi **Parti**. Nessuna scadenza, nessuna buca. Puoi parlare con i gruppi, scattare foto e trovare cartoline. In corsa riapri la mappa e scegli fra **Tappa GPS** e **Teletrasporto**. Per sfidare il tuo fantasma tocca il cronometro accanto a una destinazione distante almeno 80 m.
 
 Nella ricerca di **Giro libero** scrivi «metro» per trovare la stazione Duomo Via Vernieri e le sei fermate da Centrale a Stadio Arechi. Cerca «Trincerone» per partire sul viale sopra la stazione, oppure «Nettuno», «Martucci», «Vestuti», «Pinocchio» o «Acquedotto». [Vedi i 118 riferimenti urbani e le schermate](docs/luoghi.md). Li trovi anche durante le consegne. L'album resta di 14 cartoline.
 

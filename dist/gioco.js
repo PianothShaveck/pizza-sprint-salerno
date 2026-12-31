@@ -965,11 +965,11 @@ window.addEventListener('resize',()=>{stage.resize();paintAtlas();stage.render(0
 const lessons={
  right:['#rightKey','Tocca → per rientrare','Tocca → per rientrare'],
  go:['#gas','Tieni il gas · Casa rossa','Tieni ↑ · Vai alla casa rossa'],
- free:['#gas','Tieni il giallo · Rosso per frenare','Tieni ↑ · Spazio frena'],
+ free:['#gas','Gas · Tieni premuto','Tieni ↑ · Spazio frena'],
  greet:['#voice','Tocca il fumetto per salutare','Clicca il fumetto per salutare'],
  moveMap:['#radar','Mappa · Tappa o teletrasporto','M · Tappa o teletrasporto'],
  steer:['#left','Tocca ← per schivare','Tocca ← per schivare'],
- freeSteer:['#left, #rightKey','Tocca per spostarti · Tieni per curvare','← → brevi o tieni per curvare'],
+ freeSteer:['#left, #rightKey','Tocca ↔ o tieni in curva','← → brevi o tieni per curvare'],
  bay:['#nav','P blu · Sosta gratis','P blu · Sosta gratis'],
  bayL:['#left','Tocca ← · P gratis','Tocca ← · P gratis'],
  bayR:['#rightKey','Tocca → · P gratis','Tocca → · P gratis'],
