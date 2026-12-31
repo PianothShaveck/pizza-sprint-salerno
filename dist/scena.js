@@ -159,9 +159,14 @@ export class Stage{
   this.tray.visible=!!r.maxi&&!home;
   if(r.maxi){
    const {offset,strain,lost}=r.maxi;
-   this.stack.position.set(lost?.087:offset*.055,.031,0);
-   this.stack.rotation.z=lost?-.15:-offset*(.06+.21*strain);
-   this.stack.rotation.y=lost?.24:.045*offset
+   if(this.rackLoad!==r.maxi){this.rackLoad=r.maxi;this.fall=0}
+   const side=offset<0?-1:1;
+   if(lost)this.fall+=dt;
+   const t=this.effects.reduced?0:this.fall;
+   this.stack.visible=!lost||(!this.effects.reduced&&t<.53);
+   this.stack.position.set(offset*.055+side*t*2.35,.031+t*(.52-5.8*t),t*1.72);
+   this.stack.rotation.z=-offset*(.06+.21*strain)-side*t*3.1;
+   this.stack.rotation.y=.045*offset+t*.62
   }
   this.birds.animate(t,r);this.city.boats.position.y=.095*sin(t*1.53);
   for(let [c,m] of this.cars)if(!r.cars.includes(c)){this.scene.remove(m);this.carCache.get(m.userData.pool).push(m);this.cars.delete(c)}

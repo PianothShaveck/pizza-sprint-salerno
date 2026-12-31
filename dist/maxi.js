@@ -20,11 +20,15 @@ export function strain(r,dt,shock=0){
  // A short swerve is safe. Sustained lean at road speed pulls the
  // stack sideways. Give the player time to ease off and straighten.
  const lateral=r.roll*r.v
- const excess=Math.max(0,Math.abs(lateral)-5.8)
+ const extraSpeed=Math.max(0,r.maxSpeed-21)
+ const excess=Math.max(0,Math.abs(lateral)-5.8-.35*extraSpeed)
  load.offset+=(Math.max(-1,Math.min(1,lateral/9))-load.offset)*Math.min(1,dt*7)
  // A low-speed contact makes the cartons wobble. Straightening
  // promptly can save them. Hard impacts still knock them off.
- if(shock)load.strain=Math.min(1,load.strain+shock)
+ if(shock){
+  const protection=(1-r.tune[3]*.1)*(r.setup?.damage??1)*(r.skill==='assetto'?.8:1)
+  load.strain=Math.min(1,load.strain+shock*protection)
+ }
  else load.strain=Math.max(0,load.strain+dt*(excess?Math.min(1.42,excess*.32):-.86))
  if(load.strain<1)return
  load.lost=true

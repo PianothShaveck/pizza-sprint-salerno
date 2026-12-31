@@ -493,6 +493,13 @@ export class Imprevisti {
       }
       const phase=t*3+o.phase
       if(o.pickup){
+        // Moving traffic can cover a slice after the line was laid.
+        // Don't lure the rider into its bumper. Keep the token in place
+        // for riders who slow down and let the car clear.
+        if(kind==='slice'&&!hit&&r.cars.some(c=>{
+          const u=x-c.x,v=z-c.z
+          return Math.abs(u*c.e.dx+v*c.e.dz)<c.length+1.6&&Math.abs(v*c.e.dx-u*c.e.dz)<c.width+.54
+        })){o.model.visible=o.shadow.visible=false;continue}
         o.shadow.visible=close&&!hit
         if(hit) {
           o.model.visible=o.far.visible=false

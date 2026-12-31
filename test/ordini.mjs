@@ -58,7 +58,7 @@ assert(warm.tip-cold.tip>=HOT_BONUS)
 
 // Vary the actual arrival time by single seconds. Include both sides
 // of the hot threshold, the higher parking tariff and a missed sprint.
-let walks=0,late=0,lostBoth=0,paidWins=0,minimum=Infinity,maximum=0
+let walks=0,late=0,lostBoth=0,paidWins=0,heatWins=0,walkWins=0,minimum=Infinity,maximum=0
 for(const zone of [1,4,5])for(const limit of [45,60,90,120])
 for(const damage of [0,5,14,15,16,30,50,75,100])
 for(const metres of [0,4,25,64,200,250,251,360,950]){
@@ -83,7 +83,7 @@ for(const metres of [0,4,25,64,200,250,251,360,950]){
   assert.equal(walk.tip,withoutService.tip+walk.upstairs)
   assert.equal(walk.net,walk.fare+walk.tip+walk.bonus)
   const missed=pay.extra-walk.extra
-  assert.equal(walk.tip,Math.max(withoutService.tip,5*Math.ceil(.9*(pay.tip-missed)/5)))
+  assert.equal(walk.tip,Math.max(withoutService.tip,5*Math.ceil(.9*(pay.tip-pay.hot-pay.extra)/5)+walk.hot+walk.extra))
   assert(walk.net<=bay.net)
   if(missed){
    assert.equal(r.job.kind,'time')
@@ -92,13 +92,19 @@ for(const metres of [0,4,25,64,200,250,251,360,950]){
    if(pay.hot&&!walk.hot)lostBoth++
    continue
   }
-  assert(walk.net>=pay.net+50)
+  if(pay.hot&&!walk.hot){
+   assert(pay.net>walk.net)
+   heatWins++
+  }else{
+   assert(walk.net>=pay.net+50)
+   walkWins++
+  }
   minimum=Math.min(minimum,walk.net-pay.net)
   maximum=Math.max(maximum,walk.net-pay.net)
  }
 }
-assert(lostBoth>0&&paidWins>0)
-console.log(walks+' scelte a piedi (+'+minimum+'–'+maximum+' cent senza scadenze perse), '+late+' fuori tempo, '+lostBoth+' perdono caldo e Sprint, '+paidWins+' più convenienti pagando')
+assert(lostBoth>0&&paidWins>0&&heatWins>0&&walkWins>0)
+console.log(walks+' scelte a piedi ('+minimum+'–'+maximum+' cent senza scadenze perse), '+late+' fuori tempo, '+lostBoth+' perdono caldo e Sprint, '+(paidWins+heatWins)+' più convenienti pagando, '+walkWins+' salendo')
 
 // The real first route, with actual brake and gas inputs. Test the
 // late-arrival branch by waiting at departure once the clock starts.

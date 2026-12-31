@@ -25,6 +25,7 @@ const {config,save,sync}=profile();
 let bikeTab=false,result=null,reserved=false;
 const extraReady=()=>reserved&&!free&&!sprint&&canHire(config);
 const pad=new Controls();
+let launchAt=0;
 const keyCaps=all('.key');
 let dismissed='',tutorialDone=false,missed=false;
 let returnTo='',view=null,coach='',steerTime=0,lastResize=0,usedPower=false,seenCurve=false,looking=null;
@@ -113,7 +114,7 @@ function syncScreen(){
  $('[data-act=screen]').innerHTML=icon(screenMode?'minimize':'fullscreen')
 }
 function resetKeys(){
- pad.clear();looking=null;stage.freeLook=0;stage.freePitch=0;all('.key').forEach(n=>n.classList.remove('pressed'))
+ launchAt=0;pad.clear();looking=null;stage.freeLook=0;stage.freePitch=0;all('.key').forEach(n=>n.classList.remove('pressed'))
 }
 function show(next){
  state=next;document.body.dataset.state=next;
@@ -220,7 +221,7 @@ function signal(k,value){
   resetKeys();audio.fx('tap');prompt='';
   $('#hud').classList.add('meet');$('#parking').hidden=false;
   $('#line').textContent=value.fee===100?'«Dottò, lo guardo io!»':'«Capo, qui sta sicuro!»';
-  $('#fee').textContent='Paga '+value.fee/100+' €';
+  $('#fee').textContent='Paga '+euro(value.fee);
   $('#paid').textContent='+'+euro(value.pay.net);$('#paidQuality').textContent=parkingGrade(value.pay);
   $('#delay').textContent='Al piano · '+value.wait+' s';
   $('[data-act=walk]').disabled=!value.walk;
@@ -312,6 +313,12 @@ function controlsHelp(touch){
 function pairText(duo){
  const leg=q=>metric(q.metres)+' · +'+euro(q.prize);
  return leg(duo.current)+' ⇄ '+leg(duo.other)
+}
+function refreshPrices(){
+ if(modal!=='garage'||!sync())return false;
+ openPanel('garage');
+ $('#heading').textContent='Prezzi aggiornati';
+ return true
 }
 function openPanel(mode){
  if(mode==='garage'||mode==='zones'){sync();album.count()}
@@ -487,7 +494,7 @@ document.addEventListener('click',async e=>{
    break
   }
   case 'skill':{
-   if(modal==='garage'&&sync()){openPanel('garage');break}
+   if(refreshPrices())break;
    if(modal==='garage'&&buySkill(config)){
     const y=$('#card').scrollTop;
     equip();save();audio.fx('drop');openPanel('garage');$('#card').scrollTop=y
@@ -495,7 +502,7 @@ document.addEventListener('click',async e=>{
    break
   }
   case 'buy':{
-   if(modal==='garage'&&sync()){openPanel('garage');break}
+   if(refreshPrices())break;
    if(modal==='garage'&&buy(config,Number(el.dataset.id))){
     const y=$('#card').scrollTop;
     save();audio.fx('drop');openPanel('garage');$('#card').scrollTop=y
@@ -575,6 +582,12 @@ function requestTurbo(){
 }
 function controls(){
  const frame=pad.read();
+ // A tap skips the exchange at rest. Holding the same press rolls
+ // straight into the next order after the road comes back into view.
+ if(launchAt){
+  if(!frame.gas||performance.now()>=launchAt)launchAt=0;
+  else frame.gas=false
+ }
  for(const el of keyCaps)el.classList.toggle('pressed',frame[el.dataset.key]);
  return frame
 }
@@ -583,7 +596,10 @@ for(const button of keyCaps){
   const key=button.dataset.key;
   if(modal||state!=='ride'||ride.encounter)return;
   if(ride.hold&&ride.done===3){ride.step(ride.hold);return}
-  if(ride.hold>0){if(key==='gas')ride.depart();return}
+  if(ride.hold>0){
+   if(key!=='gas'||!ride.depart())return;
+   launchAt=performance.now()+240
+  }
   e.preventDefault();audio.enable();
   button.setPointerCapture(e.pointerId);
   pad.down(e.pointerId,key,e.clientX,e.clientY,button.parentElement.getBoundingClientRect());button.classList.add('pressed')
@@ -595,6 +611,7 @@ for(const button of keyCaps){
   if(pad.swipe(e.pointerId,e.clientX,e.clientY,ride.turboReady))requestTurbo()
  };
  button.onlostpointercapture=button.onpointerup=button.onpointercancel=e=>{
+  if(pad.fingers.get(e.pointerId)?.key==='gas')launchAt=0;
   pad.up(e.pointerId,e.type!=='pointerup');button.classList.remove('pressed')
  }
 }
@@ -620,7 +637,10 @@ onkeydown=e=>{
  if(state==='home'){if(e.code==='Enter'&&document.activeElement===document.body){audio.enable();start()}return}
  if(ride.encounter)return;
  if(ride.hold&&ride.done===3&&!e.repeat&&codes[e.code]==='gas'){ride.step(ride.hold);return}
- if(ride.hold>0){if(!e.repeat&&codes[e.code]==='gas')ride.depart();return}
+ if(ride.hold>0){
+  if(e.repeat||codes[e.code]!=='gas'||!ride.depart())return;
+  launchAt=performance.now()+240
+ }
  if(e.code.startsWith('Shift')&&!e.repeat)requestTurbo();
  if(e.code==='KeyC'&&!e.repeat)camera();
  if(e.code==='KeyM'&&!e.repeat)openPanel('gps');
@@ -628,7 +648,7 @@ onkeydown=e=>{
  if(e.code==='KeyU'&&!e.repeat)ride.reverse();
  if(codes[e.code]){e.preventDefault();if(!e.repeat)pad.keyDown(e.code)}
 };
-onkeyup=e=>pad.keyUp(e.code);
+onkeyup=e=>{if(codes[e.code]==='gas')launchAt=0;pad.keyUp(e.code)};
 function pause(){resetKeys();if(!modal&&state==='ride'&&!ride.finished)openPanel('pause')}
 document.addEventListener('visibilitychange',()=>{audio.setActive(!document.hidden);if(document.hidden)pause()});
 window.addEventListener('blur',pause);

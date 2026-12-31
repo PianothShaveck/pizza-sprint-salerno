@@ -161,10 +161,10 @@ export function receipt(r,fee=0,delay=0){
  if(time<=0||r.free)return null;
  const {grade,extra,hot,tip:base}=gratuity(r,time);
  const fare=Math.round(200+r.initial*.11)+(r.wet?100:0);
- // Doorstep service covers cooling. A timed prize missed on the stairs
- // must also come out of the quote before applying the 90% guarantee.
+ // Carrying the order upstairs protects most of the service tip,
+ // but it cannot restore lost heat or a missed time bonus.
  const curb=delay?gratuity(r,r.time):null;
- const guaranteed=curb?5*Math.ceil((curb.tip-curb.extra+extra)*.9/5):0;
+ const guaranteed=curb?5*Math.ceil((curb.tip-curb.extra-curb.hot)*.9/5)+extra+hot:0;
  const upstairs=Math.max(0,guaranteed-base);
  const tip=base+upstairs;
  return {fare,tip,extra,hot,upstairs,fee,net:fare+tip-fee+r.bag,delay,bonus:r.bag,quality:grade}
@@ -174,7 +174,7 @@ export function parking(r){
  // OSM distances are in metres to the nearest mapped public parking area.
  // Compress walking time for the game, particularly in the hills.
  const metres=r.goal.parking;
- const fee=r.zone===1||metres>250?200:100;
+ const fee=r.zone===1||metres>250?120:100;
  const wait=walkingTime(metres);
  return {age:0,fee,wait,pay:receipt(r,fee),walk:receipt(r,0,wait)}
 }

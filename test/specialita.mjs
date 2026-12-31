@@ -29,7 +29,11 @@ function seafront(id,installed,stop=18,earlyBoost=false){
  for(let i=0;i<60*60&&!r.done;i++){
   if(r.encounter){
    const {pay,walk}=r.encounter
-   if(walk)assert(walk.net>=pay.net+50&&walk.quality<=pay.quality)
+   if(walk){
+    assert(walk.quality<=pay.quality)
+    if(pay.hot&&!walk.hot)assert(pay.net>walk.net)
+    else assert(walk.net>=pay.net+50)
+   }
    assert(r.resolveParking(true))
    assert.equal(r.bill.net,pay.net)
    assert.equal(r.bill.quality,pay.quality)

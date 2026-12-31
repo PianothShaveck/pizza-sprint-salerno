@@ -54,11 +54,14 @@ export function rideLine(r){
   return
  }
  const x=p.x-r.x,z=p.z-r.z
- if(x*x+z*z<1.17){
+ if(x*x+z*z<1.46){
   p.hit=true
   const count=++line.next,full=count===3
   const amount=full&&!r.free?100:0
-  if(full){r.bag+=amount;r.charge=1;r.trios++}
+  if(full){
+   r.bag+=amount;r.charge=1;r.trios++;
+   if(!r.cool&&r.chain)r.chainTime=Math.max(r.chainTime,r.chainLimit)
+  }else r.charge=Math.min(1,r.charge+.12)
   r.emit('collect',{kind:'slice',count,amount,chain:r.chain})
  }else if(hypot(x,z)<13&&x*Math.sin(p.dir)-z*cos(p.dir)<-2.4){
   r.line=null;r.lineAfter=r.odometer+50
