@@ -98,3 +98,18 @@ Gemini Neon ha consultato i due filmati per fotogrammi, una selezione delle 18 s
 - **Gomma**. Il riavvio immediato permetteva di recuperare gli 8 s. Ora chi lascia la partita perde la riparazione finché la tappa è aperta. Provati riavvio prima e dopo la prima consegna, pagamento ripetuto e persistenza per singolo scooter. In una prova con 1,13 s residui e una camminata da 5 s il test premeva «A piedi» nonostante fosse disabilitato. Verificati il rifiuto senza addebiti e la successiva consegna pagando.
 - **Leggibilità**. Tolto il doppione della qualità durante lo scambio e nascosto il conto alla rovescia della tappa terminata. Restano i cronometri di gara e degli ordini a tempo condiviso. Prove a 320 × 568, 568 × 320, 480 × 320 e 360 × 720. Ripetuti anche i 48 casi di comandi touch senza errori.
 - **Paesaggio**. Intonaci differenziati anche fra sagome con identificativi consecutivi, portoni rivolti verso la strada su case basse e tetti a falde. Verificati gli scorci da via Nicola Petrosino verso via Irno. I nomi sulle vetrine generiche si ripetono meno nei 18 metri vicini all’interno dello stesso settore.
+
+### Quanto conviene pagare
+
+Con `node tools/soste.mjs`, 12 itinerari per ognuna delle sette zone, ripetuti con i componenti di serie e al massimo. Al primo incontro si confrontano i ricavi netti proposti al giocatore. Alla camminata si sottrae il rischio mostrato moltiplicato per 1,50 €, ipotizzando di ricorrere all’officina in caso di danno. Nessuna pattuglia e nessuna gomma ereditata. Non si converte in denaro il tempo perso riparando durante il turno.
+
+| Ricambi | Posto blu | Solo pagamento possibile | Conviene pagare | Conviene camminare |
+|---|---:|---:|---:|---:|
+| Serie | 0 | 6 | 52 | 26 |
+| Massimi | 1 | 3 | 56 | 24 |
+
+Il pilota di questo confronto segue il centro della carreggiata. Con lo sterzo puntato appositamente sugli stalli, `node test/sosta.mjs --esteso` ha raggiunto 130 soste gratuite. Questi risultati descrivono due strategie di guida, senza stime sulla frequenza con cui un giocatore vedrà lo stallo.
+
+### Scuola Gennaro Barra
+
+Il modello del Lungomare Trieste usa il perimetro di OpenStreetMap. Per il piano chiaro, le cornici, le finestre, il balcone e le bandiere è stata usata come riferimento visivo la [fotografia pubblicata da Irno24](https://www.irno24.it/salerno-davanti-scuola-barra-una-targa-per-i-morti-di-covid). Le geometrie sono originali e semplificate. Il numero e la disposizione di alcuni elementi sono adattati alle dimensioni della mappa. La foto non è inclusa nel gioco.
