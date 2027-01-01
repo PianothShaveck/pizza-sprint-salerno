@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import * as T from '../dist/three.module.js'
-import {City} from '../dist/citta.js'
+import {City,nearWay} from '../dist/citta.js'
 import {Look} from '../dist/sguardo.js'
 import {Ride,field,streets,wrap,dist} from '../dist/corsa.js'
 import {roadField} from '../dist/pendenza.js'
@@ -60,6 +60,17 @@ assert(SCATTI.length>=4&&SCATTI.length<=6)
 
 for(const cpu of [true,false]){
  const scene=new T.Scene(),city=new City(scene,map,Y,cpu)
+ // The stadium forecourts share their layout across tiles and quality levels.
+ const lots=new Set([...city.tiles.values()].flatMap(t=>t.lots||[]))
+ assert.equal(lots.size,7)
+ const parked=[...city.tiles.values()].flatMap(t=>t.deco.filter(d=>d[3]===18))
+ assert(parked.length>20&&parked.length<150)
+ assert.equal(parked.length,[...lots].flatMap(l=>l.slots.filter(s=>s[4])).length)
+ const paths=map.paths.map(([,p])=>[null,0,0,0,p])
+ for(const [x,z] of parked){
+  assert(nearWay(x,z,map.roads)[0]>4.55)
+  assert(nearWay(x,z,paths)[0]>2.5)
+ }
  const cam=new T.PerspectiveCamera(54,1,.18,14000)
  const stage={r,Y,city,cam,scene}
  const look=stage.lookMode={stage,bike:false,post:null}

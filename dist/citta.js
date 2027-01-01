@@ -1,5 +1,6 @@
 import {piers} from './complessi.js'
-import {trincerone,avenueGround} from './trincerone.js'
+import {forecourts,paintParking,verges,planter,visibleCar} from './piazzali.js'
+import {trincerone,avenueGround,parkedCar} from './trincerone.js'
 import {stationWall} from './vernieri.js'
 import * as T from './three.module.js'
 import {rng,cos,sin,PI,min,max,abs,hypot,atan2,clamp,dist} from './corsa.js'
@@ -201,7 +202,7 @@ export class City{
   const index=(kind,item,p,margin=14)=>{
    let x1=1e6,x2=-1e6,z1=1e6,z2=-1e6;
    for(let i=0;i<p.length;i+=2){x1=min(x1,p[i]);z1=min(z1,p[i+1]);x2=max(x2,p[i]);z2=max(z2,p[i+1])}
-   for(let x=F((x1-margin)/tile);x<=F((x2+margin)/tile);x++)for(let z=F((z1-margin)/tile);z<=F((z2+margin)/tile);z++)this.cell(x,z)[kind].push(item)
+   for(let x=F((x1-margin)/tile);x<=F((x2+margin)/tile);x++)for(let z=F((z1-margin)/tile);z<=F((z2+margin)/tile);z++)(this.cell(x,z)[kind]??=[]).push(item)
   };
   // Short portions of a long way are drawn only on the cells it crosses.
   // Keep the original available in map.roads for routing and minimap display.
@@ -302,6 +303,7 @@ export class City{
    if((type===0||type===1||type===8)&&d<1.38)return;
    t.deco.push(item);
    if(type<3||type===8)index('plants',item,[x,z],12)
+   return true
   }
   for(const [x,z,a,w] of gates){
    const span=min(3.2,w*.37);
@@ -452,6 +454,22 @@ export class City{
   }
   for(const [x,z,a,type] of [[-649,-688,1.12,5],[-646,-672,-.32,4],[-642,-673,-.32,5],
    [-639,-667,-.36,6],[-640,-663,-.36,0],[-637,-659,-.36,5]])decor(x,z,a,type);
+  const clear=(x,z)=>{
+   const t=this.cell(F(x/tile),F(z/tile))
+   return nearWay(x,z,t.roads)[0]>4.55&&!t.shadows.some(([,,p])=>inPolygon(x,z,p)||atLine(x,z,p)[0]<3.2)
+    &&nearWay(x,z,t.closed)[0]>4.55
+    &&!t.paths.some(([,p])=>atLine(x,z,p)[0]<3.5)
+    &&!t.rail.some(r=>inPolygon(x,z,r.polygon))
+    &&!t.deco.some(([u,v])=>hypot(x-u,z-v)<3.15)
+  }
+  verges((x,z,a,type)=>{
+   if(clear(x,z)&&decor(x,z,a,type))this.cell(F(x/tile),F(z/tile)).deco.push([x,z,a,19,1,0])
+  })
+  forecourts(map.land,inPolygon,clear,lot=>{
+   index('lots',lot,lot.p,2)
+   for(const [x,z,a,k,parked] of lot.slots)if(parked)
+    this.cell(F(x/tile),F(z/tile)).deco.push([x,z,a+(k%2?PI/2:-PI/2),18,1,k])
+  })
   this.landmarks=monumenti();
   for(let m of this.landmarks){
    let x=(m.lon-14.76)*84450,z=(40.67-m.lat)*111050;
@@ -609,6 +627,7 @@ export class City{
   hillside(c,x,z,this.Y.raw||this.Y);
   if(job&&performance.now()>=job.until)yield;
   for(let [i,p] of t.areas){linea(p,c);c.fillStyle=['','#82b964','#ffda9d','#55b2cd','#c4b8ac'][i];c.fill()}
+  if(t.lots)paintParking(c,t.lots,quality);
   gardenWater(c,x,z);
   if(x+tile>1300&&x<1420&&z+tile> -1800&&z< -1720){
    c.save()
@@ -997,6 +1016,8 @@ export class City{
   if(q)for(let [x,z,a,type,side,seed] of t.deco){
    if(job&&performance.now()>=job.until)yield;
    let r=rng(seed),y=Y(x,z),dx=sin(a)*side,dz=-cos(a)*side;
+   if(type===19){planter(b,Y,x,z,a,q===2);continue}
+   if(type===18){if(visibleCar(q,seed))parkedCar(b,x,z,a,seed,Y,q===2);continue}
    if(type===0){
     if(q===2||!this.cpu)palm(b,x,y,z,4.35+r()*3.05,r,q===2);
     else{let h=4.35+r()*3.05;b.pole(x,y-.2,z,.2,h,0x966746,.14);b.ball(x,y+h,z,2.4,1.3,2.6,0x419046)}
@@ -1178,7 +1199,7 @@ export class City{
      if(abs(dx*cos(a)+dz*sin(a))<5.4&&abs(dz*cos(a)-dx*sin(a))<2.1)return true;
      continue
     }
-    const radius=type===11||type===16?2.65:type===4||type===6||type===13?1.88:.84;
+    const radius=type===18||type===19?2.45:type===11||type===16?2.65:type===4||type===6||type===13?1.88:.84;
     if(dx*dx+dz*dz<radius*radius)return true
    }
   }

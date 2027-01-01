@@ -98,3 +98,8 @@ Fra i riferimenti per la modellazione figurano la [serra del Mercatello](https:/
 Per aggiungere altri edifici, usa gli identificativi della mappa in [architetture.js](../dist/architetture.js) e scegli in [indirizzi.js](../dist/indirizzi.js) un punto di arrivo sulla strada e uno da inquadrare. Il controllo `node test/geografia.mjs` verifica i punti selezionabili, gli ingombri sulla carreggiata e il rilascio delle geometrie distanti.
 
 Quando rigeneri la mappa, verifica anche gli indici dei tracciati in [metro.js](../dist/metro.js) e le posizioni in [fermate.js](../dist/fermate.js). Il test geografico controlla la continuità del percorso, gli attraversamenti, le fermate e la separazione dei convogli a Mercatello.
+
+
+### Verso lo stadio
+
+Cinque perimetri di sosta attorno all’Arechi provengono dalle aree pavimentate OpenStreetMap già incluse. Le righe, le vetture ferme e le fasce di accesso su viale Bandiera e viale Palumbo sono una ricostruzione scenografica. Non indicano la reale disponibilità di parcheggio. Riferimenti per l’area dello [stadio](https://comune.salerno.it/luogo/stadio-comunale-arechi) e per i parcheggi su [viale Palumbo](https://coparking.ch/it/Italy/parking/parcheggio-stadio-arechi-18748) e [piazzale Viani](https://coparking.ch/it/Italy/parking/parcheggio-stadio-arechi-18746).
