@@ -40,7 +40,7 @@ import {icon,prepIcons,metric,euro,drawMap} from './ui.js'
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const {config,save,sync}=profile();
 let cup=null,cupZone=0,cupBack='',firstCup=false,betterCup=false;
-let zoneSelection=null;
+let zoneSelection=null,showChallenges=false;
 let pace=null,department=0,proTab=false,selectedTest=null,grade=0;
 let bikeTab=false,result=null,reserved=false;
 const extraReady=()=>reserved&&!cup&&!ride.night&&!free&&!sprint&&!ride.bundle&&canHire(config);
@@ -188,8 +188,8 @@ function rackOption(){
  if(config.deliveries<3||state==='ride'&&!ride.finished)return '';
  if(!canHire(config))reserved=false;
  return '<button class="row rack" data-act="rack" aria-pressed="'+reserved+'" '+(canHire(config)?'':'disabled')+'>'+
-  icon(reserved?'on':'box')+'<span>Noleggio Maxi · 1 turno<small>+'+euro(PREMIUM)+' a tappa senza urti forti né pieghe estreme</small>'+
-  '<small>'+(reserved?'Noleggio al primo gas':'Turni normali e pizzerie')+'</small></span><b>'+euro(HIRE)+'</b></button>'
+  icon(reserved?'on':'box')+'<span>Maxi · 1 turno<small>+'+euro(PREMIUM)+(modal==='zones'&&!reserved?' a tappa intatta':' a tappa senza urti forti né pieghe estreme')+'</small>'+
+  (reserved?'<small>Addebito al primo gas</small>':modal==='zones'?'':'<small>Turni normali e pizzerie</small>')+'</span><b>'+euro(HIRE)+'</b></button>'
 }
 function account(){
  const unpaid=ride.pending>0?'<div class="extra">'+(ride.finished?'Bonus persi<b>−':'A fine turno<b>')+euro(ride.pending)+'</b></div>':'';
@@ -268,7 +268,7 @@ function start(replay=false,sky='',plan=replay?activePlan:null,shipment=plan?rid
  avg=0;frames=0;show('ride');stage.render(0,false);latest=performance.now()
 }
 function beginTour(pin){
- previousShift={zone,shop,orders};
+ previousShift=zoneSelection||{zone,shop,orders};
  tourStart=pin;origin=pin.node;free=true;shop=-1;
  start()
 }
@@ -339,6 +339,7 @@ function backHome(){
  }
  if(daily){shop=-1;zone=0;free=false}
  stage.sprint=pace=sprint=daily=null;ride.daily=ride.stock=false;ride.random=null;ride.offerDouble=false;ride.roundIndex=0;
+ ride.secured=ride.tableOrder=false;ride.reportZone=0;
  equip();ride.intro=false;ride.reset(0);weather();stage.pitch=0;stage.orbit=0;
  stage.last=null;stage.look=1;stage.scale=1;stage.resize();stage.city.update(ride,true);stage.render(.016,true);
  show('home')
@@ -571,7 +572,10 @@ function settingsPanel(){
 }
 function openPanel(mode){
  if(mode==='gps'&&ride.free&&state==='ride')mode='explore';
- if(mode==='zones'&&state==='home'&&!modal)zoneSelection={shop,zone,orders,free,origin}
+ if(mode==='zones'&&state==='home'&&!modal){
+  showChallenges=false;
+  zoneSelection={shop,zone,orders,free,origin}
+ }
  if(mode==='garage'||mode==='zones'){sync();album.count()}
  if(mode==='album'&&modal!=='sight'&&modal!=='album')albumReturn=modal;
  if(mode==='garage'&&modal!=='garage'&&modal!=='testRoad')returnTo=modal;
@@ -614,8 +618,12 @@ function openPanel(mode){
   title.textContent=sights[sightId].name;card.className='sight';
   content=album.detail(sightId,state==='ride')
  }else if(mode==='zones'){
-  title.textContent='Salerno';card.className='mapcard';
-  content=mapTag+'<div class="switches"><button data-act="career" class="'+(free||shop>=0?'':'selected')+'">Turni</button><button data-act="shops" class="'+(shop>=0?'selected':'')+'">Pizzerie</button><button data-act="free" class="'+(free?'selected':'')+'">Libero</button></div><div id="list"></div>'
+  title.textContent='Salerno';card.className=showChallenges?'mapcard specials':'mapcard';
+  const page=showChallenges?'challenges':shop>=0?'shops':'career';
+  const tabs=[['career','Turni'],['challenges','Sfide'],['shops','Pizzerie'],['free','Libero']];
+  content=(showChallenges?'':mapTag)+'<div class="switches">'+tabs.map(([id,text])=>
+   '<button data-act="'+id+'"'+(id===page?' class="selected" aria-current="page"':'')+'>'+text+'</button>'
+  ).join('')+'</div><div id="list"></div>'
  }else if(mode==='gps'){
   title.textContent=ride.waypoint?'Tappa intermedia':'Destinazione';
   card.className='gpscard';
@@ -679,15 +687,28 @@ function openPanel(mode){
  if(mode==='gps'||mode==='zones')paintAtlas()
 }
 function zoneList(){
+ const list=$('#list');
+ if(showChallenges){
+  const unlock=config.deliveries<3?'<p class="nextShift">'+icon('moon')+'<span>Notte e Tre al volo</span><b>'+config.deliveries+'/3 consegne</b></p>':'';
+  list.innerHTML=dayEntry()+entry(config)+batchEntry(config)+(unlock||
+   row('night','Turno di notte<small>Ruggi · Pattuglia · Fuorni</small>','moon','<b>'+stars(config.stars.notte||0)+'</b>'));
+  return
+ }
  if(shop>=0){
-  $('#list').innerHTML='<p>Tre consegne · Stelle per qualità media e richieste dei clienti.</p>'+places.map(([label],i)=>'<button data-act="shop" data-id="'+i+'" class="row">'+icon('pin')+'<span></span><b>'+((config.stars['p'+i]||0)?stars(config.stars['p'+i]):'')+'</b></button>').join('');
-  all('#list .row span').forEach((el,i)=>el.textContent=places[i][0]);return
+  list.innerHTML=rackOption()+'<p>Tre consegne · Stelle per qualità media, guida e richieste dei clienti.</p>'+places.map(([label],i)=>
+   '<button data-act="shop" data-id="'+i+'" class="row '+(i===shop?'selected':'')+'">'+icon('pin')+'<span></span><b>'+((config.stars['p'+i]||0)?stars(config.stars['p'+i]):'')+'</b></button>'
+  ).join('');
+  all('#list [data-act=shop] span').forEach((el,i)=>el.textContent=places[i][0]);return
  }
  const lessons=config.school<9
  const shifts=zones.map((_,i)=>previewShift(net,i,lessons&&i===0?0:config.wins[i]||0,!lessons))
  zoneStarts=shifts.map(s=>s.origin)
- const next=config.deliveries<3?'<p class="nextShift">'+icon('moon')+'<span>Notte e Tre al volo</span><b>'+config.deliveries+'/3 consegne</b></p>':'';
- $('#list').innerHTML=batchEntry(config)+entry(config)+(config.deliveries>=3?row('night','Turno di notte<small>Ruggi · Pattuglia · Fuorni</small>','moon','<b>'+stars(config.stars.notte||0)+'</b>'):'')+dayEntry()+next+(config.deliveries>=3?rackOption():'')+zones.map(([label],i)=>'<button data-act="zone" data-id="'+i+'" class="row '+(zone===i?'selected':'')+'"><span>'+(i+1)+' · '+label+(shifts[i].table?'<small>Tavolata · 2 tappe</small>':!lessons&&(config.patrolled&(1<<i))?'<small>Sosta libera</small>':'')+'</span>'+(shifts[i].length?'<small>≈'+metric(Math.round(shifts[i].length/50)*50)+'</small>':'')+'<b>'+stars(config.stars[i]||0)+'</b></button>').join('');
+ list.innerHTML=(config.deliveries>=3?rackOption():'')+zones.map(([label],i)=>{
+  const shift=shifts[i],detail=shift.table?'Tavolata · 2 tappe':!lessons&&(config.patrolled&(1<<i))?'Sosta libera':'';
+  const length=shift.length?'<small>≈'+metric(Math.round(shift.length/50)*50)+'</small>':'';
+  return '<button data-act="zone" data-id="'+i+'" class="row '+(zone===i?'selected':'')+'"><span>'+(i+1)+' · '+label+
+   (detail?'<small>'+detail+'</small>':'')+'</span>'+length+'<b>'+stars(config.stars[i]||0)+'</b></button>'
+ }).join('');
 }
 function paintAtlas(){
  if(!modal)return;
@@ -715,7 +736,7 @@ function paintAtlas(){
   let b=c.getBoundingClientRect(),[x,z]=c.project((e.clientX-b.left)/b.width,(e.clientY-b.top)/b.height);
   if(shop>=0){
    let p={x,z};shop=places.indexOf(places.reduce((a,b)=>dist(p,a[1])<dist(p,b[1])?a:b));
-   let sel=all('#list .row');sel.forEach((v,i)=>v.classList.toggle('selected',i===shop));sel[shop].scrollIntoView({block:'center'});paintAtlas();return
+   let sel=all('#list [data-act=shop]');sel.forEach((v,i)=>v.classList.toggle('selected',i===shop));sel[shop].scrollIntoView({block:'center'});paintAtlas();return
   }
   const p={x,z},hit=c.hits.reduce((a,b)=>dist(p,a)<dist(p,b)?a:b);
   const units=c.project(1,.5)[0]-c.project(0,.5)[0];
@@ -737,6 +758,7 @@ function close(){
  if(modal==='album'&&albumReturn){openPanel(albumReturn);return}
  if(modal==='garage'&&ride.exam&&ride.finished&&state==='ride'){backHome();return}
  if(modal==='garage'&&returnTo){openPanel(returnTo);return}
+ if(zoneSelection&&(modal==='daily'||modal==='explore')){openPanel('zones');return}
  if(modal==='zones'&&zoneSelection){
   ;({shop,zone,orders,free,origin}=zoneSelection)
   zoneSelection=null
@@ -996,9 +1018,10 @@ document.addEventListener('click',async e=>{
   }
   case 'home':backHome();break;
   case 'shop':shop=Number(el.dataset.id);orders=nearbyOrders(places[shop][1]);free=false;origin=null;start();break;
-  case 'shops':shop=0;free=false;orders=nearbyOrders(places[shop][1]);openPanel('zones');break;
+  case 'challenges':showChallenges=true;shop=-1;free=false;openPanel('zones');break;
+  case 'shops':showChallenges=false;shop=0;free=false;orders=nearbyOrders(places[shop][1]);openPanel('zones');break;
   case 'zone':shop=-1;zone=Number(el.dataset.id);free=false;origin=null;start();break;
-  case 'career':shop=-1;free=false;openPanel('zones');break;
+  case 'career':showChallenges=false;shop=-1;free=false;openPanel('zones');break;
   case 'free':case 'explore':openPanel('explore');break;
   case 'uturn':ride.reverse();break;
   case 'cam':if(free&&state==='ride'&&!modal)openLook(null);else camera();break;
