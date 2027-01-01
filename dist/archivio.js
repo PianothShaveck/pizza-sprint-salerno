@@ -39,7 +39,7 @@ export function offlineLabel(){
  if(failed)return removable()?'Rimuovi · Riprova':'Offline · Riprova'
  if(state==='previous')return 'Copia precedente · Rimuovi'
  if(state==='waiting')return 'Chiudi le schede e riapri'
- return state==='ready'?'Copia offline · Rimuovi':'Gioca offline · 6,7 MB'
+ return state==='ready'?'Copia offline · Rimuovi':'Gioca offline · '+document.documentElement.dataset.offlineMb+' MB'
 }
 const removable=()=>state==='ready'||state==='previous'
 function ask(worker,restore=false){

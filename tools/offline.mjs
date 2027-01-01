@@ -1,5 +1,5 @@
 // Run before publishing when assets change. Normal local play needs no build.
-import {readFileSync,readdirSync,writeFileSync} from 'node:fs'
+import {readFileSync,readdirSync,statSync,writeFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {fileURLToPath} from 'node:url'
 const root=new URL('../dist/',import.meta.url)
@@ -17,10 +17,17 @@ const imports={}
 for(const [file,url] of versioned)if(file.endsWith('.js'))imports['./'+file]='./'+url
 const entry=new URL('index.html',root)
 const original=readFileSync(entry,'utf8')
-const page=original.replace(/<script type="importmap">.*?<\/script>/,
+const shell=original.replace(/<script type="importmap">.*?<\/script>/,
  '<script type="importmap">'+JSON.stringify({imports})+'</script>')
  .replace(/href="([\w.-]+\.(?:css|js))(?:\?ps=\w+)?"/g,(_,file)=>'href="'+versioned.get(file)+'"')
  .replace(/import\('\.\/gioco\.js(?:\?ps=\w+)?'\)/,"import('./"+versioned.get('gioco.js')+"')")
+// Display the uncompressed payload of the same files the worker stores.
+// Keep the HTML in this calculation even when the import map changes size.
+const payload=files.filter(f=>f!=='index.html').reduce((n,f)=>n+statSync(new URL(f,root)).size,0)
+const sizeLabel=html=>((payload+Buffer.byteLength(html))/1e6).toFixed(1).replace('.',',')
+const withSize=html=>html.replace(/data-offline-mb="[\d,]+"/,'data-offline-mb="'+sizeLabel(html)+'"')
+const page=withSize(withSize(shell))
+if(!page.includes('data-offline-mb="'+sizeLabel(page)+'"'))throw Error('Dimensione offline assente')
 if(!page.includes('<script type="importmap">')||page.includes('href="undefined"'))throw Error('Controlla i riferimenti in index.html')
 if(page!==original){
  if(process.argv.includes('--check'))throw Error('Aggiorna index.html con node tools/offline.mjs')

@@ -120,9 +120,13 @@ const service=Object.assign(new EventTarget(),{
   return registration
  }
 })
+const mb=source('index.html').match(/data-offline-mb="(\d+,\d)"/)[1]
+const assets=JSON.parse(source('offline.js').match(/^const assets=(.*)$/m)[1])
+const bytes=assets.reduce((n,f)=>n+readFileSync(new URL('../dist/'+f,import.meta.url)).length,0)
+assert.equal(mb,(bytes/1e6).toFixed(1).replace('.',','))
 function tab(){
  const page={navigator:{serviceWorker:service,locks},window:Object.assign(new EventTarget(),{caches}),
-  caches,URL,MessageChannel,document:{querySelector(){return null}},clearTimeout,
+  caches,URL,MessageChannel,document:{documentElement:{dataset:{offlineMb:mb}},querySelector(){return null}},clearTimeout,
   setTimeout:(fn,ms)=>setTimeout(fn,ms===2500?50:2000)}
  const js=source('archivio.js').replace('import.meta.url',JSON.stringify(root+'archivio.js'))
   .replaceAll('export ','')
@@ -144,7 +148,7 @@ await attempt
 assert.match(opening.label(),/Riprova/)
 attach(second)
 const a=tab()
-assert.match(a.label(),/Gioca/)
+assert.equal(a.label(),'Gioca offline · '+mb+' MB')
 await a.click()
 assert.match(a.label(),/Rimuovi/)
 assert.equal(removed,0);assert.equal(registered,0)
