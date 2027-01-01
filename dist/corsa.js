@@ -179,7 +179,7 @@ export class Ride{
  reset(id,free=false,origin=null,order=null,bundle=null){
   this.lastPass=null;this.lastSteer=-Infinity;
   this.spare=false;this.offered=false;this.sideOrder=null;this.warned=null;
-  this.clean=0;this.reserveUsed=false;this.pending=this.payout=this.stopsClose=this.maxiSafe=this.stopsHot=0;
+  this.turbos=this.clean=0;this.reserveUsed=false;this.pending=this.payout=this.stopsClose=this.maxiSafe=this.stopsHot=0;
   this.bundle=!free&&bundle?{...bundle,hot:0,grades:[]}:null;
   Object.assign(this,{finished:false,maxi:null,zone:id,free,done:0,money:0,pts:0,odometer:0,seconds:0,signalWait:0,move:false,cool:0,stun:0,park:0,hold:0,roll:0,v:0,steer:0,lean:0,cars:[],crashes:0,fares:0,tips:0,fees:0,encounter:null,bill:null,bonus:0,bag:0,chain:0,passes:0,charge:1,boost:0,events:[],cell:null,prevWorld:null,waypoint:null,trail:[],hint:null,expired:0,minorHits:0,drift:0});
   this.sinceWarp=0;
@@ -256,7 +256,9 @@ export class Ride{
     this.job.startTime=this.time;this.job.startDamage=this.damage
    }
   }
-  if(this.night&&!this.free){
+  if(this.storyJob?.contact&&this.done===(this.table?1:2)){
+   this.customer={...this.customer,...this.storyJob.contact}
+  }else if(this.night&&!this.free){
    this.customer=nightClient(this.done);this.job=nightJob(this)
   }else if(!this.free&&this.done===this.guestStop){
    this.customer={...this.customer,name:'V. De Luca',guest:true}
@@ -595,7 +597,7 @@ export class Ride{
   if(pulse)this.boost*=.44
   this.charge=min(1,this.charge+left)
   if(!this.reserveUsed&&this.reserveBoost){this.charge=min(1,this.charge+this.reserveBoost);this.reserveUsed=true}
-  this.emit('turbo',{pulse});return true
+  this.turbos++;this.emit('turbo',{pulse});return true
  }
  get looseBonus(){return Math.max(0,this.bag-(this.maxi&&!this.maxi.lost?PREMIUM:0))}
  stash(cents){

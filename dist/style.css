@@ -844,3 +844,10 @@ body.styling #panel{background:linear-gradient(#071a3399,transparent 19%,transpa
  #swatches i{width:32px}
  #card .dyeButtons .primary{margin:3px 0 7px}
 }
+
+.forgetLink{grid-column:1/-1;width:100%;min-height:44px;color:#ffb1a3;font-size:.92rem}
+.resetText{line-height:1.55}
+.resetButtons{display:flex;gap:12px}
+.resetButtons button{flex:1;min-height:48px;border-radius:16px;background:#355473;font-weight:850}
+.resetButtons [data-act=confirmReset]{background:#ab332f;color:#fff}
+#resetError:empty{display:none}

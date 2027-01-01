@@ -184,3 +184,6 @@ export function previewShift(net,zone,index,rotate){
  }
  return area.preview={index,table,origin:stops[0],length}
 }
+
+// A named pickup uses the same directed street search as the daily run.
+export const fromKitchen=(origin,seed,index)=>orders(origin,rng(seed),index)?.stops

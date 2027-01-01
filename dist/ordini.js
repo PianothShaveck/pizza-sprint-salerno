@@ -177,7 +177,7 @@ export function receipt(r,fee=0,delay=0){
  const boxes=r.table&&r.done===1?2:1
  // One trip, with the second carton paid as a handling supplement.
  const fare=Math.round(((boxes===2?300:200)+r.initial*.11)*Math.max(0,Math.min(1,(grade-20)/30)))
- const bonus=r.bag+(r.sideOrder?.mark.hit?r.sideOrder.price:0)
+ const bonus=r.bag+(r.storyJob?.own&&hot?100*boxes:0)+(r.sideOrder?.mark.hit?r.sideOrder.price:0)
  fee=Math.min(fee,fare+tip+bonus)
  const net=fare+tip+bonus-fee
  // A delivered pizza earns its fare and the customer's tip even if
