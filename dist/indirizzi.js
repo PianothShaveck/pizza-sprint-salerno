@@ -32,7 +32,7 @@ export const addresses=[
  [670930053,"Palazzo Giannattasio",-32.83,-1156,0,"monterisi",-54.6,-1159.4,0.19],
  [671045690,"Scuola Pirro",396.73,-940.8,0,"plesso vicinanza fieravecchia",412.6,-943.1,0.11],
  [671510075,"Scuola Giacomo Costa",1378.41,-1840.58,0,"primaria infanzia",1375.4,-1819.2,0.13],
- [672021412,"Convento San Michele",116.86,-1148.34,0,"bastioni",121.2,-1096.8,0.08],
+ [672021412,"Convento San Michele",116.86,-1148.34,0,"bastioni",114,-1104,0.082],
  [672022405,"Chiesa di Sant’Apollonia",159.17,-1039.89,0,"san benedetto",182.7,-1046.6,0.16],
  [672298463,"Chiesa della Medaglia Miracolosa",1228.08,-1819.58,1,"parrocchia maria santissima",1268.1,-1817.2,0.06],
  [675884207,"Istituto Francesco Trani",1060.58,-1684.11,1,"professionale scuola",1079.7,-1697.2,0.15],

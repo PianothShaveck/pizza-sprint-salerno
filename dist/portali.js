@@ -116,7 +116,27 @@ export function quartieri({walls,arch,gable,crest,door,label,campus}){
    label(s,f,text,0,3.64,min(span-.4,10),.98,accent,white,.33)
   })
  }
- function corte(s,main,text,accent,style){
+ function sanMichele(s,main){
+  // The neighbouring wing overlaps the east end of this wall. Move the
+  // portal two bays west, then turn the walk into the opening on Bastioni.
+  const f=s.wall(main),u=2*f.length/7
+  corte(s,main,'',0x674338,'arcade',2)
+  for(const d of [-1,1]){
+   f.box(u+d*1.89,-1,.19,.42,5.25,.44,stone)
+   f.box(u+d*1.89,4.23,.25,.78,.26,.56,marble)
+   const tip=(x,y)=>f.xyz(u+d*x,y,.58)
+   s.b.quad(tip(2.42,4.43),tip(2.42,4.74),tip(.85,5.6),tip(.85,5.26),marble)
+  }
+  arch(s,f,u,4.95,2.45,3.35,marble,.8)
+  arch(s,f,u,5.11,2.09,3.04,lead,.82)
+  f.panel(u,5.11,.85,.10,3.04,stone)
+  f.panel(u,6.85,.85,2.08,.1,stone)
+  label(s,f,'SAN MICHELE',u,4.09,4.3,.72,0x684239,marble,.89)
+  const [x,,z]=f.xyz(u,0,.24)
+  const walk=s.frame(x,z,PI+.147,14)
+  yard(s,main,[37,7.3,'olive'],walk,9.5)
+ }
+ function corte(s,main,text,accent,style,offset=0){
   const h=s.height
   walls(s,(f,w,i)=>{
    cornice(f,w,h)
@@ -126,8 +146,11 @@ export function quartieri({walls,arch,gable,crest,door,label,campus}){
    f.panel(0,-4,.025,w,8.65,style==='stone'?stone:0xe6c6a4)
    f.box(0,4.55,.09,w,.25,.5,marble)
    for(let j=0;j<n;j++){
-    const x=(j-(n-1)/2)*span,entry=i===main&&j===(n-1)/2
-    if(entry)portal(s,f,min(span-.84,3.17),4.08,0x945a3b)
+    const x=(j-(n-1)/2)*span,entry=i===main&&j===(n-1)/2+offset
+    if(entry){
+     const [a,,c]=f.xyz(x,0,0)
+     portal(s,offset?s.frame(a,c,f.a,span):f,min(span-.84,3.17),4.08,0x945a3b)
+    }
     else if(style==='arcade'){
      arch(s,f,x,-1,span-.42,5.43,marble,.06)
      arch(s,f,x,-1,span-.81,5.16,lead,.084)
@@ -144,7 +167,7 @@ export function quartieri({walls,arch,gable,crest,door,label,campus}){
      for(const d of [-1,1])f.panel(x+d*.95,y+.1,.098,.53,step-1.14,accent)
      if(i===main)f.box(x,y-.08,.09,1.85,.18,.52,marble)
      else f.panel(x,y-.08,.119,1.85,.18,marble)
-     if(!k&&(entry||i===main&&style==='loggia')){
+     if(!k&&(entry&&!offset||i===main&&style==='loggia')){
       f.box(x,y-.21,.25,2.74,.22,.97,marble)
       f.box(x,y+.82,.68,2.65,.071,.07,iron)
       for(let m=-5;m<=5;m++)f.panel(x+.25*m,y,.68,.046,.83,iron)
@@ -272,13 +295,13 @@ export function quartieri({walls,arch,gable,crest,door,label,campus}){
   [242912784,[32,12,'post']], [274916410,[6,3,'terrace']],
   [280441176,[3,3.6,'box']], [400592611,[17,7,'olive']],
   [623370823,[11,9,'walk']], [671510075,[5,5,'box']],
-  [672021412,[30,11,'olive']], [672298463,[12,6,'walk']],
+  [672298463,[12,6,'walk']],
   [675884207,[4,5,'box']], [679137870,[12,5,'olive']],
   [1001196530,[15,6,'cypress']], [1135386726,[20,6,'olive']],
   [1253313616,[7,7,'box']], [1497708694,[7,4,'terrace']]
  ])
- function yard(s,main,[distance,span,style]){
-  const f=s.wall(main),ground=(u,v)=>{
+ function yard(s,main,[distance,span,style],f=s.wall(main),start=3.56){
+  const ground=(u,v)=>{
    const [x,,z]=f.xyz(u,0,v)
    return s.Y(x,z)
   }
@@ -315,7 +338,7 @@ export function quartieri({walls,arch,gable,crest,door,label,campus}){
   }
   for(const d of [-1,1]){
    const u=span*d
-   for(let v=min(distance-1,3.56);v<distance;v+=style==='post'?4:7.6){
+   for(let v=min(distance-1,start);v<distance;v+=style==='post'?4:7.6){
     const y=ground(u,v),[x,,z]=f.xyz(u,y,v)
     if(style==='post'){
      s.b.pole(x,y-.22,z,.112,1.2,lead)
@@ -381,7 +404,7 @@ export function quartieri({walls,arch,gable,crest,door,label,campus}){
   [670930053,6,18.1,0xedc180,(s,m)=>corte(s,m,'',0x435f54,'loggia')],
   [671045690,1,15.1,0xffdfae,(s,m)=>campus(s,m,'PIRRO',0x296a65,'middle')],
   [671510075,3,10.8,0xffe6a9,(s,m)=>campus(s,m,'G. COSTA',0x9b4432,'primary')],
-  [672021412,2,15.6,0xf9cb94,(s,m)=>corte(s,m,'SAN MICHELE',0x674338,'arcade')],
+  [672021412,2,15.6,0xf9cb94,sanMichele],
   [672022405,0,11.1,0xffe6ba,(s,m)=>portico(s,m,'S. APOLLONIA',0xc58971,'stone')],
   [672298463,2,12.7,0xeed7a9,(s,m)=>sails(s,m,'MEDAGLIA MIRACOLOSA',0x52667c,'glass')],
   [675884207,10,15.3,0xe6c6ab,(s,m)=>campus(s,m,'F. TRANI',0x2e4a77,'tech','ISTITUTO')],

@@ -108,3 +108,10 @@ Cinque perimetri di sosta attorno all’Arechi provengono dalle aree pavimentate
 ### Marina d’Arechi
 
 Cerca **Marina** o **porto turistico**. L’arrivo è su via Salvador Allende. Il varco segue il tracciato pedonale e i pontili riprendono gli assi della mappa. La struttura d’ingresso, i pennoni, gli scafi e il verde sono stilizzati. Il porto non è una destinazione per lo scooter oltre il marciapiede. Riferimenti per [il porto](https://www.comune.salerno.it/luogo/porto-marina-darechi) e [l’accesso](https://www.marinadarechi.com/marina/come-raggiungerci/).
+
+
+### Dal centro al litorale
+
+Il portale di **San Michele** riprende il portone ligneo, il timpano spezzato e la finestra ad arco descritti dal [Complesso San Michele](https://complessosanmichele.com/portfolio/la-fondazione/). Per renderlo visibile dalla rete dello scooter, la vista da via Bastioni condensa il complesso e l’accesso da via San Michele. Il vialetto è illustrativo.
+
+**Torre Picentina** ha base circolare e undici aperture sommitali, come nella [descrizione della torre](https://it.wikipedia.org/wiki/Torre_Picentina_%28Salerno%29). La passerella, la scala e i cespugli sono elementi scenografici ispirati al [litorale](https://www.itbeach.it/trip/spiaggia-torre-picentina-di-salerno/). Nessuno di questi percorsi pedonali si aggiunge alla rete percorribile in scooter.

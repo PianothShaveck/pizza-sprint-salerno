@@ -1,3 +1,4 @@
+import {crown} from './quartieri.js'
 // The selected wall follows the vertex order in the bundled OSM snapshot.
 // Buildings share a small vocabulary of mouldings, doors and arches.
 const {sin,cos,min,max,floor,PI}=Math
@@ -196,12 +197,60 @@ export function patrimonio({walls,arch,gable,crest,door,label,church,palace,hosp
   const x=6712.13,z=4640.22
   s.b.pole(x,-3,z,6.34,14.61,0xb39c7c,5.54,x,z,16)
   s.b.pole(x,11.48,z,5.54,1.51,stone,6.21,x,z,16)
+  s.b.pole(x,-1,z,6.59,2.7,0x907658,6.21,x,z,16)
+  s.b.pole(x,1.67,z,6.35,.27,stone,6.34,x,z,16)
+  s.b.pole(x,11.38,z,5.79,.32,0x806248,5.79,x,z,16)
+  const gate=s.frame(x+5.73,z,-PI/2,4.5)
+  arch(s,gate,0,2.6,2.56,4.11,stone,.34)
+  arch(s,gate,0,2.66,2.1,3.8,wood,.37)
+  gate.box(0,2.39,.16,2.67,.31,1.34,stone)
+  const foot=s.Y(x+11.5,z)
+  for(let j=0;j<14;j++){
+   const h=2.7+(foot-2.7)*j/14
+   gate.box(0,foot-.4,1.02+j*.35,2.52,h-foot+.4,.37,j%2?stone:0xc2aa85)
+   for(const side of [-1,1])gate.box(side*1.35,foot-.4,1.02+j*.35,.27,h-foot+.86,.37,0x927453)
+  }
+  for(let k=0;k<8;k++)gate.panel((k-3.5)*.24,2.69,.39,.042,2.83,0x412f29)
   for(let i=0;i<11;i++){
    const a=PI*i*2/11
    const f=s.frame(x-sin(a)*5.31,z+cos(a)*5.31,a,3)
    f.box(0,12.92,0,2.4,1.62,1.43,0xac8e6e)
    f.panel(0,13.43,.74,.38,.77,wood)
+   f.box(0,11.78,.53,1.09,1.23,.57,0x93724f)
    if(i%3===0)f.panel(0,6.14,.65,.71,2.05,slate)
+   for(let j=0;j<5;j++){
+    const y=2.21+(j+.53*sin(i*7+j))*1.78
+    f.panel(sin(5*i+2*j)*1.21,y,.87-y*.052,1.55+.45*cos(i+j),.39,j%2?0xa78f73:0xc2ac8f)
+   }
+  }
+  // Coastal scrub on the sandy setback. Keep the low foreground clear
+  // along the sightline from Via Pastore to the tower.
+  for(let i=0;i<60;i++){
+   const a=i*2.39996,r=11+(i*29%43)
+   const X=x+cos(a)*r,Z=z+sin(a)*r
+   if(X<x-15||Z>z+32||Z<z-28||X>x&&Math.abs(Z-z)<5.4)continue
+   const y=s.Y(X,Z)
+   s.b.ball(X,y-.31,Z,4.2,.89,2.75,0xd1b47e,7)
+   for(let j=-1;j<2;j++){
+    const X1=X+j*1.52,Z1=Z+sin(i+j)
+    const shade=i%2?[0x566338,0x788546,0x94a157]:[0x3e613e,0x57784a,0x7f9854]
+    crown(s.b,X1,s.Y(X1,Z1)+.23,Z1,1.71,.89+.46*sin(i+j),1.53,shade,i*3+j,5,2)
+   }
+  }
+  for(let j=0;j<62;j++){
+   const X=x+11.65+j*.79
+   gate.box(0,s.Y(X,z)-.13,X-x-5.73,2.32,.24,.77,j%3?0xb58d62:0xc9a475)
+  }
+  for(const d of [-1,1]){
+   for(let j=0;j<=15;j++){
+    const X=x+9+j*3.1,Z=z+d*(2.36+sin(j*.32)*.65),y=s.Y(X,Z)
+    s.b.pole(X,y-.28,Z,.099,1.37,wood,.093,X,Z,6)
+    if(j){
+     const prev=Z-d*(sin(j*.32)-sin((j-1)*.32))*.65
+     const f=s.frame(X-1.55,(Z+prev)*.5,Math.atan2(Z-prev,3.1),3.12)
+     f.box(0,(y+s.Y(X-3.1,prev))*.5+.78,0,3.21,.1,.11,0xac814f)
+    }
+   }
   }
  }
  function ceramics(s){
