@@ -43,7 +43,7 @@ export function hub(cfg,i){
  const s=cfg.story,shop=i===CHAPTERS
  const scene=shop?null:script(i,s)
  let html='<div class="leaf">'+bookend('chapter','Capitolo precedente',i-1,!i,'left')+
-  '<span><small>'+(shop?'Le sei e dieci':'Capitolo '+(i+1)+' / 12 · '+scene.place)+'</small><strong>'+(shop?(s.owned?'Forno aperto':'Il giorno della firma'):scene.title)+'</strong></span>'+
+  '<span><small>'+(shop?'Epilogo':'Capitolo '+(i+1)+' / 12 · '+scene.place)+'</small><strong>'+(shop?(s.owned?'Forno aperto':'Il giorno della firma'):scene.title)+'</strong></span>'+
   bookend('chapter','Capitolo successivo',i+1,i>=s.chapters,'right')+'</div>'
  if(shop){
   html+=fund(cfg)
@@ -62,8 +62,8 @@ export function hub(cfg,i){
  }else{
   html+=orders(s,i)
   if(!s.owned){
-   html+='<div class="ledger"><span>Forno · '+money(due(s))+'</span><b>'+money(cfg.bank)+'</b></div>'
-   if(i<2)html+='<p class="small center">Ogni nuovo ★ sconta '+money(CREDIT)+' dal forno.</p>'
+   html+='<div class="ledger"><span>Forno · '+money(due(s))+'</span><b>Saldo '+money(cfg.bank)+'</b></div>'
+   if(i<2)html+='<p class="small center">Ogni obiettivo centrato per la prima volta vale '+money(CREDIT)+' di sconto.</p>'
   }
  }
  if(s.seen)html+=action('archive','Rivedi scene','film','archiveButton')
@@ -81,9 +81,11 @@ export function resultPanel(cfg,job,r,result,account){
  else{
   const {won,progress}=objective(job,r)
   const flag=flags.find(f=>f[1]===s.chapters)
-  info+='<div class="receiptGoal">'+(won?'★ ':'')+job.label+' · '+progress+'</div>'
+  info+='<div class="receiptGoal">'+(won?'★ ':'')+job.label+' · '+(job.stat==='gentle'&&won?'Fatto':progress)+'</div>'
   if(result?.credit)info+='<p class="center">Forno −'+money(result.credit)+' · Restano '+money(due(s))+'</p>'
   else if(!won&&job.j===3&&!result?.advanced&&job.i===s.chapters)info+='<p class="center">Riprova o fai il terzo turno per proseguire.</p>'
+  if(result?.district?.bike)info+='<p class="center">Nuovo scooter · '+result.district.bike.name+'</p>'
+  else if(result?.district?.earned)info+='<p class="center">Quartiere · +'+result.district.earned+' ★</p>'
   if(result?.advanced&&flag)info+='<p class="center">Nuova bandiera · '+flag[0]+'</p>'
  }
  const next=!ok?main('restart','Riprova','restart'):job.own?main('bake','Nuovo turno'):

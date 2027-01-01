@@ -1,5 +1,5 @@
 import * as T from './three.module.js'
-import {batch,shade} from './veicoli.js'
+import {batch} from './veicoli.js'
 import {print,sign} from './forno.js'
 
 const wood=0xb97449,blue=0x203652,clay=0xce523d,cream=0xffe6bf
@@ -61,6 +61,48 @@ function station(b,group){
  b.rod(blue,[2.93,2.48,-2.35],[2.93,2.25,-2.35],.017)
  b.rod(blue,[2.93,2.48,-2.35],[3.17,2.63,-2.35],.014)
 }
+function stands(b,group){
+ b.box(0x388353,0,-.13,-9,40,.23,13)
+ b.box(cream,0,-.008,-5.7,30,.016,.143)
+ for(let j=0;j<12;j++){
+  const y=.42*j,z=-10-.6*j
+  b.box(0xa6a7a5,0,y,z,30,.38,.76)
+  for(let i=-21;i<=21;i++){
+   if(Math.abs(i)%10===0)continue
+   b.box(j%5===1?cream:0x9d243c,i*.66,y+.4,z,.58,.41,.42)
+  }
+ }
+ for(const s of [-1,1]){
+  const x=s*5
+  b.rod(blue,[x,0,-9],[x,7.3,-9],.13)
+  b.box(blue,x,7.86,-9,2.38,1.36,.2)
+  for(let i=0;i<15;i++)b.box(cream,x-1+i%5*.5,7.42+Math.floor(i/5)*.45,-8.84,.32,.32,.16)
+ }
+ b.box(0x91243b,0,.65,-7.2,28,1.38,.29)
+ const name=sign('ARECHI',4.24,1.03,'#ffefe1','#802239','bold')
+ name.position.set(.13,.74,-7);group.add(name)
+}
+function neighbourhood(b,group){
+ // Street beneath the raised tracks, seen through the evening rain.
+ b.box(0x8c8885,0,.286,-6.1,29,1,7)
+ b.box(0x9e877b,0,1.61,-6.47,29,1.9,1.3)
+ b.box(cream,0,2.56,-6.41,29,.22,1.34)
+ for(let i=-14;i<=14;i++){
+  b.box(0x633f3a,i*1.72,1.67,-5.77,.067,1.65,.054)
+  b.box(blue,i*2.7,3.8,-6.96,.053,2.7,.08)
+ }
+ b.box(blue,0,4.91,-6.98,33,.039,.037)
+ const a=batch()
+ for(const x of [-3.02,3.02]){
+  a.box(0xaac6d5,x,3.4,-6.28,5.96,1.45,1.02)
+  a.box(0x226484,x,3.49,-5.743,5.98,.65,.062)
+  for(let i=-3;i<=3;i++)a.box(0xffcd86,x+.76*i,3.51,-5.68,.64,.455,.09)
+  a.box(0x29978e,x,2.94,-5.72,5.95,.104,.057)
+ }
+ group.userData.bus=a.finish();group.add(group.userData.bus)
+ const name=sign('Mercatello',2.24,.386,'#ffffff','#114d7b','bold')
+ name.position.set(-1.75,2.18,-5.674);group.add(name)
+}
 function workshop(b,group,bakery){
  b.box(bakery?0xd89853:0x487077,0,2.5,-4.1,15,7,1)
  for(let i=-3;i<=3;i++)b.box(cream,i*2.05,4.78,-3.5,1.19,1.8,.24)
@@ -101,7 +143,9 @@ export function courtyard(set,id){
   b.rod(i%2?0x43879b:0x558898,[i*6,-1,-27],[i*6+2,h,-27],10,1.5,7)
  }
  for(let i=-2;i<=2;i++)balcony(b,-8.4+i*3.08,-15+Math.sin(i)*1.5,4+(i+3)%3*1.7,[0xde8775,0xffcb8b,0xe5b67b,0xdb8d70,cream][i+2],2)
- if(set==='shop')workshop(b,group,id===0)
+ if(id===9)stands(b,group)
+ else if(id===5)neighbourhood(b,group)
+ else if(set==='shop')workshop(b,group,id===0)
  else if(id===7)station(b,group)
  else if(set==='stage'){
   b.box(0x430f29,0,3,-4.4,32,8,2)

@@ -54,7 +54,7 @@ export const chapters=[
    ['right','Tu','Lo rinfresco io. Tu domani dormi.'],
    ['bike','Rino','Questa la voglio vedere.']
   ]},
- {title:'Salta la luce',place:'Mercatello',set:'terrace',time:'rain',
+ {title:'Salta la luce',place:'Mercatello',set:'rail',time:'rain',
   intro:'La pioggia spegne il quartiere. Nel forno di Lia ci sono ancora dodici pizze.',
   shots:[
    ['wide','Lia','Il banco frigo si è spento. Quelle già cotte reggono ancora un giro.'],
@@ -81,7 +81,7 @@ export const chapters=[
    ['ticket','Tu','A Torino mi mancava il forno. Non mi mancava chiederti il permesso.'],
    ['key','Rino','Allora tieni. Questa apre lo sportello sul retro. Ce l’avevo ancora.']
   ]},
- {title:'Troppa legna',place:'Pastena',set:'shop',time:'dusk',
+ {title:'Troppa legna',place:'Pastena',set:'terrace',time:'dusk',
   intro:'Mimì ti presta le chiavi per una prova. La prima pizza esce nera.',
   shots:[
    ['oven','Vera','È carbone. Se la picchi sul banco suona come un tamburo.'],
@@ -90,7 +90,7 @@ export const chapters=[
    ['right','Vera','Papà, vuoi salire?'],
    ['truck','Rino','Oggi resto di qua. Voglio vedere quanto mi fate aspettare.']
   ]},
- {title:'La prima fermata',place:'Stadio Arechi',set:'pier',time:'day',
+ {title:'La prima fermata',place:'Stadio Arechi',set:'stadium',time:'day',
   intro:'Restano due inviti per la prova generale. Il posto fisso lo decide la squadra.',
   shots:[
    ['wide','Gio','Se ci sei alle sei, al molo ti teniamo il posto. Poi si lavora.'],

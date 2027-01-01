@@ -1,4 +1,5 @@
 import * as T from './three.module.js'
+import {customer} from './consegna.js'
 import {batch,shade} from './veicoli.js'
 
 // Original sign painting on a canvas, also used for the little paper props.
@@ -60,9 +61,10 @@ export function fornoMobile(){
   const a=i*Math.PI/10
   b.box(i%2?0xa64e2c:0xce6537,.34+.53*Math.cos(a),1.2+.53*Math.sin(a),1.009,.193,.148,.122,new T.Euler(0,0,a))
  }
- b.oval(0xcc3920,.34,1.269,1.003,.412,.357,.031)
- b.oval(0xff9434,.34,1.228,1.035,.339,.252,.029)
- for(let i=-2;i<=2;i++)b.rod(0xffdc5d,[.34+i*.099,1.159,1.075],[.377+i*.099,1.4+.064*Math.cos(i*2),1.069],.061,.006)
+ const flames=batch()
+ flames.oval(0xcc3920,.34,.16,1.003,.412,.357,.031)
+ flames.oval(0xff9434,.34,.128,1.035,.339,.252,.029)
+ for(let i=-2;i<=2;i++)flames.rod(0xffdc5d,[.34+i*.099,.059,1.075],[.377+i*.099,.3+.064*Math.cos(i*2),1.069],.061,.006)
  b.box(ink,.34,1.087,1.061,1.21,.146,.1)
  for(let i=0;i<5;i++)b.box(i%2?cream:0xe9a967,1.479,1.107+i*.069,1.14,.567,.062,.36)
  b.rod(0x36662e,[-.35,1.079,1.197],[-.35,1.34,1.197],.043,.038)
@@ -81,19 +83,37 @@ export function fornoMobile(){
  clock.rod(cream,[-1.54,.916,.96],[-1.54,.916,.994],.141,.141,24)
  clock.rod(ink,[-1.54,.916,1],[-1.54,.834,1],.008)
  clock.rod(ink,[-1.54,.916,1],[-1.447,.977,1],.008)
- group.add(b.finish(),board,clock.finish(),shade(3.08,1.54,0))
+ const fire=flames.finish()
+ fire.position.y=1.1;group.userData.fire=fire
+ group.add(fire,b.finish(),board,clock.finish(),shade(3.08,1.54,0))
  group.userData.board=board
  return group
 }
 
-// The home pitch is fixed, including in free exploration. Derive the
-// kerb from the first service road, independently of the active GPS.
+// The two pitches are beside the first service road, off the carriageway.
 export function parkOven(stage,place){
+ stage.pitchId=place
  if(!place){if(stage.oven)stage.oven.visible=false;return}
  const oven=stage.oven??=fornoMobile()
  if(!oven.parent)stage.scene.add(oven)
  const [x,z,a]=place===1?[-641.15,-456.8,-1.68]:[-649.1,-1029.2,-.13]
- oven.position.set(x,stage.Y(x,z)+.08,z)
+ oven.position.set(x,stage.Y(x,z)+.021,z)
  oven.rotation.y=a
  oven.visible=true
+ if(!oven.userData.partner){
+  const partner=customer(place===1?0:5)
+  partner.position.set(-2.78,0,.61)
+  partner.rotation.y=.72
+  oven.userData.partner=partner;oven.add(partner)
+ }
+}
+export function serviceCounter(stage,r,t){
+ const van=stage.oven
+ if(!van||!stage.pitchId)return
+ const d=Math.hypot(r.x-van.position.x,r.z-van.position.z)
+ van.visible=d<175
+ if(!van.visible)return
+ const actor=van.userData.partner
+ actor.visible=d<52&&(!r.free||r.tourPeople!==false)
+ if(actor.visible)actor.userData.animate(t,d<12?.09+.09*Math.sin(t*4):0,98,d<12)
 }

@@ -253,7 +253,17 @@ function arm(side,top,accent,skin,rider=false){
   hand.rotation.set(-release*.22,side*release*.31,-side*release*.41);
   pose()
  };
- else root.userData.receive=(chest,parcel,t,greet,wave)=>{
+ else root.userData.receive=(chest,parcel,t,greet,wave,speaking)=>{
+  // Dialogue uses the same articulated shoulders and elbows as delivery.
+  // Rest the listener's hands. Only the speaker gestures, on alternate beats.
+  if(speaking!=null){
+   const beat=speaking?Math.max(0,side*wave):0
+   shoulder.set(side*.205,.45,0).applyQuaternion(chest.quaternion).add(chest.position)
+   wrist.set(side*(.266+beat*.104),.813+.34*beat,.1+.205*beat)
+   hand.rotation.set(.18+beat*.43,0,side*(.56-.92*beat),'ZXY')
+   pose(0)
+   return
+  }
   const waves=greet===0&&side>0||greet===1&&side<0;
   const ready=ease(t/.27),close=ease((t-.22)/.225);
   const high=waves?1.562+.038*wave:greet===2?1.2+.034*wave:greet===3?1.103:.909;
@@ -482,7 +492,7 @@ export function customer(variant){
  }));
  shadow.rotation.x=-PI/2;shadow.position.y=.018;
  group.add(shadow,legs.mesh(),chest,...arms);
- group.userData.animate=(t,receive,quality)=>{
+ group.userData.animate=(t,receive,quality,speaking)=>{
   const parcel=transfer(receive),{reach,tuck}=parcel;
   const wave=sin(t*(old||variant===18?4.8:6.4)+variant),happy=quality>=75;
   const greet=variant===17?3:variant%4,thanks=ease((receive-.51)/.46);
@@ -504,7 +514,7 @@ export function customer(variant){
   if(variant===16)head.rotation.z-=.12*(1-reach);
   if(variant===17)head.rotation.x+=.075*(1-reach);
   if(variant===18)head.rotation.y-=.14*(1-reach);
-  for(const a of arms)a.userData.receive(chest,parcel,receive,greet,wave)
+  for(const a of arms)a.userData.receive(chest,parcel,receive,greet,speaking==null?wave:sin(t*3.1+variant),speaking)
  };
  return group
 }

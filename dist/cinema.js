@@ -1,6 +1,6 @@
 import * as T from './three.module.js'
 import {customer} from './consegna.js'
-import {creaScooter} from './veicoli.js'
+import {batch,shade,creaScooter} from './veicoli.js'
 import {bikes} from './carriera.js'
 import {enamel,flagReady} from './smalti.js'
 import {cast,script} from './copione.js'
@@ -17,6 +17,35 @@ const palette={
 }
 const ease=t=>t*t*(3-2*t)
 const shotName=id=>id<CHAPTERS?'Capitolo '+(id+1):'Finale'
+function outfit(model,name){
+ const b=batch(),head=model.getObjectByName('head')
+ // Attach small costume pieces to the moving torso rather than the floor.
+ if(name==='Rino'||name==='Lia'){
+  const c=name==='Rino'?0xffe6be:0xec7152
+  b.box(c,0,.264,.17,.284,.36,.025)
+  for(const s of [-1,1])b.rod(c,[s*.125,.36,.159],[s*.109,.493,.1],.017)
+  b.box(c,0,.014,.16,.33,.23,.034)
+  b.box(0x9b3b2e,0,.074,.184,.324,.033,.011)
+  b.box(0xc87851,.055,.22,.186,.114,.069,.011)
+ }else if(name==='Mimì'){
+  for(const s of [-1,1]){
+   b.box(0xffc460,s*.127,.292,.144,.086,.084,.026)
+   b.box(0xe4cfaf,s*.127,.313,.157,.093,.017,.016)
+  }
+  b.box(0xb3221b,.126,.356,.145,.024,.094,.023)
+ }else if(name==='Vera'){
+  b.rod(0xeec976,[-.11,.493,.086],[0,.331,.17],.008)
+  b.rod(0xeec976,[.11,.493,.086],[0,.331,.17],.008)
+  b.oval(0x54f0ca,0,.337,.177,.024,.034,.016)
+ }else if(name==='Gio'){
+  b.box(0xf5c13c,0,.312,.156,.41,.035,.023)
+  b.box(0xfff0cc,0,.242,.158,.39,.032,.019)
+ }
+ if(name!=='Tu')head.parent.add(b.finish())
+ const shadow=shade(.42,.81,-.43)
+ shadow.rotation.y=.78
+ model.add(shadow)
+}
 function rain(){
  const pos=[]
  for(let i=0;i<270;i++){
@@ -58,7 +87,7 @@ export class Cinema{
   this.paused=this.reduced;this.elapsed=0;this.choosing=false
   const [sky,key,fill,power]=palette[time]
   this.world.background=new T.Color(sky)
-  this.world.fog=new T.Fog(sky,5,39)
+  this.world.fog=new T.Fog(sky,9,46)
   this.key.color.setHex(key);this.key.intensity=power
   this.fill.color.setHex(fill)
   this.set=courtyard(set,id);this.world.add(this.set)
@@ -72,6 +101,7 @@ export class Cinema{
   this.bike.position.set(-.83,0,-.32);this.bike.rotation.y=-1.05
   this.van.position.set(0,0,-1.23);this.van.rotation.y=-.026
   this.van.userData.board.visible=id>=11
+  this.van.userData.fire.visible=id!==1&&id!==3
   this.body=body
   body.innerHTML='<div class="movieTop"><div><small>'+shotName(id)+' · '+place+'</small><strong>'+title+'</strong></div>'+
    '<button data-film="back" aria-label="Battuta precedente">'+icon('left')+'</button>'+
@@ -131,7 +161,7 @@ export class Cinema{
   this.reel.innerHTML=shots.map((s,i)=>'<i class="'+(i<n?'past':i===n?'current':'')+'"></i>').join('')
   this.progress=this.reel.querySelector('.current')
   release(this.prop);this.prop=null
-  const van=camera==='truck'||camera==='oven'||(this.id===11||this.id>=12||this.id===1)&&camera==='wide'
+  const van=camera==='truck'||camera==='oven'||this.id===8&&['left','right'].includes(camera)||(this.id>=11||this.id===1||this.id===3||this.id===8)&&camera==='wide'
   this.van.visible=van
   this.bike.visible=camera==='bike'
   for(const person of this.people.values())person.visible=false
@@ -142,11 +172,12 @@ export class Cinema{
   }else if(camera!=='oven'){
    const names=[...new Set(shots.map(row=>row[1]))]
    const pair=[who,...names.filter(name=>name!==who)]
-   const featured=camera==='wide'?pair.slice(0,3):camera==='truck'||camera==='bike'?[who]:pair.slice(0,2)
+   const featured=camera==='wide'?pair.slice(0,3):camera==='truck'||camera==='bike'?(camera==='bike'&&who==='Tu'?[]:[who]):pair.slice(0,2)
    for(let i=0;i<featured.length;i++){
     const name=featured[i]
     if(!this.people.has(name)){
      const model=customer(cast[name].id)
+     outfit(model,name)
      this.people.set(name,model)
      this.world.add(model)
     }
@@ -161,6 +192,7 @@ export class Cinema{
     if(van)z=.81
     actor.position.set(x,0,z)
     actor.rotation.y=(x>0?-1:1)*(i===0?.43:1.04)
+    if(camera==='wide'&&Math.abs(x)<.1)actor.rotation.y=featured.indexOf(who)<i?-.72:.42
     if(i===0)this.speaker=actor
    }
   }
@@ -181,7 +213,7 @@ export class Cinema{
    if(!person.visible)continue
    const talk=person===this.speaker
    const phase=elapsed+person.position.x*2
-   person.userData.animate(phase,talk?.065+.065*Math.sin(t*4.3):0,90)
+   person.userData.animate(phase,talk?.046+.042*Math.sin(t*4.3):0,90,talk)
    const head=person.getObjectByName('head')
    head.rotation.y+=person.rotation.y*.31
    if(talk){
@@ -189,6 +221,8 @@ export class Cinema{
     head.children[0].scale.y+=.59*Math.abs(Math.sin(t*14)*Math.cos(t*6))
    }
   }
+  if(this.van.visible)this.van.userData.fire.scale.y=.98+.03*Math.sin(elapsed*9)+.012*Math.cos(elapsed*14)
+  if(this.set.userData.bus)this.set.userData.bus.position.x=(elapsed*2.68+9.5)%34-17
   if(this.rain){
    const xyz=this.rain.geometry.attributes.position
    for(let i=0;i<xyz.count;i+=2){

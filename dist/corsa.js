@@ -225,7 +225,7 @@ export class Ride{
    Object.assign(this,along(this.e,this.s,this.e.lane));this.pose(0)
   }
   this.distance();this.initial=this.left;
-  this.limit=this.bundle?.limit??deliveryLimit(this);
+  this.limit=this.bundle?.limit??(deliveryLimit(this)+(this.storyJob?.extraSeconds||0)+(this.storyJob?.allowance||0));
   if(this.duo?.alt){
    this.initial=this.duo.fareMetres
   }

@@ -86,3 +86,23 @@ body.cinema #panel{background:linear-gradient(#04122bba,transparent 23%,transpar
  .lines small{margin:3px 0 5px}
  .lines:has(.filmChoice){padding-block:8px}
 }
+
+
+#card.kitchenCard{padding:14px;background:linear-gradient(150deg,#254962,#0b2138);width:min(410px,100%)}
+#card.kitchenCard .title{margin-bottom:7px}
+.kitchenCard .worktop{border-radius:18px;overflow:hidden;background:#5b2b1f;margin:auto;width:min(100%,max(185px,100dvh - 315px))}
+#card .worktop canvas{display:block;width:100%;aspect-ratio:1;touch-action:none;cursor:crosshair}
+.recipe{display:flex;align-items:center;text-align:center;flex-direction:column;justify-content:center;min-height:180px;padding:8px 0 0}
+.recipe b{font:1.32rem Race,sans-serif;color:#ffdd7d}
+#card .recipe p{color:white;font-size:1rem;margin:6px 0 4px;line-height:1.17;text-wrap:balance}
+.recipe small{color:#5cecd3;font-weight:840}
+#card .recipe .primary{min-height:44px;min-width:170px;font-size:1.13rem;flex:none;padding:9px 16px}
+.recipe button:not(.primary){min-height:43px;padding:6px 16px;color:#d4e5f7}
+@media(min-aspect-ratio:13/10) and (max-height:590px){
+ #card.kitchenCard{width:min(672px,100%);padding:8px 14px}
+ .kitchenCard #body{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:center}
+ .kitchenCard .worktop{width:min(100%,100dvh - 113px)}
+ .recipe{padding:0}
+ #card .recipe p{font-size:.92rem}
+ .recipe b{font-size:1.13rem}
+}

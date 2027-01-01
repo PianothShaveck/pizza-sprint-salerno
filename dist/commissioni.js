@@ -107,13 +107,14 @@ export function commission(s,i,j){
  const [label,stat,target]=goals[goal]
  const seconds=i===2?82:i===7?105:68
  return {i,j,zone,x,z,name,start,goal,kind,sky,stat,target,seconds,
+  allowance:i<2?5:i<4?3:0,
   label:goal==='fast'?'Concludi entro '+seconds+' s':label,
   contact:{name:who,line,variant:cast[who].id},index:4*i+j+1}
 }
 export function objective(job,r){
  const {stat,target,seconds}=job
  const value=stat==='gentle'?Number(!r.turbos&&!r.crashes):stat==='seconds'?Number(r.seconds<=seconds):r[stat]
- const progress=stat==='gentle'?value?'In corso':'Perso':stat==='seconds'?Math.ceil(r.seconds)+' s':
+ const progress=stat==='gentle'?value?'✓':'×':stat==='seconds'?Math.ceil(r.seconds)+' s':
   stat==='pts'?Math.round(value/Math.max(1,r.done))+'%':Math.min(value,target)+'/'+target
  return {won:value>=target,progress}
 }
@@ -139,4 +140,20 @@ export function startCommission(r,job,stops,lesson){
  r.storyJob=job
  r.reset(job.zone,false,null,stops)
  if(job.kind==='maxi')loadStack(r)
+}
+
+
+// A regular will notice the box in front of them. A poor delivery still
+// pays according to the same receipt and never erases a chapter.
+const cold={
+ Rino:'Passamela. Vedi qui? È scivolato tutto da una parte. Si recupera.',
+ Vera:'Ho già girato la scatola. Puoi chiamarla una pizza a mezzaluna.',
+ Gio:'Ne ho viste di onde. Ma questa che mare ha preso?',
+ Mimì:'Stavolta ci vuole il cric pure per la pizza.',
+ Lia:'Alla prossima curva piegati tu. La pizza lasciala dritta.'
+}
+export function answer(who,bill,r){
+ if(r.road?.helped)return 'Ho saputo che ti sei fermato a dare una mano. Hai fatto bene.'
+ if(bill.quality<45)return cold[who.name]||who.line
+ return who.line
 }

@@ -1,3 +1,4 @@
+import {serviceCounter} from './forno.js'
 import {ospite} from './ospite.js'
 import {Urgenza} from './urgenza.js'
 import {Imprevisti} from './imprevisti.js'
@@ -134,6 +135,7 @@ export class Stage{
  }
  render(dt,home,braking=false){
   let r=this.r,cam=this.cam,bike=this.bike,Y=this.Y,t=this.t+=dt;
+  if(this.oven)serviceCounter(this,r,t)
   let landscape=this.aspect>1.17;
   let f=home?1:0;this.look=this.last===null?f:mix(this.look,f,min(1,dt*5.2));
   let l=this.look,hd=r.heading;this.theta+=wrap(hd-this.theta)*(1-Math.exp(-dt*12.7));
