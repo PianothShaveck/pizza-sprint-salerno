@@ -16,6 +16,9 @@ for(const stat of ['stopsHot','jobsWon','seconds','pts']){
  assert.match(hint(stat,({stopsHot:2,jobsWon:1,seconds:1,pts:255})[stat]),/^A piedi/)
 }
 assert.equal(hint('jobsWon',2),'')
+const tin=commission({},10,2)
+assert.equal(parkingOutcome(tin,{done:2,tips:780},{pay:{boxes:1,tip:225},walk:{tip:220}}),'')
+assert.match(parkingOutcome(tin,{done:2,tips:780},{pay:{boxes:1,tip:225},walk:{tip:215}}),/10 €/)
 assert.equal(hint('stopsHot',1),'')
 assert.equal(parkingOutcome({stat:'seconds',seconds:65},r,choice),'')
 assert.equal(parkingOutcome({stat:'seconds',seconds:59},r,choice),'')
@@ -45,15 +48,27 @@ for(let part=0;part<9;part++){
  }
  assert.equal(routes.size,8)
 }
+// Over a complete 4 x 5 rotation every type of service can be
+// encountered by day, after sunset and in the rain.
+for(let id=0;id<7;id++){
+ const conditions=new Map()
+ for(let n=1;n<=20;n++){
+  const job=localShift({...owner(),regulars:Array(7).fill(n)},id)
+  if(!conditions.has(job.kind))conditions.set(job.kind,new Set())
+  conditions.get(job.kind).add(job.sky)
+ }
+ assert.equal(conditions.size,4)
+ for(const skies of conditions.values())assert.equal(skies.size,3)
+}
 const story=owner()
 assert.equal(customers(story).match(/data-act="localJob"/g).length,7)
 const visits=process.argv.includes('--esteso')?24:1
-const success={done:3,stopsHot:3,clean:3,stopsClose:3,jobsWon:3,maxiSafe:3,pts:300,seconds:72}
+const success={done:3,stopsHot:3,clean:3,stopsClose:3,jobsWon:3,tips:1000,maxiSafe:3,pts:300,seconds:72}
 for(let z=0;z<7;z++){
  const invitation=localShift(story,z),first=routeFor(net,invitation)
  assert(!invitation.regular)
  assert.equal(closeKitchen(story,invitation,{done:2}),null)
- const miss={...success,clean:0,stopsClose:0,jobsWon:0,maxiSafe:0,crashes:1,stopsHot:0,seconds:160}
+ const miss={...success,tips:995,clean:0,stopsClose:0,jobsWon:0,maxiSafe:0,crashes:1,stopsHot:0,seconds:160}
  assert(!closeKitchen(story,invitation,miss).won)
  assert.deepEqual(routeFor(net,localShift(story,z)),first)
  for(let n=0;n<=visits;n++){

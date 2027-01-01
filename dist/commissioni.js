@@ -71,7 +71,7 @@ const book=[
  ],[
  ['Carta carbone','Roma','close3','','rain','Vera','Vedi le ruote quadrate? Le facevi pure sul diario di scuola.'],
  ['L’autobus delle sei','Tasso','order2','double','','Gio','Ti ricordi? Eri sempre quello che cantava davanti.'],
- ['Una scatola di latta','Duomo','gentle','','','Rino','Ci tenevo il resto, poi sono cambiati i soldi.'],
+ ['Una scatola di latta','Duomo','tips','','','Rino','Ci tenevo il resto. Ora mettici le mance, prima che finiscano in lavatrice.'],
  ['Duecento lire','Verdi','clean2','table','dusk','Rino','Rosso, con quattro buchi. Mi mancava dalla camicia buona.']
  ],[
  ['L’ultima mano','Fratte','quality','maxi','','Mimì','Vera ha fatto la prova su un cartone. Sul furgone la vuole gialla.'],
@@ -89,8 +89,9 @@ const alternative={
 const goals={
  hot:['2 pizze calde · ≥85%','stopsHot',2],hot3:['3 pizze calde · ≥85%','stopsHot',3],
  clean:['Una tratta senza danni','clean',1],clean2:['2 tratte senza danni','clean',2],
- curve:['Una piega riuscita','curves',1],curve2:['2 pieghe riuscite','curves',2],
+ curve:['Una piega ≥18 km/h','curves',1],curve2:['2 pieghe ≥18 km/h','curves',2],
  chain:['Serie ×2','bestChain',2],chain3:['Serie ×3','bestChain',3],
+ tips:['10 € di mance','tips',1000],
  order:['Una richiesta del cliente','jobsWon',1],order2:['2 richieste dei clienti','jobsWon',2],
  close:['Uno stop entro 6 m','stopsClose',1],close2:['2 stop entro 6 m','stopsClose',2],close3:['3 stop entro 6 m','stopsClose',3],
  stack:['Una Maxi intatta','maxiSafe',1],stack2:['2 Maxi intatte','maxiSafe',2],
@@ -113,7 +114,8 @@ export function commission(s,i,j){
 export function objective(job,r){
  const {stat,target,seconds}=job
  const value=stat==='gentle'?Number(!r.turbos&&!r.crashes):stat==='seconds'?Number(r.seconds<=seconds):r[stat]
- const progress=stat==='gentle'?value?'✓':'×':stat==='seconds'?Math.ceil(r.seconds)+' s':
+ const progress=stat==='tips'?(value/100).toFixed(2).replace('.',',')+' €':
+  stat==='gentle'?value?'✓':'×':stat==='seconds'?Math.ceil(r.seconds)+' s':
   stat==='pts'?Math.floor(value/Math.max(1,r.done))+'%':Math.min(value,target)+'/'+target
  return {won:value>=target,progress}
 }
@@ -134,6 +136,10 @@ export function parkingOutcome(job,r,{pay,walk,report}){
   case 'stopsHot':
    if(pay.hot&&!walk.hot&&r.stopsHot+left<job.target&&r.stopsHot+left+pay.boxes>=job.target)
     return action+' perdi l’obiettivo di calore'
+   break
+  case 'tips':
+   if(left===0&&r.tips+pay.tip>=job.target&&r.tips+walk.tip<job.target)
+    return action+' non arrivi a 10 € di mance'
    break
   case 'jobsWon':{
    const remaining=left-Number((!!r.table||job.kind==='double')&&left===2)
@@ -181,9 +187,13 @@ export function localShift(s,zone){
  const index=1000+zone+visits*7
  const [x,z]=route.at(-1)
  const kind=regular?['','maxi','double','table'][(visits+zone)%4]:service
- const sky=regular?['dusk','','rain',''][(zone+3*visits)%4]:weather
- const goal=regular?kind==='table'?'hot':kind==='double'?'close2':kind==='maxi'?'stack2':
-  ['quality','clean2','order2'][visits%3]:first
+ // A four-service rotation must not lock one service to one kind of
+ // weather forever. Keep the conditions fixed until the job is won.
+ const sky=regular?['','dusk','','rain',''][(zone+visits)%5]:weather
+ const cycle=Math.floor((visits-1)/4)
+ const goal=regular?kind==='table'?['hot','quality','close2'][cycle%3]:
+  kind==='double'?'close2':kind==='maxi'?['stack2','quality','stack2'][cycle%3]:
+  ['quality','clean2','order2','tips','hot'][cycle%5]:first
  const [label,stat,target]=goals[goal],seconds=100
  return {index,zone,x,z,own:true,local:true,regular,visits,kind,sky,goal,stat,target,seconds,
   name:regular?'Giro · '+place:title,start:place,
@@ -209,7 +219,7 @@ const appointments={
  20:{Manzo:[[3147.2,-1235.8],[2782.9,-1312.3],[2493.9,-1185.2],[2206,-928.7]]},
  24:{
   Arechi:[[5185.6,2625.8],[5645,2331.7],[5886.3,2497.8],[5776.4,2239.6]],
-  Martucci:[[484.7,-1128.2],[72.4,-1331],[-251.5,-1320.4],[-651.5,-1343.3]]
+  Martucci:[[484.7,-1128.2],[72.4,-1331],[-377.2,-1288.3],[-651.5,-1343.3]]
  },
  32:{Stazione:[[1305.8,-640],[1146.4,-481.1],[736.7,-592.2],[1016.9,-537.8]]},
  36:{Marconi:[[3400.2,1166.3],[3123.3,779.5],[2712.2,584.8],[2352.9,392.2]]},

@@ -8,7 +8,7 @@ export const prove=[
  {label:'3 sorpassi',unit:'Sorpassi',target:3,seed:828,index:7,sky:'',maxi:false,bundle:false},
  {label:'Raggiungi la serie ×3',unit:'Serie',target:3,seed:829,index:8,sky:'dusk',maxi:false,bundle:false},
  {label:'2 consegne Maxi intatte',unit:'Maxi intatte',target:2,seed:843,index:5,sky:'',maxi:true,bundle:false},
- {label:'2 pizze calde sotto la pioggia',unit:'Calde',target:2,seed:834,index:17,sky:'rain',maxi:false,bundle:false}
+ {label:'2 pizze calde sotto la pioggia',unit:'Calde',target:2,seed:845,index:17,sky:'rain',maxi:false,bundle:false}
 ]
 
 // Show the current slice streak until a whole line has been collected.

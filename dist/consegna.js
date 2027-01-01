@@ -68,6 +68,20 @@ export class StopZone {
  }
 }
 
+// The direct pass, a low pass from one side and a higher look over
+// the lid share a single grip. Pick once per door, independent of the
+// rendering clock. Each pass couples the eye line to the offer.
+const lowPass={side:1,gesture:'beckon',offer:.108,arm:.314,pan:.475,height:1.46,margin:.315}
+const highPass={side:-1,gesture:'invite',offer:-.094,arm:-.301,pan:-.417,height:1.962,margin:.265}
+const passes=[null,lowPass,highPass]
+function deliveryShot(ride){
+ if(!ride?.customer||ride.customer.guest||ride.bill?.boxes===2)return null
+ const first=(ride.roundIndex||0)+(ride.storyJob?0:ride.zone||0)
+ // A parking exchange can pick the kerb before the count advances.
+ const door=Math.max(0,(ride.done||0)-(ride.hold>0?1:0))
+ return passes[(first+door)%passes.length]
+}
+
 // Choose a visible kerb outside the union of the road strips, not the
 // centreline of an arbitrary incident edge. Keep out of walls at junctions.
 export function meetingSpot(r,city){
@@ -96,13 +110,24 @@ export function meetingSpot(r,city){
  const angle=Math.atan2(r.x-x,r.z-z);
  // Choose once. Keep the camera clear of a wall and avoid framing
  // a lamp post or palm immediately over the customer's head.
+ const shot=deliveryShot(r)
+ let fallback
  spot.yaw=spot.side*.23;
  for(const bias of [.23,-.12,.51,-.42,0]){
   const yaw=spot.side*bias,dx=sin(angle+yaw),dz=cos(angle+yaw);
   if(city.clearance(x,z,dx,dz,2.4)<2.2||city.curbBlocked(x+dx*1.8,z+dz*1.8))continue;
   if([1,2.3,3.7,5.1,6.6].some(d=>city.curbBlocked(x-dx*d,z-dz*d)))continue;
-  spot.yaw=yaw;break
+  if(shot){
+   // Also check the outward edge of the swing. Prefer a clean angle
+   // over turning the camera through a wall on a narrow pavement.
+   fallback??=yaw
+   const outer=angle+yaw+shot.side*.26
+   if(city.clearance(x,z,sin(outer),cos(outer),2.4)<2.33)continue
+  }
+  spot.yaw=yaw
+  return spot
  }
+ if(fallback!=null)spot.yaw=fallback
  return spot
 }
 
@@ -177,11 +202,16 @@ function ease(t){
 // A failed timed request below 50% is not evidence that the rider was late.
 // The receipt can withhold the bonus for damage alone.
 function reaction(quality,ride){
- if(quality<50)return ride?.damage>0?'damaged':'cold'
+ // Story contacts comment on the food or the help, not on a missed
+ // optional timer. Follow the priorities of answer() and nightLine().
+ const contact=ride?.customer?.line
+ if(contact&&ride.road?.helped)return 'hot'
+ if(quality<(contact?45:50))return ride?.damage>0?'damaged':'cold'
  // The double bonus is settled at the second door only. Stage sees
  // the updated delivery count after the receipt is issued.
  const kind=ride?.job?.kind
- if((kind==='time'||kind==='double'&&ride.done===3)&&ride.bill?.extra===0)return 'late'
+ const due=kind==='time'||kind==='double'&&ride.done===3
+ if(due&&!contact&&!ride.customer?.night&&ride.bill?.extra===0)return 'late'
  return quality>=HOT_QUALITY?'hot':'warm'
 }
 
@@ -200,11 +230,13 @@ export function handoffProgress(r,spot){
 }
 
 // Customer coordinates, metres. Both pairs of wrists follow this path.
-// Only change the carry pose once the courier has let go. Keep both
-// cartons level, even when the recipient peers around a damaged corner.
+// Chest, wrists and carton turn together over the planted feet. Start
+// carrying away only after release and keep the lid level throughout.
 function transfer(t,acting){
  const reach=ease((t-.025)/.42),release=ease((t-.51)/.32),tuck=ease((t-.59)/.34);
- const parcel={reach,release,tuck,across:0,
+ const shot=acting?.shot
+ const angle=shot?-shot.side*(.076+.06*reach+.152*tuck):0
+ const parcel={reach,release,tuck,shot,angle,across:0,
   along:.765-.255*reach-.073*tuck,
   up:1.108+.035*reach+.031*sin(PI*reach)-.028*tuck+.019*sin(PI*tuck)}
  switch(acting?.mood){
@@ -214,6 +246,12 @@ function transfer(t,acting){
   case 'cold':parcel.up-=.09*tuck;parcel.along+=.01*tuck;break
   case 'damaged':
    parcel.along+=.063*tuck;parcel.up+=.048*tuck;parcel.across=acting.side*.075*tuck
+ }
+ if(shot){
+  const offered=1-reach
+  parcel.across+=shot.offer*offered
+  parcel.up+=.032*offered
+  parcel.along-=(shot===lowPass?.07:.105)*offered
  }
  return parcel
 }
@@ -291,8 +329,9 @@ function arm(side,top,accent,skin,rider=false){
   upper.quaternion.setFromUnitVectors(down,direction.subVectors(elbow,shoulder).normalize());
   lower.quaternion.setFromUnitVectors(upAxis,direction.subVectors(wrist,elbow).normalize())
  }
- if(rider)root.userData.offer=({along,up,across,reach,release})=>{
-  shoulder.set(side*(.313+.03*release),.952-.14*release,along+z+.49+.09*reach+.36*release);
+ if(rider)root.userData.offer=({along,up,across,reach,release,shot})=>{
+  const offset=shot?.arm||0
+  shoulder.set(side*(.313+.03*release)+offset,.952-.14*release,along+z+(shot?.438:.49+.09*reach)+.36*release);
   root.userData.sleeve.position.copy(shoulder);
   wrist.set(side*(x+.186*release)+across,up+y-.49*release,along+z+.54*release);
   hand.rotation.set(-release*.22,side*release*.31,-side*release*.41);
@@ -309,7 +348,8 @@ function arm(side,top,accent,skin,rider=false){
    pose(0)
    return
   }
-  const ready=ease(t/.27),close=ease((t-.22)/.225);
+  const leads=parcel.shot?.side===-side
+  const ready=ease(t/(leads?.17:.27)),close=ease((t-(leads?.15:.22))/(leads?.295:.225));
   // Start with a readable silhouette. Clear the lid before bringing
   // the palms in under it, including on a two-carton order.
   let wide=.305,high=.909,front=.176,tilt=.33,roll=.62,lift=0
@@ -325,6 +365,14 @@ function arm(side,top,accent,skin,rider=false){
    tilt=.12;roll=-.32
   }else if(greet==='cap'&&side>0){
    wide=.226;high=1.559+.014*wave;front=.195;tilt=.3;roll=-.93;lift=1
+  }else if(greet==='beckon'){
+   if(side<0){
+    wide=.33;high=1.342+.041*wave;front=.28;tilt=.86;roll=-.33
+   }else{
+    wide=.211;high=.973;front=.093;tilt=.33;roll=.52
+   }
+  }else if(greet==='invite'){
+   wide=side<0?.342:.404;high=side<0?1.371+.05*wave:1.168;front=.21;tilt=.38;roll=-.5
   }else if(greet==='ready'||greet===3){
    high=1.103
   }
@@ -402,7 +450,9 @@ export function customer(variant,ordinary=false){
   if(reduced)t=0
   const line=speaking===true?acting.dialogue:null
   const mood=acting.mood=line?.mood||reaction(quality,ride)
+  acting.speaks=!!(ride?.customer?.line||ride?.customer?.night)
   acting.heading=ride?.heading
+  const shot=acting.shot=ride?.hold>0&&speaking==null&&!reduced?deliveryShot(ride):null
   const parcel=transfer(receive,acting),{reach,tuck}=parcel;
   const wave=sin(t*(old||variant===18?4.8:6.4)+variant)
   let greet=greeting
@@ -411,8 +461,7 @@ export function customer(variant,ordinary=false){
   const idle=1-reach,blink=Math.abs(((t+variant*.53)%3.7)-1.2)
   // The head follows the box, then the customer and courier make eye
   // contact. A damaged order holds the gaze on one side of the lid.
-  chest.rotation.x=.122*reach-.109*tuck
-  chest.rotation.z=side*.025*idle*wave
+  chest.rotation.set(.122*reach-.109*tuck,0,side*.025*idle*wave,'YXZ')
   head.rotation.set(.028*sin(t*2.7)*idle+.17*glance,.1*sin(t*2.8)*idle,0)
   gaze.position.set(0,.141-.008*glance,0)
   gaze.scale.y=reduced?1:clamp(blink*15,.1,1)
@@ -479,11 +528,24 @@ export function customer(variant,ordinary=false){
     head.rotation.x+=voice*.041*sin(t*6.2)
    }
   }
+  if(shot){
+   // Look towards the rider, then follow the moving carton.
+   head.rotation.y+=shot.side*(.22-.15*glance)
+   head.rotation.x+=(shot===lowPass?.072:-.13)*(1-glance)
+   head.rotation.y-=parcel.angle*(.86-.43*glance)
+   if(mood==='hot'||mood==='warm')greet=shot.gesture
+  }
   if(variant===16)head.rotation.z-=.12*idle;
   if(variant===17)head.rotation.x+=.075*idle;
   if(variant===18)head.rotation.y-=.14*idle;
   const beat=speaking==null?wave:sin(t*3.1+variant)
-  for(const a of arms)a.userData.receive(chest,parcel,receive,line?.gesture||greet,beat,line?.gesture?undefined:speaking)
+  // Solve the arms in the same space as the box, then turn the
+  // complete assembly. A cached model must also reset this on approach.
+  for(const a of arms){
+   a.userData.receive(chest,parcel,receive,line?.gesture||greet,beat,line?.gesture?undefined:speaking)
+   a.rotation.y=parcel.angle
+  }
+  chest.rotation.y=parcel.angle
  };
  return group
 }
@@ -527,19 +589,21 @@ export function handoff(cam,client,pizza,hands,progress,landscape,side=0,reduced
  const parcel=transfer(progress,acting),{reach,release,along,up,across}=parcel;
  const angle=client.rotation.y,dx=sin(angle),dz=cos(angle);
  const {x,y,z}=client.position;
- const {mood,side:turn,family,partner}=acting
+ const {mood,side:turn,family,partner,shot}=acting
  const close=reduced||side?0:ease((progress-.42)/.51)
  const overhead=mood==='damaged'||mood==='cold'
  const start=(side?0:overhead?-.08:family?.092:0)*clamp((cam.aspect-.35)/.16,0,1)
- const pan=turn*mix(start,overhead?-.245:mood==='warm'?.23:family?.173:.073,close)
+ const swing=overhead?-.245:mood==='warm'?.23:family?.173:.073
+ const pan=shot?shot.pan-shot.side*.096*close:turn*mix(start,swing,close)
  // If the pavement only fits a companion on the right, a standard
  // two-shot would put the cartons under the dialogue on the left.
  // Keep the lens on the recipient and step back, within the 2.2 m
  // clearance checked by meetingSpot.
  const widePair=landscape&&side>0
  const depth=landscape?(widePair?2.005:1.715):1.745+maxNarrow(cam.aspect);
- const high=1.535-.03*reach-.071*release+mix(-start*.71,overhead?.24:mood==='warm'?.12:0,close);
- const back=depth+.165*(1-reach)+.07*release+(side&&!landscape?.24:0);
+ const lift=shot?.036*close:mix(-start*.71,overhead?.24:mood==='warm'?.12:0,close)
+ const high=(shot?.height??1.535)-.03*reach-.071*release+lift
+ const back=depth+(shot?.08:0)+.165*(1-reach)+.07*release+(side&&!landscape?.24:0);
  const sway=(.045-.029*release)*clamp((cam.aspect-.32)/.14,0,1)+pan;
  // Measure the partner in the customer's plane. A deep pavement lets
  // the two faces share a tighter frame than a shallow strip of kerb.
@@ -548,24 +612,40 @@ export function handoff(cam,client,pizza,hands,progress,landscape,side=0,reduced
   const u=partner.x-x,v=partner.z-z
   span=clamp(side*(u*dz-v*dx)*back/(back-u*dx-v*dz),.69,1.3)
  }
- const aim=side?(widePair?0:side*span*.37):(reduced?0:across)-pan*mix(.75,.39,close)
- const focus=(landscape?1.28+.041*close:1.148+.07*close)-(overhead?.093*close:0)
+ let aim=(reduced?0:across)-pan*mix(.75,.39,close)
+ if(side)aim=widePair?0:side*span*.37
+ else if(shot)aim=-pan*.28+.73*along*sin(parcel.angle)+.72*parcel.tuck*across
+ let focus=(landscape?1.28+.041*close:1.148+.07*close)-(overhead?.093*close:0)
+ if(shot===highPass)focus-=.12*(1-reach)
+ // In portrait, the reply panel sits below the box. Keep the near
+ // corner above the panel even when the customer lowers a cold meal.
+ if(acting.speaks&&!landscape&&!side){
+  focus-=.125*(1-.96*reach)
+  if(shot===highPass)focus-=.148*reach*(1-.68*release)
+  focus-=parcel.tuck*(overhead?.165:mood==='warm'?.07:0)
+ }
  const portrait=Math.max(overhead?51:family?45:mood==='warm'?56:49,Math.atan(.245/cam.aspect)*360/PI)
  if(side){
   const width=landscape?(widePair?1.06:.665):.24+.2*span
   cam.fov=Math.max(landscape?48:57,Math.atan(width/cam.aspect)*360/PI)
  }else if(landscape)cam.fov=47-(overhead?3:5)*close
  else cam.fov=mix(Math.max(61,Math.atan(.22/cam.aspect)*360/PI),portrait,close)
- const margin=widePair?.14:side?.18:.25
+ if(shot&&!landscape)cam.fov+=3+4*close
+ if(acting.speaks&&!side){
+  const clearance=landscape?Math.atan(.696/cam.aspect)*360/PI:mood==='hot'?51:67
+  cam.fov=Math.max(cam.fov,clearance)
+ }
+ const margin=widePair?.14:side?.18:shot?.margin??(acting.speaks?.325:.25)
  const panel=landscape?Math.atan(margin*Math.tan(cam.fov*PI/360)*Math.min(cam.aspect,2.4)):0
  cam.position.set(x+dx*back+dz*sway,y+high,z+dz*back-dx*sway);
  cam.rotation.set(-Math.atan2(high-focus,back),angle+Math.atan2(sway-aim,back)+panel,0,'YXZ');
  cam.updateProjectionMatrix();
- pizza.rotation.set(0,angle,0);
- pizza.position.set(x+dx*along+dz*across,y+up,z+dz*along-dx*across);
+ const turnTo=angle+parcel.angle,u=sin(turnTo),v=cos(turnTo)
+ pizza.rotation.set(0,turnTo,0);
+ pizza.position.set(x+u*along+v*across,y+up,z+v*along-u*across);
  for(const a of hands){
   a.visible=release<1;
-  a.position.copy(client.position);a.rotation.y=angle;
+  a.position.copy(client.position);a.rotation.y=turnTo;
   a.userData.offer(parcel)
  }
 }

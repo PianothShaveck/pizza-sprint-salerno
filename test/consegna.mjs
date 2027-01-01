@@ -120,18 +120,26 @@ function checkFrame(head){
  for(const [w,h] of [[320,568],[667,375]]){
   globalThis.innerHeight=h
   stage.aspect=camera.aspect=w/h
-  for(const reduced of [true,false])for(const kind of ['ordinary','story','night']){
+  for(const reduced of [true,false])for(const kind of ['ordinary','story','night','lia']){
    stage.effects.reduced=reduced
    r.range=1;r.goal={x:1,z:0}
    const total=kind==='ordinary'?HANDOFF:kind==='night'?3.3:4.7
-   r.customer=kind==='story'?{variant:5,line:'Salve'}:kind==='night'?{variant:16,night:true}:{variant:5}
-   const bill={quality:93,boxes:kind==='night'?1:2}
+   r.roundIndex=kind==='night'?1:2
+   r.job={kind:'time'}
+   r.customer={
+    story:{variant:5,line:'Salve'},night:{variant:16,night:true},
+    lia:{variant:9,line:'Me ne tengo una fetta.'},ordinary:{variant:5}
+   }[kind]
+   const bill={quality:89,extra:0,boxes:kind==='night'||kind==='lia'?1:2}
    r.bill=bill
    const render=t=>{
     r.hold=total-t*HANDOFF
     stage.render(1/60,false)
     inverse.copy(pizza.matrixWorld).invert()
     assert(stage.client.visible&&pizza.visible)
+    assert.equal(stage.client.userData.acting.mood,kind==='ordinary'?'late':'hot')
+    const turn=Math.sign(pizza.rotation.y-stage.client.rotation.y)
+    assert.equal(turn,reduced||bill.boxes===2?0:kind==='night'?-1:1)
     checkGrip(stage.client,stage.client.children.filter(a=>a.name==='arm'),Math.min(t,1))
     assert.equal(!!stage.friend?.visible,r.bill.boxes===2)
     if(stage.friend?.visible)assert.equal(inspect(stage.friend).size,0)
@@ -271,6 +279,57 @@ assert(heights.hot>heights.warm&&heights.warm>heights.cold)
 for(const done of [2,3]){
  vera.userData.animate(.3,.3,85,undefined,{done,job:{kind:'double'},bill:{extra:0}})
  assert.equal(vera.userData.acting.mood,done===3?'late':'hot')
+}
+
+// A missed optional timer used to make Lia scowl while offering a hot
+// slice. Family replies follow the food and the rescue, not the extra.
+{
+ const lia=customer(9),head=lia.getObjectByName('head')
+ const arms=lia.children.filter(a=>a.name==='arm')
+ const r={customer:{line:'Me ne tengo una fetta.'},heading:0,roundIndex:0,hold:3,
+  job:{kind:'time'},bill:{boxes:1,extra:0},done:3}
+ for(const [quality,damage,helped,mood] of [
+  [89,0,0,'hot'],[45,8,0,'warm'],[44,8,0,'damaged'],[44,0,0,'cold'],[32,12,1,'hot']
+ ]){
+  lia.userData.animate(.35,1,quality,undefined,{...r,damage,road:{helped}})
+  assert.equal(lia.userData.acting.mood,mood)
+ }
+ // Compare projected lid depth during the four-hand grip. A different
+ // character, colour or starting gesture alone must not pass this test.
+ for(const [w,h] of [[320,568],[667,375],[640,540],[390,844]]){
+  camera.aspect=w/h
+  const depth=[]
+  for(const done of [1,2,3])for(const t of [0,.16,.28,.45,.51,.64,.83,1]){
+   r.done=done
+   lia.userData.animate(.35+t,t,89,undefined,r)
+   lia.updateMatrixWorld()
+   handoff(camera,lia,pizza,gloves,t,w/h>1.17)
+   camera.updateMatrixWorld()
+   pizza.updateMatrixWorld()
+   inverse.copy(pizza.matrixWorld).invert()
+   checkFrame(head)
+   checkGrip(lia,arms,t)
+   const project=(x,y,z)=>point.set(x,y,z).applyMatrix4(pizza.matrixWorld).project(camera)
+   if(t===.45){
+    const far=project(0,.079,-.215).y
+    depth.push((far-project(0,.079,.215).y)*h/2)
+   }
+   for(const x of [-.215,.215])for(const z of [-.215,.215]){
+    project(x,0,z)
+    const bottom=h*(1+point.y)/2,left=w*(1+point.x)/2
+    if(w/h>1.17)assert(left>Math.min(w*.43,350)+15||bottom>170)
+    else assert(bottom>198)
+   }
+  }
+  assert(depth[1]+8<depth[0]&&depth[0]+16<depth[2])
+ }
+ // A reused actor returns to the direct pose on reduced motion and
+ // when the next stop first comes into view.
+ for(const [ride,reduced] of [[r,true],[null,false]]){
+  lia.userData.animate(1,.45,89,undefined,ride,reduced)
+  assert.equal(head.parent.rotation.y,0)
+  assert(arms.every(a=>a.rotation.y===0))
+ }
 }
 
 // Simulate Stage's approach on both sides of the street. On the shallow

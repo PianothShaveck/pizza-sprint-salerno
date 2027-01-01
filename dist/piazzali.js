@@ -58,7 +58,7 @@ const median=u=>-6.12+Math.max(0,u-57)*.014
 const smPoint=(u,v)=>[3429.7+cos(smaldone)*u-sin(smaldone)*v,1031.8+sin(smaldone)*u+cos(smaldone)*v]
 
 export function schoolGround(c,x,z,width){
- if(x+width<3330||x>3590||z+width<844||z>1135)return
+ if(x+width<3330||x>3680||z+width<802||z>1135)return
  c.save()
  c.translate(3429.7,1031.8);c.rotate(smaldone)
  c.fillStyle='#b8b2a1';c.fillRect(73,-49,106,32)
@@ -70,6 +70,26 @@ export function schoolGround(c,x,z,width){
  }
  c.fillStyle='#dfcebc';c.fillRect(120,-42,12,30)
  c.fillStyle='#b5aa9a';c.fillRect(121,-40,1.3,24);c.fillRect(130,-40,1.3,24)
+ // Stylised verge beds in the setbacks of the two school blocks.
+ // Leave the breaks to the side streets and the shop entrances open.
+ c.lineCap='round'
+ const bed=(u,v,U,V,w)=>{
+  c.beginPath();c.moveTo(u,v);c.lineTo(U,V)
+  for(const [size,col] of [[w+.68,'#a3947b'],[w+.42,'#f3dec2'],[w,'#749457'],[w-.68,'#89ab62']]){
+   c.lineWidth=size;c.strokeStyle=col;c.stroke()
+  }
+ }
+ bed(4,-22,13,-22,6.6);bed(29,-22,40,-22,6.6)
+ bed(161,7,166,7,3.8);bed(175,8,178,8,5.9)
+ bed(188,9,198,9,7.8);bed(187,16,197,22,4)
+ // Outer banks beside the railway underpass on Via Limongelli.
+ bed(229,24,235,26,8);bed(237,-13,247,-8,7.5)
+ bed(240,1,244,3,7);bed(266,9,278,14,12)
+ bed(257,39,261,41,6);bed(286,55,302,63,5.4)
+ // The roundabout has its own central island, not another parking bay.
+ for(const [radius,col] of [[7.3,'#9b9180'],[7,'#f0e2c5'],[6.58,'#6b8f4d'],[5.85,'#91b467'],[3.5,'#638344']]){
+  c.beginPath();c.arc(217.5,-5.45,radius,0,2*PI);c.fillStyle=col;c.fill()
+ }
  c.restore()
 }
 
@@ -105,6 +125,45 @@ export function schoolFrontage(place){
  for(const u of [118,134])put(u,-17,22)
  for(const u of [121,129])put(u,-21,4,smaldone+PI*.5)
  for(const u of [111,114,142,146,181])put(u,-14.5,5)
+ for(const [u,v] of [[5,-22],[33,-22],[162,7],[175,8],[193,8],[198,10],[190,18],[235,26],[247,-8]]){
+  put(u,v,16)
+ }
+ for(const [u,v] of [[20,-21],[171,9],[183,16],[200,19],[229,21],[239,-7]])put(u,v,4)
+ for(const [u,v] of [[197,22],[230,24],[239,-13]])put(u,v,1)
+ put(217.5,-5.45,0)
+ for(let i=0;i<5;i++)put(217.5+3.4*cos(2*PI*i/5),-5.45+3.4*sin(2*PI*i/5),16)
+ for(const [u,v] of [[266,9],[277,14],[258,41],[288,55],[300,63]])put(u,v,1)
+ for(const [u,v] of [[241,-1],[272,14],[276,18],[261,40],[294,59]])put(u,v,16)
+ put(272,8,4,smaldone+.4)
+}
+
+// Two stylised concrete frames either side of Via Limongelli. Read
+// the rail's own deck elevation, independent of the smoothed road DEM.
+export function limongelli(point){
+ return [3021.4,3042.7].map(s=>{
+  const [x,y,z]=point(s,-5),[X,,Z]=point(s,0),a=Math.atan2(Z-z,X-x)
+  const posts=[-10.3,-5,.3].map(v=>{
+   const [u,,w]=point(s,v),outline=[]
+   for(const [i,j] of [[-1,-1],[1,-1],[1,1],[-1,1],[-1,-1]]){
+    outline.push(u+cos(a)*i*.83-sin(a)*j*.775,w+sin(a)*i*.83+cos(a)*j*.775)
+   }
+   return {u,w,outline}
+  })
+  return {x,y,z,a,posts}
+ })
+}
+export function underpass(b,Y,{x,y,z,a,posts},detail){
+ b.box(x,y-1.91,z,13.8,.89,1.67,0xaaa799,a)
+ for(const {u,w} of posts){
+  const h=Y(u,w)
+  b.box(u,h-.4,w,1.32,y-h-1.5,1.24,0xbdb7a5,a)
+  b.box(u,h-.3,w,1.66,1.15,1.55,0x857f76,a)
+  if(detail){
+   b.box(u,y-2.37,w,1.85,.46,1.49,0x999485,a)
+   b.box(u,h+.88,w,1.35,.17,1.27,0xfbefe3,a)
+   b.box(u,h+1.05,w,1.35,.13,1.27,0xb85e3f,a)
+  }
+ }
 }
 
 export function schoolFence(b,Y,x,z,a,gate,detail){

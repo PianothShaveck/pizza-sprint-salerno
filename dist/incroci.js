@@ -191,7 +191,13 @@ function lantern(e){
   b.rod(0x3a4e56,[side,5.83,0],[side-.68,6.52,0],.04)
   b.box(0xf2e5bf,x,5.59,0,.92,1.83,.16)
   b.box(ink,x,5.59,.086,.81,1.735,.23)
+  // Back of the suspended signal as seen just beyond the stop line.
+  // The connecting spine is carried by the arm above the three cases.
+  b.box(0x39474a,x,5.59,-.079,.86,1.77,.035)
+  b.box(0x718082,x,5.68,-.182,.088,1.84,.086)
   for(const y of Object.values(lensY)){
+   b.box(0x253339,x,y,-.119,.67,.507,.064)
+   b.box(0x526265,x,y,-.163,.495,.357,.048)
    b.rod(0x0b161f,[x,y,.18],[x,y,.238],.262,.262,12)
    b.box(ink,x,y+.243,.297,.498,.042,.26)
   }
@@ -227,18 +233,29 @@ function walker(id){
    const limb=leg.finish()
    limb.position.set(.103*s,.87,0)
    legs.push(limb)
-   b.box(navy,.053*s,1.515,.132,.025,.028,.022)
+   b.oval(white,.047*s,1.511,.116,.026,.023,.013,null,6,4)
+   b.oval(navy,.047*s,1.512,.125,.014,.018,.009,null,6,4)
+   b.rod(hair,[s*.025,1.546,.128],[s*.07,1.54,.103],.006)
+   b.oval(skin,.126*s,1.493,0,.022,.035,.022,null,6,4)
   }
   const right=batch()
   right.rod(shirt,[0,0,0],[.063,-.164,0],.093,.079,6)
   right.rod(skin,[.063,-.164,0],[.097,-.465,.08],.064,.05,6)
+  right.oval(skin,.097,-.479,.08,.063,.078,.057,null,6,4)
   const sleeve=right.finish()
   sleeve.position.set(.178,1.244,0)
   b.skin(shirt,[[.767,.185,.134,0],[1.129,.187,.134,0],[1.281,.218,.14,0],[1.35,.082,.08,0]],1)
-  b.rod(white,[-.157,1.277,.129],[.161,.823,.151],.018)
-  b.panel(0x9a5031,.172,.84,.13,.224,.205,.149)
+  // Wrap the strap over the shoulder and hold the satchel in front
+  // of the hip, clear of the right arm as it swings past.
+  b.rod(white,[-.133,1.29,-.008],[-.134,1.268,.143],.016)
+  b.rod(white,[-.134,1.268,.143],[.117,.921,.157],.016)
+  b.panel(0x824228,.106,.855,.155,.184,.174,.098)
+  b.panel(0xb56339,.106,.904,.198,.189,.088,.034)
+  b.box(0xffc257,.109,.87,.217,.037,.023,.012)
   b.rod(skin,[0,1.31,0],[0,1.463,0],.067)
   b.oval(skin,0,1.506,0,.134,.172,.138,null,8,6)
+  b.oval(skin,0,1.479,.13,.017,.024,.022,null,6,4)
+  b.rod(0x752f28,[-.023,1.448,.12],[.023,1.448,.12],.005)
   b.oval(hair,0,1.605,-.027,.149,.111,.148,null,8,5)
   if(key===1)b.oval(hair,0,1.434,-.109,.141,.201,.115,null,8,5)
   if(key===2)b.box(white,0,1.601,.142,.252,.035,.157)

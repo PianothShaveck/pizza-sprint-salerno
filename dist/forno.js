@@ -96,7 +96,7 @@ export function parkOven(stage,place){
  if(!place){if(stage.oven)stage.oven.visible=false;return}
  const oven=stage.oven??=fornoMobile()
  if(!oven.parent)stage.scene.add(oven)
- const [x,z,a]=place===1?[-641.15,-456.8,-1.68]:[-649.1,-1029.2,-.13]
+ const [x,z,a]=place===1?[-640,-451.1,-1.68]:[-649.1,-1029.2,-.13]
  oven.position.set(x,stage.Y(x,z)+.021,z)
  oven.rotation.y=a
  oven.visible=true

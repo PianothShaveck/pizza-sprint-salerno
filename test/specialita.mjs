@@ -115,6 +115,15 @@ for(const choice of ['adjust','wait','deadline','ordinary']){
  if(choice==='adjust'||choice==='wait'){
   assert.equal(r.done,0)
   assert(r.correctingStop)
+  // Reproduce the same approach in "Un cambio di binario".
+  r.offerDouble=true
+  r.storyJob={stat:'stopsClose',target:2}
+  assert(r.correctingStop)
+  r.duo={start:r.seconds,deadline:12}
+  assert(r.correctingStop)
+  r.duo.deadline=.4
+  assert(!r.correctingStop)
+  r.duo=null;r.offerDouble=false;r.storyJob=null
   if(choice==='adjust'){
    for(let i=0;i<60&&r.range>6.2;i++)r.step(1/60,{gas:true})
    assert.equal(r.park,0)

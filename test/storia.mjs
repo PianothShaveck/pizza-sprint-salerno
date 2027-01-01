@@ -59,6 +59,9 @@ const quality=commission(s,8,3)
 assert.equal(quality.stat,'pts')
 assert.deepEqual(objective(quality,{done:3,pts:254}),{won:false,progress:'84%'})
 assert.deepEqual(objective(quality,{done:3,pts:255}),{won:true,progress:'85%'})
+const tin=commission({choices:[]},10,2)
+assert.deepEqual(objective(tin,{tips:995,money:3000}),{won:false,progress:'9,95 €'})
+assert.deepEqual(objective(tin,{tips:1000,money:1000}),{won:true,progress:'10,00 €'})
 let total=0,time=0,won=0
 for(let i=0;i<CHAPTERS;i++){
  assert.ok(enter(s,i,1))

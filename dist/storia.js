@@ -1,6 +1,7 @@
 import {CHAPTERS,bit,canRun,count,ready,due,ending,deposit,PRICE,CREDIT} from './diario.js'
 import {chapters,endings,script} from './copione.js'
 import {commission,objective,kinds,localShift} from './commissioni.js'
+import {districtStamp} from './cartoline.js'
 import {flags} from './smalti.js'
 import {icon,euro} from './ui.js'
 
@@ -80,7 +81,7 @@ export function customers(s){
   const job=localShift(s,id)
   const detail=[visits?'':job.start,kinds[job.kind],job.sky==='rain'?'Pioggia':job.sky==='dusk'?'Tramonto':''].filter(Boolean).join(' · ')
   return '<button class="commission'+(visits?' complete':'')+'" data-act="localJob" data-id="'+id+'">'+
-   '<i>'+(visits?'✓':id+1)+'</i><span>'+job.name+'<small>'+job.label+'</small>'+
+   '<i>'+districtStamp(id)+(visits?'<strong aria-label="Zona sbloccata">✓</strong>':'')+'</i><span>'+job.name+'<small>'+job.label+'</small>'+
    (detail?'<em>'+detail+'</em>':'')+'</span>'+icon('play')+'</button>'
  }).join('')+'</div>'
 }

@@ -4,9 +4,32 @@ import {marina} from '../dist/marina.js'
 import {front} from '../dist/facciate.js'
 import {Batch} from '../dist/forme.js'
 import {City,nearWay} from '../dist/citta.js'
-import {Stage} from '../dist/scena.js'
+import {Stage,positionPin} from '../dist/scena.js'
 import {creaScooter} from '../dist/veicoli.js'
 import {Look} from '../dist/sguardo.js'
+
+// Keep the whole directional pin on screen even when the camera rolls.
+for(const [w,h] of [[320,568],[568,320],[390,760],[844,390]]){
+ const cam=new T.PerspectiveCamera(71,w/h,.3,1000),pin=new T.Object3D()
+ cam.position.set(-7,4,30)
+ cam.rotation.set(-.14,1.7,-.08,'YXZ')
+ cam.updateMatrixWorld()
+ for(const d of [3,20,50])for(const x of [-3,-1.01,-.4,0,.4,1.01,3]){
+  const world=new T.Vector3(x*d*cam.aspect*Math.tan(cam.fov*Math.PI/360),0,-d).applyMatrix4(cam.matrixWorld)
+  pin.position.copy(world)
+  const side=positionPin(pin,cam,Math.max(1.5,d*.086),h)
+  assert.equal(side,Math.abs(x)>1?Math.sign(x):0)
+  if(!side)assert(pin.position.distanceTo(world)<1e-8)
+  pin.updateMatrixWorld()
+  for(const s of [-.5,.5]){
+   const edge=new T.Vector3(s,0,0).applyMatrix4(pin.matrixWorld).project(cam)
+   assert(Math.abs(edge.x)<1-8/w)
+  }
+ }
+ pin.position.copy(new T.Vector3(1,0,4).applyMatrix4(cam.matrixWorld))
+ positionPin(pin,cam,2,h)
+ assert(!pin.visible)
+}
 import {Ride,field,streets,wrap,dist} from '../dist/corsa.js'
 import {roadField} from '../dist/pendenza.js'
 import {roadPin} from '../dist/giro.js'

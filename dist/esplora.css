@@ -1,6 +1,14 @@
 /* Both rides are available from the first screen. */
 #launch{display:grid;grid-template-columns:auto auto auto;gap:14px 12px;bottom:calc(var(--bottom) + 10px)}
 #launch [data-act=options]{grid-area:1/3}
+#launch .large{display:flex;flex-direction:column;gap:2px;border-radius:32%;font:15px/1 Bar,sans-serif}
+#launch .large b{font-weight:400}
+#launch .large i{display:flex}
+#launch .large svg{width:21px;height:21px}
+@media(max-width:375px),(max-height:550px){
+ #launch .large{font-size:13px}
+ #launch .large svg{width:19px;height:19px}
+}
 #start,#explore{grid-column:2;min-width:clamp(170px,50vw,212px);padding-inline:13px;font-size:clamp(1.35rem,6.1vw,1.66rem)}
 #explore{grid-row:2;border-radius:40px;background:linear-gradient(#89fff0,#38e9d8);border:2px solid #ccfff2;color:#0c334b;font:1.28rem/1 Race;box-shadow:0 4px #0e928e,0 6px 0 2px #122342,0 10px 24px #08163552;height:46px}
 #explore svg{width:24px;height:24px}

@@ -15,9 +15,13 @@ import {Rain} from './pioggia.js'
 import {Signals} from './incroci.js'
 import {Gulls} from './golfo.js'
 const palette=[0xf1dfbc,0xc34037,0x3569ab,0xcbd6da,0x20465f,0xe89e33,0x7bb8ab];
-function targetTexture(outside=false){
+function targetTexture(outside=false,side=0){
  let c=tela(192);c.fillStyle='#ff4737';c.strokeStyle='#fffbeb';c.lineWidth=7;
+ c.save()
+ if(side){c.translate(96,96);c.rotate(-side*PI/2);c.translate(-96,-96)}
  c.beginPath();c.arc(96,71,63,2.52,6.91);c.lineTo(96,182);c.closePath();c.fill();c.stroke();
+ c.restore()
+ if(side)c.translate(-side*25,25)
  c.fillStyle='#fff7d9';c.beginPath();c.arc(96,71,42,0,Math.PI*2);c.fill();
  c.fillStyle='#a03625';c.beginPath();
  if(outside){
@@ -28,6 +32,26 @@ function targetTexture(outside=false){
  }
  c.fill();
  return texture(c)
+}
+const pinRotation=new T.Quaternion()
+// A pin crossing the left or right edge should point out of frame.
+// Work in camera space so slopes and camera roll need no extra offsets.
+export function positionPin(pin,cam,size,height){
+ const p=pin.position
+ p.sub(cam.position).applyQuaternion(pinRotation.copy(cam.quaternion).invert())
+ if(p.z>=-cam.near){pin.visible=false;return 0}
+ const h=-p.z*Math.tan(cam.fov*PI/360),w=h*cam.aspect
+ const scale=min(size,h*.26)
+ const edge=w-scale*.5-2*h*5/height
+ const side=Math.abs(p.x)>edge?Math.sign(p.x):0
+ if(side){
+  p.x=edge*side
+  p.y=clamp(p.y,-h*.25,h*.26)
+ }
+ p.applyQuaternion(cam.quaternion).add(cam.position)
+ pin.quaternion.copy(cam.quaternion)
+ pin.scale.setScalar(scale)
+ return side
 }
 function target(){
  let m=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:targetTexture(),alphaTest:.47,side:T.DoubleSide,depthTest:false,depthWrite:false,fog:false}));
@@ -380,10 +404,14 @@ export class Stage{
    }
   }
   if(this.sign.visible){
-   this.sign.material.map=atBuilding(r.net.buildings,g)?this.house:(this.personPin??=targetTexture(true))
+   const outside=!atBuilding(r.net.buildings,g)
    let sz=max(1.5,r.range*.086);
    this.sign.position.set(g.x,Y(g.x,g.z)+1.87+sz*.6+sin(t*3)*.17,g.z);
-   this.sign.quaternion.copy(cam.quaternion);this.sign.scale.setScalar(sz);
+   const side=positionPin(this.sign,cam,sz,innerHeight)
+   if(side){
+    const arrows=this.edgePins??=[]
+    this.sign.material.map=arrows[side+1+(outside?3:0)]??=targetTexture(outside,side)
+   }else this.sign.material.map=outside?(this.personPin??=targetTexture(true)):this.house
   }
   r.patrol=null;
   if(r.encounter&&!home&&this.man.userData.id!==r.encounter.attendant){

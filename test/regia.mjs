@@ -82,6 +82,7 @@ for(let id=0;id<CHAPTERS+endings.length;id++){
     assert(receipt.includes('LIRE   200'))
    }
    if(prop.name==='sketch')assert.deepEqual(words(prop.children[0]),['Paestum'])
+   if(prop.name==='key')assert.deepEqual(words(prop.children[0]).slice(-2),['TORINO','SALERNO'])
    if(prop.name==='train')assert(words(prop.children[0]).includes('TORINO'))
    if(prop.name==='ledger')assert(words(prop.children[0]).includes('455 €'))
   }

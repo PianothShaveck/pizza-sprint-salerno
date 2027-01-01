@@ -433,7 +433,29 @@ export function insert(kind,credit){
    const tag=sign('RETRO',.155,.053,'#fff0c8','#203652','bold')
    tag.rotation.x=-Math.PI/2
    tag.position.set(-.25,.882,-.229);root.add(tag)
-  }else b.rod(clay,[-.28,.867,-.178],[-.28,.873,-.178],.088,.088,12)
+  }else{
+   // The ticket home echoes the one in the opposite direction later.
+   const ticket=print(.343,.153,(g,w,h)=>{
+    g.fillStyle='#ffedc4';g.fillRect(0,0,w,h)
+    g.fillStyle='#236665';g.fillRect(0,0,w,64)
+    g.fillStyle='#fff';g.font='bold 41px monospace';g.fillText('SOLA ANDATA',38,48)
+    g.fillStyle='#21395b';g.font='bold 78px monospace'
+    g.fillText('TORINO',36,158);g.fillText('SALERNO',36,251)
+    for(let i=0;i<18;i++)g.fillRect(535+i*11,90,3+(i*7)%6,h-120)
+    for(let y=0;y<h;y+=26)g.fillRect(485,y,5,14)
+    g.fillStyle='#d2b88a';g.fillRect(0,h-8,w,8)
+   })
+   ticket.rotation.set(-Math.PI/2,0,.115)
+   ticket.position.set(.13,.863,-.151);root.add(ticket)
+   b.rod(0x883126,[-.28,.861,-.178],[-.28,.87,-.178],.085,.085,18)
+   b.rod(clay,[-.28,.87,-.178],[-.28,.875,-.178],.082,.082,18)
+   b.torus(0xfaa767,-.28,.875,-.178,.067,.002,new T.Euler(Math.PI/2,0,0),24)
+   // Brass pizza paddle stamped on the old leather keyring.
+   b.rod(cream,[-.293,.875,-.194],[-.293,.877,-.194],.028,.028,12)
+   b.rod(cream,[-.291,.876,-.194],[-.251,.876,-.142],.005)
+   b.torus(0x834326,-.144,.863,.012,.081,.013,new T.Euler(Math.PI/2,0,0),24)
+   b.box(0x854529,.045,.862,.013,.235,.002,.04)
+  }
   b.torus(0xbcbcc2,-.212,.89,-.103,.091,.005,new T.Euler(1.42,0,0))
  }else{
   if(kind==='jacket')jacket(b)

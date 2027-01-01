@@ -252,6 +252,38 @@ const scenes={
 
 // Keep the caption legible even in a three-column album. A painted border
 // clips broad shapes without a shared SVG clipPath identifier.
+// Small route stamps for the seven neighbourhoods. Keep them separate
+// from the collectible prints, which stay hidden until discovered.
+export function districtStamp(id){
+ const sea=path(blue,'M0 33q8-3 16 0t16 0t16 0v15H0Z')+line('#67dfd8',2,'M2 39h13m11-2h18')
+ const hill=path(leaf,'M0 30Q17 18 29 30L48 23V48H0Z')
+ const art=[
+  // Concordia, launch heading out to sea.
+  ()=>dot(cream,36,13,8)+box(ink,19,7,2,18)+path(paper,'M18 10V25H7ZM23 14L36 24H23Z')+
+   path(coral,'M4 27H43L35 35H13Z')+sea,
+  // Duomo, double arches of the belfry.
+  ()=>dot(cream,10,14,7)+box(sand,17,13,20,29)+path(coral,'M13 14Q27-8 41 14Z')+
+   box(cream,14,14,26,3)+arch(ink,20,19,6,9)+arch(ink,28,19,6,9)+box(paper,15,29,25,3)+hill,
+  // Forte La Carnale on the headland.
+  ()=>dot(paper,38,10,6)+path(sand,'M5 30L10 15H31L38 32Z')+box(coral,9,12,24,5)+
+   box(ink,14,21,3,5)+box(ink,24,21,3,5)+hill+sea,
+  // Mercatello, trees and footbridge.
+  ()=>box(pine,11,17,3,16)+dot(leaf,12,15,10)+dot(pine,36,22,10)+hill+sea+
+   line(cream,4,'M3 36Q24 15 45 36')+line(coral,2,'M3 31Q24 10 45 31'),
+  // Arechi, floodlights over the stands.
+  ()=>repeat(2,i=>box(ink,9+28*i,9,2,19)+box(cream,5+28*i,8,10,6))+
+   path('#872846','M1 22L24 27L47 22L40 38H8Z')+line(paper,3,'M4 26L24 31L44 26')+
+   path(leaf,'M0 43Q24 30 48 43V48H0Z'),
+  // Ghirelli, theatre curtains.
+  ()=>box(ink,4,0,40,43)+path(gold,'M23 7H25L37 39H11Z')+
+   path(coral,'M0 0H48V48H38L41 24Q30 19 29 6H19Q18 19 7 24L10 48H0Z')+box(cream,11,38,26,2),
+  // Casa Manzo, rooftops above the gulf.
+  ()=>dot(sand,35,13,8)+sea+path(pine,'M0 14L48 44V48H0Z')+box(cream,8,20,14,14)+
+   path(coral,'M5 20L15 12L25 20Z')+box(blue,12,24,5,10)+box(sand,24,32,12,10)+box(coral,22,30,16,3)
+ ]
+ return '<svg aria-hidden="true" viewBox="0 0 48 48">'+box(['#fd9865','#62bcda','#f4ac63','#a1def2','#7691ca','#e85950','#ae78a4'][id],0,0,48,48)+art[id]()+'</svg>'
+}
+
 export function postcard(place){
  if(!Object.hasOwn(scenes,place.id))return '';
  const title=place.name.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');

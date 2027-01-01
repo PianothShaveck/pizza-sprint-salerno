@@ -24,6 +24,9 @@
 .commission em{color:#ffdf91;font:800 .77rem/1.2 Nun,sans-serif}
 .localList .commission{gap:9px;padding-block:7px;min-height:56px}
 .localList .commission.complete{border-color:#62e5cb60}
+.localList .commission i{position:relative;width:clamp(34px,11vw,46px);height:auto;aspect-ratio:1}
+.localList .commission i svg{width:100%;height:auto;border-radius:50%}
+.localList .commission strong{position:absolute;bottom:-3px;right:-3px;display:grid;place-items:center;width:20px;height:20px;border:2px solid #16314f;border-radius:50%;background:var(--aqua);color:#152d46;font:900 12px/1 Nun,sans-serif}
 @media(min-width:620px){
  #card.storyCard.customersCard{width:min(780px,100%)}
  .localList{display:grid;grid-template-columns:1fr 1fr;column-gap:9px;align-items:stretch}

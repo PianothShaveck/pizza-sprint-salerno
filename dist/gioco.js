@@ -1721,7 +1721,11 @@ function hud(t,brakeHeld){
  missed=!free&&!approaching&&r.range<41;
  const nearHazard=r.hazardHint(gps);
  teach(r,stop&&!brakeHeld&&r.v>1.6,curve&&(tooFast||turn.m<=8),turn,nearHazard);
- orderHud(r,stop||slowing||tooFast||!!coach||!!nearHazard||!!r.hint||!!r.draftSide||!!r.humpCue);
+ // Keep the rider's attention on the turn and the last few metres.
+ // The Doppia selector remains available for an actual route choice.
+ const nearTurn=curve&&turn.m<max(21,r.v*1.5)
+ const parking=approach&&r.range<=STOP_RADIUS
+ orderHud(r,stop||slowing||nearTurn||parking||tooFast||!!coach||!!nearHazard||!!r.hint||!!r.draftSide||!!r.humpCue);
  let hint='',tone='';
  const light=r.move&&r.light;
  const red=light&&light.color==='red'&&light.m<min(43,max(16,r.v*r.v/(2*r.brakes)+r.v+12));

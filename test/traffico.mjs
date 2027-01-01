@@ -52,6 +52,19 @@ for(const [kmh,damage] of [[5,0],[30,0],[30.4,0],[31,2],[40,4],[62,9]]){
  assert.equal(r.dodges,0)
  assert.equal(r.bag,0)
 }
+// A pannier hanging over the lip is not a wheel strike. Check the
+// rounded end too, and both axles when crossing at an angle.
+for(const [side,gap,yaw,hit] of [
+ [.96,0,0,false],[.84,0,0,true],[.8,1.3,0,false],[.6,1.3,0,true],
+ [.94,1,-.5,true],[.94,-1,.5,true],[.94,1,.5,false]
+]){
+ fixture()
+ const p=position(20-gap,side)
+ Object.assign(r,p,{heading:p.dir+yaw,v:17,prevWorld:p})
+ r.events=[{...position(20,0),kind:'buca'}]
+ r.traffic(1/60)
+ assert.equal(r.crashes,Number(hit),'Impronta delle gomme '+[side,gap,yaw])
+}
 fixture()
 const gate={...position(18,1),kind:'lavori'}
 r.events=[gate]
@@ -123,6 +136,18 @@ r.events=[{...position(3.42,1.5,street(21594,21593)),kind:'buca'}]
 assert(!warningAt(manzo,4.39,.2,9.7,.13))
 assert(warningAt(manzo,4.39,.2,9.7,-.13))
 assert(!r.hazardHint(false))
+// Via Casa Manzo, a barrier on the inside of a bend in the reverse
+// direction. Warn the returning rider before the tangent changes.
+fixture();r.lessonRoad=[]
+r.events=[{...position(12,1.50,street(4793,4792)),kind:'lavori'}]
+assert(warningAt([4791,4792,4793],1.83,.23,11.41,-.01))
+fixture();r.lessonRoad=[]
+// In the S-bend at Pertini the rider moves one lane width away from
+// the cone and immediately back. Do not lose the preview in between.
+r.events=[{...position(2,-.84,street(673,15229)),kind:'lavori'}]
+assert(warningAt([759,760,668,669,670,671,672,673,15229],.48,.5,15.2,.18))
+assert(warningAt([760,668,669,670,671,672,673,15229],1.45,1.37,16.21,.2))
+assert(warningAt([668,669,670,671,672,673,15229],.29,1.46,16.6,-.12))
 // Via dei Mercanti, immediately after the turn. Same lane position,
 // different direction of travel across it.
 fixture();r.lessonRoad=[]
@@ -302,6 +327,32 @@ for(const [seed,direction] of [[1,-1],[6,1]]){
 // for each other while pulling around the wreck.
 const stretch=streets({points:[[0,0],[150,0]],roads:[['Rettilineo',6.8,0]],edges:[[0,1,0,1]],parking:[]})
 const road=stretch.nodes[0].out[0],van={type:'van',width:.96,length:2.35}
+// The same random draw on a straight: retain a real risk in open
+// space, but leave a recovery line next to the second of two hazards.
+for(const where of ['open','previous','overlap']){
+ fixture()
+ // Via Alfonso Gatto and Via Madonna del Monte share a rendered road
+ // surface even though the graph has no junction between them.
+ const level=where==='overlap'?145:180
+ r.net=streets({points:[[0,0],[260,0],[level,-10],[level,10]],
+  roads:[['Rettilineo',6.8,0],['Sottopasso',6.7,0]],edges:[[0,1,0,1],[2,3,1,1]],parking:[]})
+ const e=r.net.nodes[0].out[0]
+ const p=position(0,0,e)
+ Object.assign(r,p,{heading:p.dir,v:17,goal:null,route:[e],intro:false,lessonRoad:[],gaps:[]})
+ if(where==='previous')r.events.push({...position(85,-.7,e),kind:'lavori'})
+ let first=true
+ r.random=()=>{
+  if(!first)return .12
+  first=false
+  const mix=Ride.districts[r.trafficZone].mix
+  return (mix.indexOf('buca')+.5)/mix.length
+ }
+ r.populate()
+ const hole=r.events.find(q=>q.e===e&&q.kind==='buca'&&q.s===145)
+ assert.equal(!!hole,where!=='overlap')
+ if(hole)assert.equal(hole.lane>1.3,where==='previous')
+ r.random=null;r.net=net
+}
 for(const offset of [-5,0,5]){
   fixture()
   const wreck={...position(75,1.55,road),kind:'incidente'}
@@ -315,6 +366,25 @@ for(const offset of [-5,0,5]){
     if(Math.abs(a.x-wreck.x)<3.8)assert(Math.abs(a.z-wreck.z)>2.25)
   }
   assert(signalled&&a.x>95&&b.x<55)
+}
+
+// On Via Carlo Gatti two drivers in succession cut across the scooter
+// to pass a roadside van. An oncoming rider occupies space too. Hold
+// their line through the meeting and let the van finish the manoeuvre.
+for(const speed of [4,6,9])for(const start of [55,71,92,130,142]){
+ fixture()
+ const truck=vehicle(30,road.lane,speed,road,van)
+ const works={...position(55,1.55,road),kind:'lavori'}
+ r.events=[works]
+ r.local=[road]
+ for(let i=0;i<600&&(truck.x<80||r.x>50);i++){
+  const where=position(road.l-Math.max(1,start-i*13/30),0,road.rev)
+  Object.assign(r,where,{prevWorld:where,heading:road.rev.dir,v:13})
+  r.traffic(1/30)
+  if(Math.abs(truck.x-works.x)<truck.length+.8)assert(Math.abs(truck.z-works.z)>truck.width+.84)
+ }
+ assert.equal(r.crashes,0,'Il furgone ha tagliato la strada allo scooter')
+ assert(truck.x>=80,'Il furgone non è ripartito dopo aver dato la precedenza')
 }
 
 // Different silhouettes change physical clearance at identical positions.
@@ -448,6 +518,19 @@ for(const [v,pace,damage] of [[3,2,0],[3,0,6],[14,2,16]]){
  assert(lead.spent&&lead.follow&&r.v<=pace)
  assert.equal(r.passes,0)
 }
+// At the same rider speed, brushing a car during a straight pass
+// cannot cost the same as turning sharply into its side.
+for(const yaw of [0,.56]){
+ fixture();r.intro=false;r.lessonRoad=[];r.limit=r.time=50
+ const car=vehicle(19,1.56,5)
+ const p=position(19.2,.43)
+ Object.assign(r,p,{heading:p.dir+yaw,v:17,prevWorld:p})
+ r.traffic(1/30)
+ assert.equal(r.crashes,1)
+ assert.equal(r.minorHits,Number(!yaw))
+ assert.equal(r.impactSeconds,yaw?3:0)
+ assert.equal(r.passes,0)
+}
 // A stationary queue can also form at a zebra with no traffic light.
 // Holding gas behind a stopped car cannot advance by a few cm per frame.
 for(const hz of [30,60]){
@@ -527,4 +610,47 @@ if(process.argv.includes('--sagome')){
   if(ride.done===3)stats.completed++
  }
  console.log(JSON.stringify(stats))
+}
+
+// Optional fixed stress sample, not the distribution of all jobs. Compare
+// the same 11 difficult routes (including both forks) on nine traffic seeds.
+if(process.argv.includes('--incarichi')){
+ const {commission,localShift,routeFor,objective,startCommission}=await import('../dist/commissioni.js')
+ const {preventivo}=await import('./pilota.mjs')
+ const height=roadField(field(load('relief')),net)
+ const jobs=[...[4,17,18,20,24,40,43,47].map(i=>commission({choices:[1,1,1]},(i-1)>>2,(i-1)%4)),
+  ...[5,9].map(ch=>commission({choices:[2,2,2]},ch,3)),
+  localShift({owned:1,regulars:Array(7).fill(0)},6)]
+ for(const pro of [false,true]){
+  const stats={pro,runs:0,completed:0,won:0,crashes:0,worst:0,over6:0,within70m:0,waits:0}
+  for(const job of jobs)for(let n=1;n<=9;n++){
+   const seed=n*1000+job.index,driver=new Driver(pro?18:13)
+   Math.random=rng(seed)
+   const ride=new Ride(net,height)
+   ride.streetSeed=seed;ride.random=rng(job.index*919+n)
+   ride.tune=pro?[3,3,3,3]:[0,0,0,0]
+   startCommission(ride,job,routeFor(net,job),false)
+   ride.wet=job.sky==='rain'
+   let idle=0,last=-Infinity
+   for(let i=0;i<18000&&!ride.finished;i++){
+    if(ride.encounter)ride.resolveParking(true)
+    const input=ride.road?.chase?.phase==='aid'||ride.road?.flat?{brake:true}:driver.input(ride)
+    if(input.gas&&!input.brake&&ride.v<.7&&ride.range>16&&!ride.road?.flat){
+     if(++idle===30)stats.waits++
+    }else idle=0
+    const before=ride.crashes
+    ride.step(1/30,pro?preventivo(ride,input):input)
+    if(before<ride.crashes){
+     if(ride.odometer-last<70)stats.within70m++
+     last=ride.odometer
+    }
+   }
+   stats.runs++
+   if(ride.done===3){stats.completed++;if(objective(job,ride).won)stats.won++}
+   stats.crashes+=ride.crashes
+   stats.worst=Math.max(stats.worst,ride.crashes)
+   if(ride.crashes>6)stats.over6++
+  }
+  console.log(JSON.stringify(stats))
+ }
 }
