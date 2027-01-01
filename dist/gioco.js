@@ -306,7 +306,7 @@ function startTrack(from,to,rules=null){
  }
  stage.sprint=trial=new Traccia(ride,from,to);
  config.tourGuide=true;save();
- $('#albumMeter').hidden=true;$('#time').hidden=false;$('#time').classList.remove('warn');
+ $('#albumMeter').hidden=true;$('#time').hidden=false;$('#time').classList.remove('warn','cooling');
  show('ride');
  flash(trial.best?'Record · '+clock(trial.best.time):'Il tempo parte col gas',1800,'good')
 }
@@ -1245,7 +1245,9 @@ function hud(t,brakeHeld){
   if(sprint||cup)setText($('#elapsed'),r.exam?clock(r.seconds)+' / '+clock(r.exam.gold).split(',')[0]:clock(r.seconds));
   $('#time').classList.toggle('roadTest',!!r.exam);
   $('#raceClock').classList.toggle('overGold',!!r.exam&&Math.round(r.seconds*10)>r.exam.gold*10);
-  setText($('#done'),r.done);setText($('#seconds'),Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0'));$('#time').classList.toggle('warn',secs<16)
+  setText($('#done'),r.done);setText($('#seconds'),Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0'));const timer=$('#time')
+  timer.classList.toggle('cooling',r.time<=r.limit*.43)
+  timer.classList.toggle('warn',r.time<min(16,max(8,r.limit*.25)))
  }
  if(retryRun&&t>=retryRun.expires)retryRun=null;
  $('#again').hidden=!retryRun;

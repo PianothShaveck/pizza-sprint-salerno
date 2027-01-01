@@ -71,6 +71,11 @@ assert.equal(impactDelay({...base,limit:23,impactSeconds:1},22),1)
 assert.equal(impactDelay({...base,limit:23,impactSeconds:2},22),0)
 assert(impactDelay(base,22)>impactDelay(base,14)&&impactDelay(base,14)>0)
 assert.equal(cooling(base,69),0)
+for(let t=25;t<=42;t++){
+ const rate=cooling(base,t-1)-cooling(base,t)
+ assert(rate>0&&Math.abs(rate-(cooling(base,t)-cooling(base,t+1)))<.043)
+}
+assert(quality(base,27)>=HOT_QUALITY&&quality(base,26)<HOT_QUALITY)
 assert(cooling(base,60)>0)
 assert(quality(base,38)>=HOT_QUALITY)
 assert(quality(base,12)<HOT_QUALITY)

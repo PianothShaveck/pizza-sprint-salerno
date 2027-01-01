@@ -79,3 +79,17 @@ assert(!r.clearForTurbo)
 r.events[0].kind='turbo'
 assert(r.clearForTurbo)
 r.light={};assert(!r.clearForTurbo)
+
+// On the exposed bend in Via D'Aniello, the police car must be
+// positioned independently of the pedestrian's offset from the rider.
+{
+ const {patrolSpot}=await import('../dist/consegna.js')
+ const e={dx:0,dz:-1,l:24,w:8.3,dir:0,a:{x:0,z:0}}
+ const here={x:0,z:-1,heading:0,net:{streetAt:()=>[e]},ground:(_,z)=>-.14*z}
+ const city={clearance:(x,z,u,v,len)=>len,curbBlocked:(x,z)=>Math.abs(x)>5.2||z< -4}
+ for(const side of [1,-1]){
+  const {car,path}=patrolSpot(here,city,{side,shift:4.4,along:1.32})
+  assert(Math.abs(car.x)<e.w/2-1.3&&side*car.x>0)
+  assert(path.dz<0&&path.dz>=-1.68&&Math.abs(path.dx)<.1)
+ }
+}

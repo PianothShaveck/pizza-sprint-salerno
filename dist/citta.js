@@ -1167,6 +1167,10 @@ export class City{
   }
   for(let i=F((x-6)/tile);i<=F((x+6)/tile);i++)for(let j=F((z-6)/tile);j<=F((z+6)/tile);j++){
    const cell=this.tiles.get(K(i,j));if(!cell)continue;
+   if(cell.barriers)for(const [u,v,dx,dz,half] of cell.barriers){
+    const t=clamp((x-u)*dx+(z-v)*dz,-half,half)
+    if((x-u-t*dx)**2+(z-v-t*dz)**2<.58**2)return true
+   }
    for(const [u,v,a,type] of cell.deco){
     const dx=u-x,dz=v-z;
     if(type===5||abs(dx)>6||abs(dz)>6)continue;

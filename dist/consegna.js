@@ -104,6 +104,46 @@ export function meetingSpot(r,city){
  return spot
 }
 
+// Mark a short clear path beside the pavement and an independent
+// stopping point for the patrol on the nearest aligned carriageway.
+// Compute once per encounter, even when the camera is animating.
+export function patrolSpot(r,city,spot){
+ const dx=sin(r.heading),dz=-cos(r.heading)
+ const x=r.x+dx*spot.along-dz*spot.shift*spot.side
+ const z=r.z+dz*spot.along+dx*spot.shift*spot.side
+ const px=r.x+dx*(spot.along+7),pz=r.z+dz*(spot.along+7)
+ const car={x:px,z:pz,dir:r.heading,side:spot.side}
+ let score=Infinity
+ for(const e of r.net.streetAt(px,pz)){
+  const dot=e.dx*dx+e.dz*dz
+  if(Math.abs(dot)<.68)continue
+  const d=clamp((px-e.a.x)*e.dx+(pz-e.a.z)*e.dz,0,e.l)
+  const X=e.a.x+e.dx*d,Z=e.a.z+e.dz*d
+  const cost=Math.hypot(X-px,Z-pz)+5*(1-Math.abs(dot))
+  if(cost>=score)continue
+  score=cost
+  car.dir=dot>0?e.dir:e.dir+PI
+  const lane=spot.side*Math.min(1.05,Math.max(0,e.w*.5-1.42))
+  car.x=X+cos(car.dir)*lane;car.z=Z+sin(car.dir)*lane
+ }
+ const ground=r.ground
+ let path={dx:0,dz:0},best=0
+ for(const angle of [0,-spot.side*.24,-spot.side*.5]){
+  const u=sin(r.heading+angle),v=-cos(r.heading+angle)
+  let y=ground(x,z)
+  for(let i=1;i<=9;i++){
+   const X=x+u*.25*i,Z=z+v*.25*i,h=ground(X,Z)
+   if(Math.abs(h-y)>.18||city.curbBlocked(X,Z)||Math.hypot(X-car.x+2.478*sin(car.dir),Z-car.z-2.478*cos(car.dir))<2.61)break
+   if(city.clearance(x,z,u,v,.25*i+.46)<.25*i+.42)break
+   const merit=i-Math.abs(angle)*4
+   if(merit>best){best=merit;path={dx:u*.25*i,dz:v*.25*i}}
+   y=h
+  }
+  if(best===9)break
+ }
+ return {car,path}
+}
+
 // Pivot around the rider as the distance to the kerb changes. A fixed
 // camera aimed down the road crops the speaker on narrow phones.
 export function frameExchange(cam,r,Y,actor,side,landscape,city){

@@ -351,6 +351,7 @@ export function tiledRoof(b,p,top,roof){
 }
 
 export function detailDistrict(b,t,city,nearWay,size){
+ t.barriers=[]
  const owns=(x,z)=>Math.floor(x/size)===t.i&&Math.floor(z/size)===t.j;
  if(owns(-401,-1565))castleSteps(b,city.Y);
  if(t.i>=-4&&t.i<=-3&&t.j>=-13&&t.j<=-12){
@@ -394,6 +395,7 @@ export function detailDistrict(b,t,city,nearWay,size){
      if(t.closed.length&&nearWay(X,Z,t.closed)[0]<length*.5+.32)continue;
      if(!river&&city.clearance(x,z,nx*side,nz*side,Math.abs(offset)+.28)<Math.abs(offset)+.2)continue;
      parapet(b,city,X,Z,ux,uz,length,kind,j,side)
+     t.barriers.push([X,Z,ux,uz,length/2])
     }
    }
   }

@@ -8,7 +8,7 @@ import {creaParcheggiatore} from './parcheggio.js'
 import {City} from './citta.js'
 import {Batch,sky,tela,texture} from './forme.js'
 import {mix,sin,cos,min,max,dist,PI,wrap,clamp,HANDOFF,STOP_RADIUS} from './corsa.js'
-import {StopZone,customer,frameExchange,meetingSpot,courierHands,handoff} from './consegna.js'
+import {StopZone,customer,frameExchange,meetingSpot,patrolSpot,courierHands,handoff} from './consegna.js'
 import {Rain} from './pioggia.js'
 import {Signals} from './incroci.js'
 import {Gulls} from './golfo.js'
@@ -276,18 +276,18 @@ export class Stage{
    const m=this.man,call=r.encounter.called;
    this.man.userData.animate(t,call);
    if(r.encounter.report){
-    const p=m.position,side=this.spot.side,dx=sin(hd),dz=-cos(hd);
+    const p=m.position,side=this.spot.side;
+    const {car,path}=this.spot.patrol??=patrolSpot(r,this.city,this.spot)
+    const dx=sin(car.dir),dz=-cos(car.dir);
     // The agent faces the parking attendant from the rear of the car.
     // Both stay in the stopped scene, never in the collision simulation.
-    const d=call==null?7:7-1.6*clamp(call*1.25,0,1);
-    const off=side*Math.min(1.7,this.spot.shift-.12);
-    r.patrol={x:p.x+d*dx+off*dz,z:p.z+d*dz-off*dx,dir:hd,side};
+    const approach=call==null?0:1.6*clamp(call*1.25,0,1);
+    r.patrol={x:car.x-dx*approach,z:car.z-dz*approach,dir:car.dir,side};
     if(call!=null){
      const u=clamp((call-.12)/1.32,0,1),walk=this.effects.reduced?0:u*u;
      m.rotation.y+=side*2.7*clamp(call*2.4,0,1);
-     m.position.x+=dx*walk*2.3-dz*side*walk*1.65;
-     m.position.z+=dz*walk*2.3+dx*side*walk*1.65;
-     m.position.y+=Math.abs(sin(call*14))*.07;
+     p.x+=path.dx*walk;p.z+=path.dz*walk;
+     p.y=Y(p.x,p.z)+.02+(this.effects.reduced?0:Math.abs(sin(call*14))*.07);
      // Keep both faces in the same shot. The rider's helmet would
      // otherwise occlude the officer on tall phone displays.
      bike.visible=false;
