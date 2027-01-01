@@ -83,3 +83,16 @@ night.config.visits.gelati=1
 dawn.save();night.save();dawn.sync()
 assert.deepEqual(dawn.config.visits,{scopa:3,gelati:1})
 assert.deepEqual(restore('{"visits":{"scopa":-1,"__proto__":8,"valore!":1}}').visits,{})
+
+// Police reports are local to a district. Two tabs may report or consume
+// separate shifts without erasing each other's progress.
+{
+ const local=wallet(0)
+ const left=profile(local),right=profile(local)
+ left.config.patrolled=1<<2;left.save()
+ right.config.patrolled=1<<3;right.save()
+ assert.equal(local.data.patrolled,12)
+ left.config.patrolled=0;left.save()
+ assert.equal(local.data.patrolled,8)
+ assert.equal(restore('{}').patrolled,0)
+}

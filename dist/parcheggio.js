@@ -79,11 +79,17 @@ function shade(rx,rz,z) {
   return new THREE.Mesh(g,shadeMat);
 }
 
-const skin=0xd99165, light=0xeaa071, shadeSkin=0xad624c, beard=0x4b3131;
-const navy=0x22334d,denim=0x34537a, jacket=0xff690d, trim=0xffc417,shirt=0x24465f;
-const reflective=0xeaffb0;
-let cache;
-function parts(){
+// Build only the attendants actually encountered. Geometries are shared
+// across visits, with one active rig in the scene at any given time.
+const cache=[];
+function parts(id){
+  const skin=0xd99165, light=0xeaa071, shadeSkin=0xad624c;
+  const navy=0x22334d,denim=0x34537a,trim=0xffc417,reflective=0xeaffb0;
+  const [jacket,shirt,beard]=[
+    [0xff690d,0x24465f,0x4b3131],
+    [0xcbd633,0x514257,0xaca8a0],
+    [0xcb3b2b,0x293d39,skin]
+  ][id];
   const b=batch(),h=batch(),pay=batch(),signal=batch();
   for(const a of [-1,1]){
     let z=a>0?-.046:.078,x=.157*a;
@@ -198,32 +204,53 @@ function parts(){
   h.skin(skin,[[.069,.08,.094,.051,.77],[.103,.111,.111,.038,.86],[.148,.116,.116,.027,.93],[.229,.115,.122,.02,.95],[.251,.095,.102,.017,.89]],3);
   h.oval(shadeSkin,0,.116,.148,.029,.024,.021);
   h.oval(light,0,.123,.149,.027,.029,.025,null,9,5);
-  h.oval(beard,0,.078,.14,.067,.031,.014,null,10,5);
+  if(id!==2)h.oval(beard,0,.078,.14,.067,.031,.014,null,10,5);
   h.oval(0x472121,0,.065,.151,.039,.014,.007);
   h.oval(0xffefd7,0,.067,.156,.033,.007,.004,e(0,0,.07));
   for(const a of [-1,1]){
     h.oval(skin,a*.114,.127,.013,.027,.04,.026);
     h.oval(shadeSkin,a*.124,.129,.026,.014,.026,.013);
-    h.oval(0x281d25,a*.028,.088,.148,.037,.012,.011,e(0,a*.136,a*-.178));
+    if(id!==2)h.oval(id===1?0x756e65:0x281d25,a*.028,.088,.148,.037,.012,.011,e(0,a*.136,a*-.178));
     h.oval(white,a*.05,.15,.13,.026,.022,.013,e(0,a*.26));
     h.oval(0x29212a,a*.049,.15,.14,.013,.017,.009);
     h.oval(0xfffcf4,a*.045,.157,.148,.004,.005,.003,null,5,3);
     h.oval(0x35252a,a*.052,.181+a*.006,.13,.035,.009,.011,e(0,a*.27,a*-.08));
   }
-  h.skin(navy,[[.204,.126,.129,.012,.92],[.228,.134,.145,.015,.89],
-   [.274,.125,.132,.012,.91],[.315,.08,.093,.009,.94],[.328,.023,.031,.006,.93]],3);
-  h.skin(0x23485c,[[.202,.127,.132,.012,.92],[.223,.136,.146,.016,.91]],3);
-  h.oval(jacket,0,.214,.143,.134,.013,.105,e(.084),14,4);
-  h.oval(0x294a60,0,.22,.141,.135,.014,.105,e(.084),14,4);
-  h.oval(0xff7812,0,.258,.151,.035,.029,.006,e(.33));
-  h.box(white,0,.26,.159,.044,.009,.007,e(.33));
-  h.oval(navy,0,.331,.008,.017,.009,.017,null,6,3);
+  if(id===1){
+    // Receding silver hair, round glasses and a moustache.
+    h.oval(skin,0,.213,.015,.118,.098,.119,null,12,6);
+    h.oval(beard,0,.223,-.045,.128,.093,.092,null,10,5);
+    h.rod(ink,[-.025,.155,.163],[.025,.155,.163],.005);
+    for(const a of [-1,1]){
+      h.oval(beard,a*.106,.213,.002,.024,.054,.059);
+      const rim=new THREE.TorusGeometry(.035,.004,4,12);
+      h.add(rim,ink,a*.054,.147,.152,e(0,a*.26));
+      h.rod(ink,[a*.09,.15,.143],[a*.126,.157,.025],.004);
+    }
+  }else if(id===2){
+    // Ribbed wool cap with a broad turned-up cuff.
+    h.skin(0x263954,[[.193,.128,.14,.012,.98],[.277,.134,.142,.006,.96],
+     [.344,.086,.084,-.014,.96],[.353,.016,.026,-.036,.93]],3);
+    h.skin(0x345575,[[.195,.132,.146,.012,.95],[.249,.137,.15,.011,.95]],3);
+    h.skin(0xf6c059,[[.213,.136,.149,.012,.95],[.227,.137,.15,.012,.95]],3);
+    h.box(white,.047,.224,.151,.044,.032,.011,e(0,.27));
+  }else{
+    h.skin(navy,[[.204,.126,.129,.012,.92],[.228,.134,.145,.015,.89],
+     [.274,.125,.132,.012,.91],[.315,.08,.093,.009,.94],[.328,.023,.031,.006,.93]],3);
+    h.skin(0x23485c,[[.202,.127,.132,.012,.92],[.223,.136,.146,.016,.91]],3);
+    h.oval(jacket,0,.214,.143,.134,.013,.105,e(.084),14,4);
+    h.oval(0x294a60,0,.22,.141,.135,.014,.105,e(.084),14,4);
+    h.oval(0xff7812,0,.258,.151,.035,.029,.006,e(.33));
+    h.box(white,0,.26,.159,.044,.009,.007,e(.33));
+    h.oval(navy,0,.331,.008,.017,.009,.017,null,6,3);
+  }
   return [b.finish(),h.finish(),pay.finish(),signal.finish(),shade(.48,.353,.054)];
 }
-export function creaParcheggiatore(){
+export function creaParcheggiatore(id=0){
  const group=new THREE.Group();
- cache??=parts();
- const [body,head,hand,arm,shadow]=cache.map(m=>m.clone());
+ group.userData.id=id;
+ cache[id]??=parts(id);
+ const [body,head,hand,arm,shadow]=cache[id].map(m=>m.clone());
  head.position.set(0,1.42,.022);
  hand.position.set(-.313,1.068,.076);arm.position.set(.39,1.167,.094);
  group.add(shadow,body,head,hand,arm);
@@ -232,6 +259,18 @@ export function creaParcheggiatore(){
   head.rotation.set(-.132+.042*phase,.09*Math.sin(t*1.68),.044*Math.sin(t*1.8));
   hand.rotation.set(.038+phase*.28,.14+phase*.08,.067*Math.cos(t*2.7));
   arm.rotation.set(.058+greet*.085,.15,-.21+.335*greet);
+  if(id===1){
+   // A glance at the wrist, palm out, other hand low.
+   const glance=Math.max(0,Math.sin(t*1.85));
+   head.rotation.set(.08+.45*glance,-.3*glance,-.055);
+   hand.rotation.set(-.3-.39*glance,.52,-1.34*glance);
+   arm.rotation.set(1.38+phase*.14,.25,-.6);
+  }else if(id===2){
+   // Wave the rider into the space alongside the kerb.
+   head.rotation.set(-.06,.22*phase,.12);
+   hand.rotation.set(.79+.12*phase,-.49,-.41);
+   arm.rotation.set(.39+.22*phase,.24,-1.36+.24*greet);
+  }
   if(called!=null){
    const turn=Math.min(1,called*5);
    head.rotation.y+=.53*turn;

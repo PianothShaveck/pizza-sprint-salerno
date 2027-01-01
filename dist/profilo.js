@@ -9,6 +9,9 @@ function merge(base,local,next){
  for(const key of ['sound','music','oneHand','leftHand','bigKeys','dusk','rain','assist','far','guide','tourTraffic','tourPeople','tourGuide','ghost','school','bike']){
   if(local[key]!==base[key])next[key]=local[key]
  }
+ // Preserve changes in other neighbourhoods made by another tab.
+ const changed=local.patrolled^base.patrolled
+ next.patrolled=(next.patrolled&~changed)|(local.patrolled&changed)
  next.played ||= local.played
  next.bestChain=Math.max(next.bestChain,local.bestChain)
  Object.assign(next.found,local.found)

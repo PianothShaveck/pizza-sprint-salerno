@@ -192,7 +192,7 @@ export class Ride{
   const lots=this.stops.slice(1).map(p=>p.parking);
   const first=id===0?0:lots.indexOf(min(...lots));
   this.table=!!(this.tableOrder&&!free&&!this.daily&&!this.bundle&&!this.cup&&!this.exam&&!this.night&&this.intro===false)
-  this.meet=free||this.exam||this.table?-1:this.night?0:this.intro===true&&id===0?1:(first+this.roundIndex)%3;
+  this.meet=free||this.exam||this.table||this.secured?-1:this.night?0:this.intro===true&&id===0?1:(first+this.roundIndex)%3;
   this.patrol=null;
   let p=origin||this.stops[0];this.begin(p)
   resetSoccorso(this,!!this.cup||!!this.noSirens)

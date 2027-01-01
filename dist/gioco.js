@@ -240,6 +240,10 @@ function start(replay=false,sky='',plan=replay?activePlan:null,shipment=plan?rid
  const kind=regular&&service(zone,ride.roundIndex)
  ride.offerDouble=kind==='double'
  ride.tableOrder=kind==='table'
+ // A report clears the next full shift in this district. Keep it through
+ // retries and through special runs which have their own parking rules.
+ ride.reportZone=regular&&!ride.tableOrder?1<<zone:0
+ ride.secured=!!(config.patrolled&ride.reportZone)
  if(night)orders=nightOrders(net);
  else if(plan)orders=shipment.stops;
  else if(!free&&shop<0)orders=itinerary(net,zone,ride.roundIndex,!cup&&!ride.intro);
@@ -399,7 +403,7 @@ function signal(k,value){
   $('#hud').classList.add('meet');$('#parking').hidden=false;
   $('.bargain small').textContent=value.report?'Pattuglia vicina':'Parcheggiatore abusivo';
   $('.bargain .decide').hidden=false;
-  $('#line').textContent=value.report?'«Facciamo presto, dottò!»':value.fee===100?'«Dottò, lo guardo io!»':'«Capo, qui sta sicuro!»';
+  $('#line').textContent='«'+value.line+'»';
   $('#fee').textContent='Paga '+euro(value.fee);
   $('#paid').textContent='+'+euro(value.pay.net);$('#paidQuality').textContent=parkingGrade(value.pay);
   $('#delay').textContent=(value.report?'Segnala':'Al piano')+' · '+value.wait+'\u00a0s';
@@ -421,13 +425,15 @@ function signal(k,value){
   return
  }
  if(k==='drop'){
+  if(value.reported)config.patrolled|=ride.reportZone;
+  if(ride.secured&&ride.done===3)config.patrolled&=~ride.reportZone;
   sprint?.deliver(ride,value);
   pace?.deliver(ride,value,obiettivo(ride)===ride.exam.target);
   if(sprint&&ride.done===3)sprint.medal=premia(sprint,sprint.targets);
   clearMeeting();resetReward();resetKeys();audio.fx('drop');$('#hud').classList.add('drop');
   $('#gain').innerHTML='+'+euro(ride.payout)+(ride.done<3?' ora':'')+'<span>'+(value.boxes===2?'Tavolata':ride.customer.name)+' · '+value.quality+'%'+(value.extra?' · ★':'')+'</span>'+
    (ride.pending?'<span>Al termine · bonus +'+euro(ride.pending)+'</span>':ride.done===3?'<span>Bonus inclusi</span>':'')+
-   (value.reported?'<span>Posto liberato</span>':value.freeParking?'<span>Parcheggio gratis</span>':'')+
+   (value.reported?'<span>'+(ride.reportZone?'Prossimo turno qui · sosta libera':'Posto liberato')+'</span>':value.freeParking?'<span>Parcheggio gratis</span>':'')+
    (learned?'<span>Officina · '+learned+'</span>':value.maxi?'<span>Maxi +'+euro(PREMIUM)+'</span>':value.skill?'<span>'+value.skill+'</span>':'')+
    (pace?.delta!=null?'<span>Record'+splitTime(pace.delta)+'</span>':'')+
    (sprint?'<span>'+sprint.hot+'/3 calde · '+clock(ride.seconds)+splitTime(sprint.delta)+'</span>':'');
@@ -509,7 +515,7 @@ function controlsHelp(touch){
   ]],
   ['box','Consegne e mance',[
    ['home','Fermati alla casa','Entro 13 m. Mira al cerchio piccolo per uno stop preciso.'],
-   ['pin','P blu gratis','La barra a terra indica dove ti fermerai se freni ora. Verde nella zona di consegna, quattro angoli verdi nella P. A piedi perdi tempo e calore. Se vedi una pattuglia puoi segnalare l’abusivo.'],
+   ['pin','P blu gratis','La barra a terra indica dove ti fermerai se freni ora. Verde nella zona di consegna, quattro angoli verdi nella P. A piedi perdi tempo e calore. Nei turni di zona, segnala l’abusivo alla pattuglia per avere la sosta libera al prossimo turno qui.'],
    ['car','Ambulanza','Accosta sul lato indicato, o rallenta se sei già al bordo. Lasciarla passare ricarica il turbo.'],
    ['trophy','Recupero stelle','Se soddisfi almeno una richiesta, per le stelle non conta un urto lieve contro una buca o un bordo. I danni alla pizza restano.'],
    ['clock','Calda da 85%','Urti e ritardo rovinano la pizza. Le richieste dei clienti sono facoltative.'],
@@ -674,14 +680,14 @@ function openPanel(mode){
 }
 function zoneList(){
  if(shop>=0){
-  $('#list').innerHTML='<p>Tre consegne diverse a ogni turno.</p>'+places.map(([label],i)=>'<button data-act="shop" data-id="'+i+'" class="row">'+icon('pin')+'<span></span><b>'+((config.stars['p'+i]||0)?stars(config.stars['p'+i]):'')+'</b></button>').join('');
+  $('#list').innerHTML='<p>Tre consegne · Stelle per qualità media e richieste dei clienti.</p>'+places.map(([label],i)=>'<button data-act="shop" data-id="'+i+'" class="row">'+icon('pin')+'<span></span><b>'+((config.stars['p'+i]||0)?stars(config.stars['p'+i]):'')+'</b></button>').join('');
   all('#list .row span').forEach((el,i)=>el.textContent=places[i][0]);return
  }
  const lessons=config.school<9
  const shifts=zones.map((_,i)=>previewShift(net,i,lessons&&i===0?0:config.wins[i]||0,!lessons))
  zoneStarts=shifts.map(s=>s.origin)
  const next=config.deliveries<3?'<p class="nextShift">'+icon('moon')+'<span>Notte e Tre al volo</span><b>'+config.deliveries+'/3 consegne</b></p>':'';
- $('#list').innerHTML=batchEntry(config)+entry(config)+(config.deliveries>=3?row('night','Turno di notte<small>Ruggi · Pattuglia · Fuorni</small>','moon','<b>'+stars(config.stars.notte||0)+'</b>'):'')+dayEntry()+next+(config.deliveries>=3?rackOption():'')+zones.map(([label],i)=>'<button data-act="zone" data-id="'+i+'" class="row '+(zone===i?'selected':'')+'"><span>'+(i+1)+' · '+label+(shifts[i].table?'<small>Tavolata · 2 tappe</small>':'')+'</span>'+(shifts[i].length?'<small>≈'+metric(Math.round(shifts[i].length/50)*50)+'</small>':'')+'<b>'+stars(config.stars[i]||0)+'</b></button>').join('');
+ $('#list').innerHTML=batchEntry(config)+entry(config)+(config.deliveries>=3?row('night','Turno di notte<small>Ruggi · Pattuglia · Fuorni</small>','moon','<b>'+stars(config.stars.notte||0)+'</b>'):'')+dayEntry()+next+(config.deliveries>=3?rackOption():'')+zones.map(([label],i)=>'<button data-act="zone" data-id="'+i+'" class="row '+(zone===i?'selected':'')+'"><span>'+(i+1)+' · '+label+(shifts[i].table?'<small>Tavolata · 2 tappe</small>':!lessons&&(config.patrolled&(1<<i))?'<small>Sosta libera</small>':'')+'</span>'+(shifts[i].length?'<small>≈'+metric(Math.round(shifts[i].length/50)*50)+'</small>':'')+'<b>'+stars(config.stars[i]||0)+'</b></button>').join('');
 }
 function paintAtlas(){
  if(!modal)return;
@@ -963,8 +969,8 @@ document.addEventListener('click',async e=>{
     if(a==='walk'&&ride.callPatrol()){
      audio.fx('pattuglia');
      $('.bargain small').textContent='Polizia · Sosta libera';
-     $('#line').textContent='«Agente, stavo andando!»';
-     $('.choiceLabel').textContent='';
+     $('#line').textContent=['«Agente, stavo andando!»','«Io? Aspetto un amico!»','«Va bene, me ne vado!»'][ride.encounter.attendant];
+     $('.choiceLabel').textContent=ride.reportZone?'Sosta libera anche al prossimo turno qui':'';
      $('.bargain .decide').hidden=true
     }else ride.resolveParking(a==='pay');
     latest=performance.now();stage.render(0,false)

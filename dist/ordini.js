@@ -185,6 +185,23 @@ export function receipt(r,fee=0,delay=0){
  return {boxes,fare,tip,extra,hot,weather,fee,net,cash,delay,bonus,quality:grade}
 }
 
+// Use the district and the visit, independent of the run's gameplay RNG.
+function attendantLine(r,id,report,metres){
+ if(report)return ['Hai visto chi arriva?', 'Solo un minuto, eh?', 'Uè, già te ne vai?'][id]
+ if(r.wet)return ['Tutto bagnato, eh?', 'Con quest’acqua, fai presto!', 'Piove! Lascialo qua.'][id]
+ if(r.time<12)return ['Corri, ci penso io!', 'Guarda l’orologio!', 'Si fredda, muoviti!'][id]
+ if(metres>250)return ['A piedi? È lunga!', 'Hai voglia a camminare…', 'È lontano il parcheggio!'][id]
+ return [
+  ['Posto vista mare!', 'Pure tu sul lungomare?', 'Dottò, lo guardo io!'],
+  ['Occhio al vicolo!', 'Non ci passa più nessuno!', 'Stretto, eh? Ci penso io.'],
+  ['Capo, sta bene qua!', 'Lo tieni acceso?', 'Solo una consegna?'],
+  ['Un’altra margherita?', 'Piano col cavalletto!', 'Lo lasci qui, guagliò?'],
+  ['Sei qui per la partita?', 'Ci stiamo tutti, vieni!', 'Forza granata!'],
+  ['Ti tengo il posto?', 'Solo il tempo di salire?', 'Scendi subito, però!'],
+  ['In salita, freno tirato!', 'Tieni d’occhio la discesa!', 'Sali ancora?']
+ ][r.zone]?.[id]??['Capo, qui sta sicuro!', 'Il casco te lo porti?', 'Fai con calma!'][id]
+}
+
 export function parking(r){
  // OSM distances are in metres to the nearest mapped public parking area.
  // Compress walking time for the game, particularly in the hills.
@@ -193,5 +210,6 @@ export function parking(r){
  const report=!!r.patrolShift
  const wait=report?3:walkingTime(metres);
  const pay=receipt(r,fee)
- return {age:0,fee:pay?.fee??fee,wait,pay,walk:receipt(r,0,wait),report}
+ const attendant=((r.zone|0)+(r.roundIndex|0))%3
+ return {age:0,attendant,line:attendantLine(r,attendant,report,metres),fee:pay?.fee??fee,wait,pay,walk:receipt(r,0,wait),report}
 }

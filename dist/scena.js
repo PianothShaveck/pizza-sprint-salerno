@@ -283,6 +283,10 @@ export class Stage{
    this.sign.quaternion.copy(cam.quaternion);this.sign.scale.setScalar(sz);
   }
   r.patrol=null;
+  if(r.encounter&&!home&&this.man.userData.id!==r.encounter.attendant){
+   this.scene.remove(this.man);
+   this.man=creaParcheggiatore(r.encounter.attendant);this.scene.add(this.man);
+  }
   this.man.visible=!!(r.encounter&&!home);
   if(this.man.visible){
    const {age}=r.encounter,approach=1-clamp(age*1.7,0,1);
