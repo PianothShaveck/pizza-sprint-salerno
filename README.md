@@ -1,13 +1,25 @@
 # Pizza Sprint · Salerno
 
-[**Gioca nel browser**](https://PianothShaveck.github.io/pizza-sprint-salerno/) · [Resoconto del 1 gennaio](docs/sessione-salerno.md) · [Collaudi e verifiche](docs/collaudi.md) · [Giro libero, turni e Coppa](GUIDA-3.2.md) · [Verifiche e limiti della 3.2](SESSIONE-3.2.md) · [Confronto in cieco](CONFRONTO.md) · [Revisioni precedenti](REVISIONI.md)
+[**Gioca nel browser**](https://PianothShaveck.github.io/pizza-sprint-salerno/) · [Storia, conseguenze e verifiche](docs/le-sei-e-dieci.md) · [Resoconto del 1 gennaio](docs/sessione-salerno.md) · [Collaudi e verifiche](docs/collaudi.md) · [Giro libero, turni e Coppa](GUIDA-3.2.md) · [Verifiche e limiti della 3.2](SESSIONE-3.2.md) · [Confronto in cieco](CONFRONTO.md) · [Revisioni precedenti](REVISIONI.md)
 
 Tre pizze per turno su 419,6 km di strade di Salerno. Puoi cambiare strada, mettere una tappa sulla mappa, spegnere il GPS o partire senza ordini. La partita e i progressi restano sul dispositivo.
 
 [![Pizza Sprint Salerno sul Lungomare](docs/copertina.png)](https://pianothshaveck.github.io/pizza-sprint-salerno/)
 
+## Le sei e dieci
+
+Tocca **Storia**. Tornato a Salerno dopo due anni, trovi tuo padre che sta chiudendo il forno. Lia ti affida le consegne. Sul fondo di un cassetto c’è un ordine senza indirizzo, una pizza bianca per le sei e dieci.
+
+- In ogni capitolo scegli due turni e poi affronta il finale. Se manchi il suo obiettivo puoi ritentare o completare anche il terzo turno. La prima volta che centri l’obiettivo di un incarico, Mimì scala 5 € dal prezzo del forno su ruote. I soldi delle consegne vanno nel portafoglio dell’officina.
+- Quando sei **Al banco** puoi guadagnare fino a sei secondi in più per ogni sosta oppure partire subito. Le tre scelte della storia decidono chi dividerà il lavoro con te.
+- **Rivedi scene** è in Storia e nelle Opzioni dal menu principale. Tocca per avanzare, usa la freccia per tornare alla battuta precedente. In **Opzioni → Azzera progressi** scegli fra la sola storia e l’intera partita. Serve una seconda conferma.
+- In **Officina → Scooter → Personalizza** ruota il modello e scegli i colori di carena, baule, casco, giacca e la bandiera. Premi **Applica** per salvare lo stile di quel mezzo.
+
 ## Mentre guidi
 
+- **Sosta** · Prima di andare a piedi controlla il rischio di trovare la gomma sgonfia. Il posto blu, il pagamento e la segnalazione alla pattuglia evitano il rischio. Anche più buche prese ad alta velocità possono sgonfiare una ruota. Fermati e tieni premuto il freno per 2,5 secondi per ripararla.
+- **Semafori** · Passare col rosso spezza la serie. Se ti vedono perdi la carica del turbo e puoi pagare una multa fino a 2,50 €.
+- **Strisce** · Rallenta e dai la precedenza. Se urti qualcuno, frena e resta fermo per prestare soccorso. Se scappi perdi i bonus che hai nel baule e parte l’inseguimento. Se ti fermano perdi il turno e fino a 5 €. In giro libero il saldo è protetto.
 - **Extra** · Dopo il tutorial, qualche bivio offre una seconda strada in oro. I secondi indicano il tempo in più stimato. Svolta e passa sulla busta per ricaricare il turbo. A Casa Manzo puoi trovare un ritiro lungo la strada, rallenta a 25 km/h o meno sulla busta. Completa il turno per incassare i 2 o 3 € di premio.
 - **Tavolata** · Nei quartieri già percorsi, alcuni turni prevedono due fermate per tre pizze. Alla seconda porta consegni due scatole allo stesso tavolo. La qualità dell’ultima tratta pesa il doppio nella media. Per il premio servono entrambe almeno all’85%.
 - **Dossi**. Sulle bande gialle e nere puoi tenere il gas e proseguire. Per ottenere lo slancio, rilascialo quando compare l’invito e ridai gas al segnale. La manovra ricarica anche parte del turbo.
