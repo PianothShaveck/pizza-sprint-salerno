@@ -168,3 +168,13 @@ Con i ricambi di serie, sui medesimi 174 percorsi e semi, lo sterzo preventivo p
 - Il riepilogo distingue il saldo dal costo della riparazione e, alla consegna, il successo della richiesta del cliente dall’obiettivo di storia. A 7,95 s residui il freno non avvia la riparazione e non può far scadere la tappa per pagare il danno. Ricontrollate 48 combinazioni di mano, comandi e orientamento.
 
 **Verifiche aperte**. Valutare il prezzo del forno con giocatori che investono in officina e con chi risparmia. Le quattro campagne automatiche non giustificano da sole un rincaro. Verificare su smartphone economici il comportamento nei tratti più densi e la leggibilità dei preavvisi più brevi. Restano da migliorare la naturalezza dei volti, la varietà delle soste e le aree meno costruite fuori dal centro.
+
+### Pubblicazione · 1 gennaio 2027
+
+Revisione del gioco `4b0f22a`, pubblicata su [GitHub Pages](https://pianothshaveck.github.io/pizza-sprint-salerno/) con `7e6a196`. Superati tutti i 66 gruppi di test. Completata la distribuzione, `node tools/verifica-pages.mjs` ha confrontato la pagina iniziale e 122 file, identici alla cartella di rilascio.
+
+Tre controlli su Chrome desktop a 360 × 720, con profili di prova isolati e il sito pubblico.
+
+- Apertura della storia, prologo completo e partenza di **Il grembiule di Lia** a salvataggio vuoto.
+- Gomma danneggiata a Pastena. Il tocco sul freno costa 8 s. Riavviando prima della consegna il danno rimane. La riparazione da riepilogo porta il saldo da 4,50 € a 3 € e lascia invariata la seconda gomma danneggiata su un altro scooter.
+- Profilo preparato con 41 consegne. Incontro con De Luca, selezione di «È un problema?», risposta, ripresa in orizzontale e salvataggio dell’incontro alla consegna 42. Nessun errore JavaScript rilevato. La prova verifica il dialogo, non la probabilità di scoprirlo spontaneamente.
