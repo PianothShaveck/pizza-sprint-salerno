@@ -28,7 +28,12 @@ const r=new Ride(net,ground,event=>{if(event==='drop')paid+=r.payout})
 const routes=new Set()
 function run(job,seed=1){
  const id=job.index,stops=routeFor(net,job)
- assert.equal(new Set(stops).size,4,job.name)
+ assert.equal(new Set(stops).size,job.index===8?3:4,job.name)
+ if([8,20,24,32,36,40].includes(id)){
+  const destination=job.kind==='night'?{x:5776,z:2239}:job
+  const p=stops[job.kind==='table'?2:3]
+  assert(Math.hypot(p.x-destination.x,p.z-destination.z)<12,job.name)
+ }
  assert.equal(stops.map(p=>p.i).join(),routeFor(net,job).map(p=>p.i).join())
  const route=stops.map(p=>p.i).join()
  if(seed===1){

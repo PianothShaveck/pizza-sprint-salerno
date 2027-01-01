@@ -1,6 +1,6 @@
 import {frontageGround,planting,seafrontRail} from './marina.js'
 import {piers} from './complessi.js'
-import {forecourts,paintParking,verges,planter,visibleCar} from './piazzali.js'
+import {forecourts,paintParking,verges,planter,visibleCar,schoolGround,schoolMedian,schoolFrontage,schoolFence} from './piazzali.js'
 import {trincerone,avenueGround,parkedCar} from './trincerone.js'
 import {stationWall} from './vernieri.js'
 import * as T from './three.module.js'
@@ -476,6 +476,18 @@ export class City{
    if(type===20&&[-4.7,4.7].some(u=>!clear(x+u*cos(a),z+u*sin(a))))return
    decor(x,z,a,type)
   })
+  schoolFrontage((x,z,a,type)=>{
+   const span=type===21?3.5:type===6?1.6:0
+   for(const u of span?[-span,0,span]:[0]){
+    const X=x+cos(a)*u,Z=z+sin(a)*u,t=this.cell(F(X/tile),F(Z/tile))
+    if(nearWay(X,Z,t.roads)[0]<(type===5?1:1.55)||t.shadows.some(([,,p])=>inPolygon(X,Z,p)||atLine(X,Z,p)[0]<1.35))return
+    if(t.deco.some(([u,v,,k])=>k!==21&&hypot(X-u,Z-v)<(type===5?1.4:2.55)))return
+   }
+   if(decor(x,z,a,type)&&type===21){
+    const t=this.cell(F(x/tile),F(z/tile))
+    ;(t.barriers??=[]).push([x,z,cos(a),sin(a),span])
+   }
+  })
   forecourts(map.land,inPolygon,clear,lot=>{
    index('lots',lot,lot.p,2)
    for(const [x,z,a,k,parked] of lot.slots)if(parked)
@@ -639,6 +651,7 @@ export class City{
   if(job&&performance.now()>=job.until)yield;
   frontageGround(c,x,z,tile);
   for(let [i,p] of t.areas){linea(p,c);c.fillStyle=['','#82b964','#ffda9d','#55b2cd','#c4b8ac'][i];c.fill()}
+  schoolGround(c,x,z,tile)
   if(t.lots)paintParking(c,t.lots,quality);
   gardenWater(c,x,z);
   if(x+tile>1300&&x<1420&&z+tile> -1800&&z< -1720){
@@ -738,6 +751,7 @@ export class City{
    c.setLineDash([]);c.lineCap='round'
   }
   avenueGround(c,roads,stroke)
+  schoolMedian(c,x,z,tile)
   borders(.76,'#fff0d6');
   borders(.31,'#45404c');
   if(job&&performance.now()>=job.until)yield;
@@ -1033,6 +1047,7 @@ export class City{
   if(q)for(let [x,z,a,type,side,seed] of t.deco){
    if(job&&performance.now()>=job.until)yield;
    let r=rng(seed),y=Y(x,z),dx=sin(a)*side,dz=-cos(a)*side;
+   if(type===21||type===22){schoolFence(b,Y,x,z,a,type===22,q===2);continue}
    if(type===20){seafrontRail(b,Y,x,z,a,q===2);continue}
    if(type===19){planter(b,Y,x,z,a,q===2);continue}
    if(type===18){if(visibleCar(q,seed))parkedCar(b,x,z,a,seed,Y,q===2);continue}

@@ -1,6 +1,5 @@
 import {zones} from './corsa.js'
 import {fromKitchen} from './itinerari.js'
-import {nightOrders} from './notte.js'
 import {loadStack} from './maxi.js'
 import {cast} from './copione.js'
 import {crossroads} from './diario.js'
@@ -20,24 +19,24 @@ const kitchens={
 // carries part of the story even if the optional target was missed.
 const book=[
  [
- ['Il grembiule di Lia','Lungomare','hot','','','Lia','Il resto tienilo tu. Domani ti pago il turno intero.'],
- ['Gli scatoloni','Roma','close','table','','Rino','In quella scatola ci sono gli stampi. Lasciali in alto.'],
- ['Cotto e mangiato','Crescent','order','','dusk','Vera','Mi fai provare il casco? Solo fino al portone.'],
- ['La serranda','Duomo','clean','','dusk','Lia','Mimì ha chiamato per quella chiave. Ti aspetta a Fratte.']
+ ['Il grembiule di Lia','Lungomare','hot','','','Lia','Dopo il turno vieni al Nettuno. La brioche col gelato la offro io.'],
+ ['Gli scatoloni','Roma','close','table','','Rino','Ho ritrovato il grembiule di tua sorella. Vera ci teneva le matite.'],
+ ['Cotto e mangiato','Crescent','order','','dusk','Vera','Passi da papà? Digli che dopo le prove scendo io ad aiutarlo.'],
+ ['La serranda','Duomo','clean','','dusk','Lia','A Fratte c’è un furgone in vendita. Mimì prende il vostro forno in cambio.']
  ],[
  ['Un cerchio da sedici','Fratte','close','','','Mimì','Di cerchi ne ho due. Uno è più rotondo dell’altro.'],
- ['Cambio alla cassa','Irno','hot','double','','Lia','Ho trovato il libretto. La prima pagina è incollata.'],
+ ['Cambio alla cassa','Irno','hot','double','','Lia','Mimì ha trovato il libretto. Dice che il primo proprietario lo conosci.'],
  ['La tinta giusta','Ghirelli','curve','','','Vera','Il rosso lo riconosco. È quello delle nostre sedie.'],
  ['Una teglia al molo','Porto','hot','table','dusk','Gio','Te la riporto lavata, promesso. Ci scrivo il mio nome sotto.']
  ],[
  ['Prove sul mare','Carnale','order','double','dusk','Vera','Ti ho messo due biglietti nella tasca del giubbotto.'],
- ['Fuori dal bar','Marconi','chain','','','Gio','L’ultimo caffè lo offro io. Poi comincia la traversata.'],
+ ['Fuori dal bar','Marconi','chain','','','Gio','Prima di imbarcarmi passo sempre al Marconi. Domani ti va un caffè?'],
  ['La pausa breve','Torrione','fast','table','','Lia','La prossima volta vieni a sederti anche tu.'],
- ['Niente graffi','Carrara','stack','maxi','','Vera','Ho grattato via la vernice. Per poco non perdevo una lettera.']
+ ['Niente graffi','Carrara','stack','maxi','','Vera','Ho scattato una foto alle lettere sul furgone. Le riconosci?']
  ],[
- ['Banco ricambi','Pinocchio','clean','','rain','Mimì','Il pezzo è suo. La vite l’ho presa dalla mia lavatrice.'],
+ ['Banco ricambi','Pinocchio','clean','','rain','Mimì','Il pezzo è suo. A Fratte lo tenevano ancora in magazzino.'],
  ['Il doppio fondo','Irno','hot','double','','Gio','Sotto la tovaglia ho trovato delle foto. Tuo padre coi capelli!'],
- ['Il pranzo dei meccanici','Fratte','stack','maxi','','Mimì','Il motorino gira. Ora dobbiamo convincere il motore.'],
+ ['Il pranzo dei meccanici','Fratte','stack','maxi','','Mimì','Il motore è partito al primo colpo. Fuori dall’officina mi è morto di nuovo.'],
  ['Le due iniziali','Ghirelli','close2','','dusk','Rino','La M l’ho incisa io. Lui non sapeva scrivere sulla lamiera.']
  ],[
  ['Senza fretta','Manzo','gentle','','','Rino','Se scaldi il vaso col motore, ti ritrovi il sedile pieno di pasta.'],
@@ -45,12 +44,12 @@ const book=[
  ['Sul tornante','Tasso','curve','','','Mimì','Dopo il primo tornante senti che profumo? È il finocchietto.'],
  ['Il vaso buono','Manzo','clean2','maxi','dusk','Rino','Ha fatto le bolle. Domani alle quattro aspetto una foto.']
  ],[
- ['La batteria','Mercatello','close2','','rain','Mimì','Questa pila va a manovella. Serve un braccio buono.'],
+ ['La batteria','Mercatello','close2','','rain','Mimì','Tieni la torcia. Quella a manovella. Le pile le ha finite mio nipote.'],
  ['Torce sul prato','Parco','order','table','rain','Gio','Il piccolo crede che sia un campeggio. Gli lascio la torcia.'],
- ['Scorte di farina','Monterisi','stack','maxi','rain','Lia','Ho messo il registro nel frigo. Almeno lì è asciutto.'],
- ['Cambio al Ruggi','Arechi','hot','night','rain','Gio','Quelli del secondo turno hanno diviso le fette con noi.']
+ ['Scorte di farina','Monterisi','stack','maxi','rain','Lia','Ho portato i sacchi di farina al piano di sopra. Sotto entra acqua.'],
+ ['Cambio al Ruggi','Arechi','hot','night','rain','Gio','Al Ruggi le hanno tagliate in sei. È uscito uno spicchio pure per me.']
  ],[
- ['La prima fila','Lungomare','chain','','','Vera','La tovaglia è un pezzo di fondale. Non dire niente al regista.'],
+ ['La prima fila','Lungomare','chain','','','Vera','Dopo le prove ci vediamo all’angolo con via Velia. Porta anche papà.'],
  ['Tavoli da piegare','Crescent','close2','table','','Gio','Siamo arrivati con sei sedie. Ora ne conto trentasette.'],
  ['Giù dalla collina','Martucci','curve','','','Rino','Vengo a piedi. Lasciami il posto vicino al muro.'],
  ['Un metro di pizza','Stazione','stack2','maxi','dusk','Mimì','Ho rimesso i sedili. Anche il tuo, stavolta davanti.']
@@ -63,28 +62,28 @@ const book=[
  ['Il primo assaggio','Pastena','order2','double','','Rino','Troppo sale. Un altro pezzetto, per essere sicuri.'],
  ['L’angolo del forno','Carrara','curve2','','dusk','Mimì','Ho girato il mattone. Ora controlla il bordo a destra.'],
  ['La brace','Mercatello','hot3','maxi','','Lia','Hai tenuto da parte i pezzi bruciati? Sono i miei preferiti.'],
- ['La prova del padre','Marconi','quality','','','Rino','La mangerei anche fredda. Non scriverlo sul menù.']
+ ['La prova del padre','Marconi','quality','','','Rino','Il bordo scrocchia proprio come quello che facevo io. Me ne lasci un pezzo?']
  ],[
- ['Al fischio finale','Arechi','fast','table','dusk','Gio','Se senti un urlo apri il cartone. Porta fortuna.'],
- ['Terzo tempo','Arbostella','chain3','double','','Lia','A me avevano detto cinque persone. Saranno due squadre.'],
+ ['Al fischio finale','Arechi','fast','table','dusk','Gio','Da fuori l’Arechi ho sentito il boato prima che segnassero alla radio.'],
+ ['Terzo tempo','Arbostella','chain3','double','','Lia','Cinque persone, mi avevano detto. Sono venuti pure quelli della panchina.'],
  ['La fila al botteghino','Cinema','stack2','maxi','dusk','Vera','Abbiamo finito i numeri. Sto dando i tappi delle bottiglie.'],
- ['La prova all’alba','Marina','hot3','double','','Gio','Se apri qui, porto la vecchia campana della nave.']
+ ['La prova all’alba','Porto','hot3','','','Gio','Se apri qui, porto la vecchia campana della nave.']
  ],[
- ['Carta carbone','Roma','close3','','rain','Vera','Passaci la matita di lato. Vedi che si legge?'],
+ ['Carta carbone','Roma','close3','','rain','Vera','Vedi le ruote quadrate? Le facevi pure sul diario di scuola.'],
  ['L’autobus delle sei','Tasso','order2','double','','Gio','Ti ricordi? Eri sempre quello che cantava davanti.'],
  ['Una scatola di latta','Duomo','gentle','','','Rino','Ci tenevo il resto, poi sono cambiati i soldi.'],
  ['Duecento lire','Verdi','clean2','table','dusk','Rino','Rosso, con quattro buchi. Mi mancava dalla camicia buona.']
  ],[
- ['L’ultima mano','Fratte','quality','maxi','','Mimì','La scritta l’ha fatta Vera. A mano libera, dal lato sbagliato.'],
+ ['L’ultima mano','Fratte','quality','maxi','','Mimì','Vera ha fatto la prova su un cartone. Sul furgone la vuole gialla.'],
  ['Una corsa per Lia','Irno','chain3','double','rain','Lia','Ti ridò la prima mancia. L’avevi lasciata sul bancone.'],
  ['A porte aperte','Ghirelli','close3','','dusk','Vera','Ho fatto una copia delle chiavi. Una per ciascuno.'],
  ['Consegna le chiavi','Pinocchio','hot','home','dusk','Mimì','Ho lasciato il pieno. Per il viaggio di ritorno guidi tu.']
  ]
 ]
 const alternative={
- 1:['Pane per la compagnia','Verdi','close','table','dusk','Vera','Ho lasciato la teglia sul pianoforte. Vuota, figurati.'],
+ 1:['La compagnia del Verdi','Verdi','close','table','dusk','Vera','La teglia è in portineria al Verdi. Vuota, figurati.'],
  5:['Al buio in sala','Martucci','clean2','maxi','rain','Vera','Abbiamo provato a memoria e mangiato con la luce dei telefoni.'],
- 9:['Un banco in platea','Verdi','order2','maxi','dusk','Vera','Chi ha pagato col biglietto del tram? È di tre anni fa.']
+ 9:['Un banco in platea','Verdi','order2','maxi','dusk','Vera','Finito il bis ci siamo divisi la pizza sul muretto della Villa.']
 }
 
 const goals={
@@ -98,7 +97,7 @@ const goals={
  quality:['Media almeno 85%','pts',255],gentle:['Senza turbo né urti','gentle',1],
  fast:['Entro il tempo indicato','seconds',1]
 }
-export const kinds={table:'Ultima sosta doppia',maxi:'Maxi in prestito',double:'Due indirizzi',night:'Fino a Fuorni',home:'Ritorno in officina'}
+export const kinds={table:'Ultima sosta doppia',maxi:'Maxi in prestito',double:'Due indirizzi',night:'Fino al Ruggi',home:'Ritorno in officina'}
 export function commission(s,i,j){
  const fork=crossroads.indexOf(i)
  const row=j===3&&s.choices[fork]===2?alternative[i]:book[i][j]
@@ -124,18 +123,39 @@ export function kitchenShift(s){
  return {zone,x,z,index,own:true,name:'Le sei e dieci',sky:['','dusk','','rain'][index%4],
   kind:['table','','double','maxi'][index%4],label:'+1 € per pizza calda'}
 }
+// For these closing shifts the place in the dialogue is the destination.
+// Only the customers are pinned. The rider still decides how to get there.
+// A tavolata has two addresses, the second takes both remaining boxes.
+const appointments={
+ 8:{
+  Porto:[[26,-855.2],[-670.5,-986.1],[-648.4,-475.4]],
+  Verdi:[[240.8,-731.2],[-263.6,-914.5],[-638.8,-1021]]
+ },
+ 20:{Manzo:[[3147.2,-1235.8],[2782.9,-1312.3],[2493.9,-1185.2],[2206,-928.7]]},
+ 24:{
+  Arechi:[[5185.6,2625.8],[5645,2331.7],[5886.3,2497.8],[5776.4,2239.6]],
+  Martucci:[[484.7,-1128.2],[72.4,-1331],[-251.5,-1320.4],[-651.5,-1343.3]]
+ },
+ 32:{Stazione:[[1305.8,-640],[1146.4,-481.1],[736.7,-592.2],[1016.9,-537.8]]},
+ 36:{Marconi:[[3400.2,1166.3],[3123.3,779.5],[2712.2,584.8],[2352.9,392.2]]},
+ 40:{
+  Porto:[[-568.2,-844.1],[-370.9,-903.8],[-476.6,-1000.5],[-648.4,-475.4]],
+  Verdi:[[251.9,-1307.2],[-53.6,-1176.3],[-348.7,-1053.4],[-638.8,-1021]]
+ }
+}
 export function routeFor(net,job){
- if(job.kind==='night')return nightOrders(net)
+ const appointment=appointments[job.index]?.[job.start]
+ if(appointment)return appointment.map(net.near)
  if(job.kind==='home')return [[1278,-1731],[1359,-1973],[1296,-1407],[1347,-1511]].map(net.near)
  if(job.index===1)return zones[0].slice(1).map(net.near)
  return fromKitchen(net.near([job.x,job.z]),0x610d+job.index*997,job.index)
 }
-export function startCommission(r,job,stops,lesson){
+export function startCommission(r,job,stops,lesson,guestStop=-1){
  r.roundIndex=job.index
  r.offerDouble=job.kind==='double'
  r.tableOrder=job.kind==='table'
  r.intro=job.index===1&&lesson
- r.guestStop=-1
+ r.guestStop=r.intro||job.kind==='night'||job.kind==='home'||r.tableOrder?-1:guestStop
  r.patrolShift=job.kind==='night'||job.index%5===0
  r.storyJob=job
  r.reset(job.zone,false,null,stops)

@@ -3,12 +3,28 @@ import assert from 'node:assert/strict'
 import {Ride,streets,field,rng,zones,dist,wrap} from '../dist/corsa.js'
 import {dailyChallenge,itinerary,previewShift} from '../dist/itinerari.js'
 import {drive,load} from './driver.mjs'
+import {atBuilding} from '../dist/sosta.js'
 
 const extended=process.argv.includes('--esteso')
 const data=load('salerno'),net=streets(data),ground=roadField(field(load('relief')),net)
 const shops=[...new Map(data.pizzerie.filter(p=>p[2]).map(p=>[p[2],net.near(p)])).entries()]
 const key=stops=>stops.map(p=>p.i).join(',')
 const rounds=[],dates=[],doors=new Set()
+{
+ const wall=[[0,0,[64,-40,70,-40,70,40,64,40]]]
+ assert(atBuilding(wall,{x:44,z:0}))
+ assert(!atBuilding(wall,{x:43.9,z:0}))
+ let near=0,total=0
+ for(let area=0;area<zones.length;area++)for(let n=1;n<=12;n++){
+  const stops=itinerary(net,area,n,true)
+  assert.equal(new Set(stops).size,4)
+  for(const p of stops.slice(1)){
+   total++
+   if(atBuilding(net.buildings,p))near++
+  }
+ }
+ assert(near/total>.85,near+' indirizzi su '+total)
+}
 
 // Inspecting a challenge must not replace the directions of an active run.
 const r=new Ride(net,ground),before=net.nodes.map(p=>[p.to,p.cost])

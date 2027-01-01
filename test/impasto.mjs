@@ -12,6 +12,8 @@ assert.equal(game(1),null)
 for(const i of [2,6,10]){
  const g=game(i)
  assert.equal(g.type,'slice')
+ assert.equal(g.portions,i===6?6:4)
+ assert.equal((g.cuts.length+1)*2,g.portions)
  const [a,b]=g.targets
  g.down(a);g.up(a)
  assert.ok(g.partial)

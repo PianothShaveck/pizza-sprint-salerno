@@ -286,25 +286,30 @@ function bricks(b){
  }
 }
 function bianca(){
- // Two unequal slices, separated enough to see the off-centre cut.
+ // Four pieces. The last off-centre cut mirrors the player's white pizza.
  const b=batch()
- const tilt=new T.Euler(Math.PI/2,0,0)
- const a=Math.acos(.31)
- b.rod(cream,[0,0,0],[0,.019,0],.237,.24,36)
- for(const s of [-1,1]){
-  const x=s*.012,start=s>0?-a:a,arc=s>0?a*2:2*Math.PI-2*a
+ const tilt=new T.Euler(-Math.PI/2,0,0)
+ const a=Math.acos(.17),angles=[0,a,Math.PI,2*Math.PI-a,2*Math.PI]
+ b.rod(0x397581,[0,0,0],[0,.019,0],.237,.24,36)
+ b.rod(0x8c4f2c,[0,.019,0],[0,.02,0],.204,.204,36)
+ for(let k=0;k<4;k++){
+  const start=angles[k],arc=angles[k+1]-start
+  const x=.009*Math.sign(Math.cos(start+arc/2)),z=k<2?-.009:.009
   const shape=new T.Shape()
+  shape.moveTo(.191*.17,0)
+  shape.lineTo(.191*Math.cos(start),.191*Math.sin(start))
   shape.absarc(0,0,.191,start,start+arc)
   shape.closePath()
   const base=new T.ExtrudeGeometry(shape,{depth:.027,bevelEnabled:false})
-  b.add(base,0xffd184,x,.019,0,new T.Euler(-Math.PI/2,0,0))
-  const rim=new T.TorusGeometry(.188,.014,7,30,arc)
+  b.add(base,0xffd184,x,.02,z,tilt)
+  const rim=new T.TorusGeometry(.188,.014,7,15,arc)
   rim.rotateZ(start)
-  b.add(rim,0xd99046,x,.046,0,tilt)
+  b.add(rim,0xd99046,x,.046,z,tilt)
  }
  for(let i=0;i<29;i++){
-  const a=i*2.39,r=.032+.0047*i,dx=Math.cos(a)*r
-  const x=dx+(dx>.059?.012:-.012),z=r*Math.sin(a)
+  const a=i*2.39,r=.032+.0047*i,dx=Math.cos(a)*r,dz=r*Math.sin(a)
+  if(Math.abs(dx-.191*.17)<.011||Math.abs(dz)<.011)continue
+  const x=dx+(dx>.191*.17?.009:-.009),z=dz+Math.sign(dz)*.009
   b.oval(i%3?0xffeaae:0xc88138,x,.046,z,.012,.003,.009)
   if(i%5===1)b.oval(0x56722c,x,.049,z,.018,.002,.004,new T.Euler(0,a,0))
  }

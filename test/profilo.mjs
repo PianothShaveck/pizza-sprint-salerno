@@ -12,6 +12,15 @@ function wallet(bank,extra={}){
  }
 }
 const store=wallet(1000)
+{
+ const memory=wallet(0,{deliveries:80})
+ const one=profile(memory),two=profile(memory)
+ one.config.lastGuest=++one.config.deliveries
+ assert(one.save())
+ two.config.sound=false
+ assert(two.save())
+ assert.equal(memory.data.lastGuest,81)
+}
 const a=profile(store),b=profile(store),{tune,found}=b.config
 a.config.bank+=730;a.config.deliveries++;a.config.played=true
 a.config.found.duomo=true;a.config.guide=false

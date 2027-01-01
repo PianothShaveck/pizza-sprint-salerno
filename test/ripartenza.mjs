@@ -3,6 +3,8 @@ import {Ride,streets,field,rng,dist,wrap} from '../dist/corsa.js'
 import {load,Driver} from './driver.mjs'
 import {service} from '../dist/itinerari.js'
 import {roadField} from '../dist/pendenza.js'
+import {Imprevisti} from '../dist/imprevisti.js'
+import {Scene} from '../dist/three.module.js'
 
 const net=streets(load('salerno')),ground=field(load('relief')),r=new Ride(net,ground)
 const road=(a,b)=>net.nodes[a].out.find(e=>e.b.i===b)
@@ -113,6 +115,50 @@ for(const hz of [30,60,90,120,144]){
 // Two real approaches where the leading car used to wait for the scooter
 // behind it to pass, or alternate its indicator at the same construction site.
 const terrain=roadField(ground,net)
+// A sign is optional where the verge is blocked. Its pole must never
+// occupy the lane, including when a pooled object is used on the other side.
+{
+ const e=road(11205,11206),city={curbBlocked:()=>false,clearance:()=>50}
+ const props=new Imprevisti(new Scene(),terrain,false,city)
+ for(const lane of [-1.6,.8]){
+  const item={...position(e,8,lane),id:1,kind:'buca',lane,dir:e.dir}
+  props.update([item],item,1)
+  const {sign,model}=props.active.get(1)
+  assert(sign.visible)
+  const lateral=lane+sign.position.z*e.dx-sign.position.x*e.dz
+  assert(lateral*Math.sign(lane)>e.w*.5+.62)
+  model.geometry.computeBoundingBox()
+  assert(model.geometry.boundingBox.max.y<.15)
+  props.update([],item,2)
+ }
+ city.curbBlocked=()=>true
+ const hole={...position(e,8,1),id:3,kind:'buca',lane:1,dir:e.dir}
+ props.update([hole],hole,3)
+ assert(!props.active.get(3).sign.visible)
+}
+// Opposing van returning from an overtake in Via Ennio D'Aniello.
+{
+ const original=Math.random,seed=2719+5*11+6*107
+ try{
+  Math.random=rng(seed)
+  const ride=new Ride(net,terrain),driver=new Driver(13),kind=service(6,5)
+  Object.assign(ride,{intro:false,roundIndex:5,random:rng(seed),tableOrder:kind==='table',offerDouble:kind==='double'})
+  ride.reset(6,false,null,[11183,11207,1139,8309].map(i=>net.nodes[i]))
+  let passed=false
+  for(let i=0;i<1200;i++){
+   if(ride.encounter)ride.resolveParking(true)
+   ride.step(1/30,driver.input(ride))
+   const c=ride.cars.find(c=>c.id===11),q=ride.events.find(q=>q.id===71)
+   if(!c||!q||dist(q,c)>5)continue
+   assert.equal(q.kind,'lavori')
+   const dx=c.x-q.x,dz=c.z-q.z
+   if(Math.abs(dx*q.e.dx+dz*q.e.dz-.26)>c.length+.21)continue
+   assert(Math.abs(dz*q.e.dx-dx*q.e.dz)>c.width+.86)
+   passed=true
+  }
+  assert(passed)
+ }finally{Math.random=original}
+}
 // Pin the original stops. Rotating customer addresses must not silently
 // move the fixture away from the construction site that caused the jam.
 for(const [zone,index,street,stops] of [

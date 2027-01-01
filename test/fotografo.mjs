@@ -63,9 +63,18 @@ assert(SCATTI.length>=4&&SCATTI.length<=6)
 
 for(const cpu of [true,false]){
  const scene=new T.Scene(),city=new City(scene,map,Y,cpu)
- // The stadium forecourts share their layout across tiles and quality levels.
+ // Eight stadium lots and three bays outside the school entrance.
  const lots=new Set([...city.tiles.values()].flatMap(t=>t.lots||[]))
- assert.equal(lots.size,8)
+ const school=[...lots].filter(l=>l.p[0]<3600)
+ assert.equal(lots.size-school.length,8)
+ assert.equal(school.length,3)
+ for(const lot of school){
+  assert(lot.slots.length>0)
+  for(const [x,z,a] of lot.slots){
+   const u=(x-3429.7)*Math.cos(a)+(z-1031.8)*Math.sin(a)
+   assert(u<117||u>135,'Accesso alla scuola occupato')
+  }
+ }
  const parked=[...city.tiles.values()].flatMap(t=>t.deco.filter(d=>d[3]===18))
  assert(parked.length>20&&parked.length<150,parked.length)
  assert.equal(parked.length,[...lots].flatMap(l=>l.slots.filter(s=>s[4])).length)

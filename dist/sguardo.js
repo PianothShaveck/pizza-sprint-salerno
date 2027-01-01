@@ -178,7 +178,7 @@ export class Look{
    if(!result)return
    if(game.score===3){
     game.done=true
-    this.speech('3 / 3',game.timing==='impasto'?'Perfetta! Ora metti il pomodoro.':'La pizza la offriamo noi!','trophy')
+    this.speech('3 / 3',game.win,'trophy')
    }else this.speech(result+' · '+game.score+' / 3',game.prompt,'play')
   }else{
    if(this.line===game.lines.length-1){

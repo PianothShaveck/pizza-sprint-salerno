@@ -97,6 +97,18 @@ for(const p of INCONTRI){
   assert.notEqual(sums[1-game.correct],number)
  }
 }
+for(const list of [home,INCONTRI]){
+ for(const p of list){
+  for(let n=0;n<21;n++){
+   const {lines,choices,timing}=encounter(p,n,{r:{}})
+   assert(lines||choices||timing)
+   if(lines)assert(lines.every(s=>s.length<=45),lines.join(' '))
+  }
+ }
+ const coffee=list.find(p=>p.id==='caffe')
+ const lines=encounter(coffee,1,{r:{}}).lines
+ assert.match(lines.join(' '),coffee.alternate?/Marconi/:/Nettuno/)
+}
 const game={}
 assert(attempt(game,{beat:1,error:.1}))
 assert.equal(attempt(game,{beat:1,error:.02}),undefined)

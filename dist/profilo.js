@@ -21,6 +21,7 @@ function merge(base,local,next){
  }
  next.played ||= local.played
  next.bestChain=Math.max(next.bestChain,local.bestChain)
+ next.lastGuest=Math.max(next.lastGuest,local.lastGuest)
  Object.assign(next.found,local.found)
  Object.assign(next.foto,local.foto)
  const add=(old=0,current=0,latest=0)=>Math.min(1e9,Math.max(old,latest)+Math.max(0,current-old))

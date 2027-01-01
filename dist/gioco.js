@@ -323,10 +323,11 @@ function specialDelivery(bill){
  box.querySelector('small').textContent=(who.guest?'De Luca · Parodia':who.name)+' · '+bill.quality+'% · +'+price;
  const line=box.querySelector('strong'),buttons=box.querySelector('div');
  if(who.guest){
-  replies=lineFor(bill,Math.floor(config.deliveries/33));
+  replies=lineFor(bill,Math.floor(config.deliveries/33),who.order,ride.damage);
   line.textContent='«'+replies[0]+'»';
   buttons.innerHTML=[1,2].map(i=>'<button data-act="reply" data-id="'+i+'">'+replies[i][0]+'</button>').join('');
-  ride.hold=6.5
+  ride.hold=9
+  ride.guestCue={start:ride.hold,duration:replies[0].length/17,reply:false}
  }else{
   line.textContent='«'+(who.line?answer(who,bill,ride):nightLine(ride.done-1,bill.hot))+'»';
   buttons.innerHTML='<button data-act="skipDrop">Avanti</button>';ride.hold=who.line?Math.max(3,line.textContent.length/15+1):3.3
@@ -372,10 +373,10 @@ function start(replay=false,sky='',plan=replay?activePlan:null,shipment=plan?rid
  ride.tourTraffic=config.tourTraffic;ride.tourPeople=config.tourPeople;
  const completed=Object.values(config.wins).reduce((a,b)=>a+b,0);
  if(!replay)ride.patrolShift=!!night||!daily&&!ride.intro&&!free&&!cup&&completed%3===1;
- ride.guestStop=!ride.tableOrder&&!night&&!cup&&!free&&!daily&&!ride.intro&&!plan?cameo(config.deliveries):-1;
+ ride.guestStop=!ride.tableOrder&&!night&&!cup&&!free&&!daily&&!ride.intro&&!plan?cameo(config.deliveries,config.lastGuest):-1;
  if(daily)ride.patrolShift=false;
  if(!replay)ride.streetSeed=Math.floor(Math.random()*4294967296);
- if(mission)startCommission(ride,mission,orders,config.school<9)
+ if(mission)startCommission(ride,mission,orders,config.school<9,ride.guestStop)
  else ride.reset(shop>=0?7:zone,free,free?tourStart||origin:null,free?null:orders,shipment)
  ride.assist=config.assist;
  if(cup?.maxi)loadStack(ride);
@@ -507,7 +508,7 @@ function signal(k,value){
  }
  if(k==='rescue'||k==='pursuit'||k==='caught'){
   audio.fx(k==='rescue'?'sirena':'pattuglia')
-  if(value?.lost){resetReward();reward('Bonus −'+euro(value.lost),0)}
+  if(value?.lost){resetReward();reward('Bonus',-value.lost)}
   return
  }
  if(k==='helped'){warn(free?'Soccorsi arrivati':'Soccorsi arrivati · −2 s',true);return}
@@ -610,6 +611,7 @@ function signal(k,value){
   config.played=true;config.bank+=ride.payout;
   if(ride.done===3&&ride.intro&&ride.zone===0){config.school=9;tutorialDone=true}
   config.deliveries+=value.boxes;config.bestChain=max(config.bestChain,ride.bestChain);
+  if(ride.customer.guest)config.lastGuest=config.deliveries;
   if(value.quality===100)config.perfect+=value.boxes;
   if(value.extra)config.requests++;
   // Handoff animation can be interrupted by pause, reload or switching apps.
@@ -642,7 +644,7 @@ function signal(k,value){
  if(impacts[k]){
   stage.effects.burst(k);audio.fx('bump');stage.shake=stage.effects.reduced?0:value?.graze?.18:.66;$('#crash').classList.add('hit');setTimeout(()=>$('#crash').classList.remove('hit'),140);
   if(config.sound&&phone&&navigator.userActivation?.hasBeenActive)navigator.vibrate?.(35);
-  if(value?.lossCents&&!coach){resetReward();reward('−'+euro(value.lossCents),0)}
+  if(value?.lossCents&&!coach){resetReward();reward('',-value.lossCents)}
   const damage=value?.loss?' −'+value.loss+'%':''
   const delay=!sprint&&value?.delay?' · −'+value.delay+' s':''
   flash((ride.maxi?.lossAt===ride.seconds?'Maxi perso · ':'')+(value?.graze?'Contatto':impacts[k])+damage+delay,1120,'alert')
@@ -1084,7 +1086,10 @@ document.addEventListener('click',async e=>{
    if(!ride.hold||!replies||modal)break;
    $('#cameo strong').textContent='«'+replies[Number(el.dataset.id)][1]+'»';
    $('#cameo div').innerHTML='<button data-act="skipDrop">Avanti</button>';
-   replies=null;ride.hold=3.4;audio.fx('bonus');break
+   const duration=$('#cameo strong').textContent.length/15
+   replies=null;ride.hold=Math.max(3.4,duration+1.25)
+   ride.guestCue={start:ride.hold,duration,reply:true}
+   audio.fx('bonus');break
   }
   case 'cup':
    if(['zones','finish','timeout'].includes(modal)){sync();cupBack=modal;openPanel('cup')}
@@ -1524,13 +1529,15 @@ function resetReward(){
  kick.textContent=''
 }
 function reward(title,cents,learned){
- const now=performance.now(),merge=now-lastReward<280;
+ const now=performance.now(),merge=now-lastReward<280&&rewardAmount>=0&&cents>=0;
  if(!merge){rewardAmount=0;rewardTitle='';mastered=''}
  if(title)rewardTitle=title;
  if(learned)mastered=learned;
  rewardAmount+=cents;lastReward=now;
+ const amount=Math.abs(rewardAmount);
+ const value=amount%100?euro(amount).replace(' ','\u00a0'):amount/100+'\u00a0€';
  kick.textContent=mastered?'Officina · '+mastered:rewardTitle+
-  (rewardAmount?(rewardTitle?' +':'+')+(rewardAmount%100?euro(rewardAmount).replace(' ','\u00a0'):rewardAmount/100+'\u00a0€'):'');
+  (amount?(rewardTitle?' ':'')+(rewardAmount<0?'−':'+')+value:'');
  if(merge&&popAnimation?.playState==='running')return;
  popAnimation?.cancel();
  popAnimation=kick.animate([{opacity:0,transform:'translateY(6px) scale(.8)'},{opacity:1,transform:'translateY(-2px)',offset:.15},{opacity:1,offset:.7},{opacity:0,transform:'translateY(-28px)'}],{duration:940,easing:'ease-out'})

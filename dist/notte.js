@@ -19,24 +19,31 @@ export function nightJob(r){
  return {kind:'clean',label:'Senza urti',prize:300,help:'Evita gli urti fino a Fuorni.'}
 }
 
-// No roll on restart. The cameo is the same until the delivery registers.
-// Count eligible arrivals, including subsequent launches on a new day.
-export function cameo(deliveries){
- if(!Number.isSafeInteger(deliveries)||deliveries<3)return -1
- const next=(8-deliveries%33+33)%33
+// A reserved stop (story finale, night shift, etc.) can postpone a guest
+// but cannot consume one. The delivery receipt commits the next interval.
+export function cameo(deliveries,lastGuest=0){
+ if(!Number.isSafeInteger(deliveries)||deliveries<0)return -1
+ const next=Math.max(0,(lastGuest?lastGuest+32:8)-deliveries)
  return next<3?next:-1
 }
-export function lineFor(bill,count){
- if(bill.quality<50)return ['Questa è una pizza o la mappa del traffico?',
-  ['C’erano lavori','I lavori sono finiti. Sul cornicione.'],
-  ['È un calzone…','Allora abbiamo inventato il calzone a fisarmonica.']]
- if(bill.quality<85)return ['Senta, ma la mozzarella è venuta a piedi?',
-  ['Col traghetto','Ecco perché sa di mare!'],
-  ['Col regionale','Quindi, tutto sommato, siamo in anticipo.']]
- return count%2?['Una questione delicata. Quante foglie di basilico?',
-  ['Due','Una per me. L’altra la inauguriamo domattina.'],
-  ['Le ho contate','Benissimo. La nomino assessore al basilico.']]:
-  ['Lei pretende che io divida questo capolavoro?',
-   ['Otto fette','Perfetto. Otto fette per una persona.'],
-   ['La tenga intera','Una decisione finalmente unanime!']]
+// Original parody. The premise comes from this box, not the previous leg.
+export function lineFor(bill,count,order,damage=0){
+ if(damage>=14&&damage>100-bill.quality-damage)return ['Mi spiega chi ha scavato il Trincerone nella mia pizza?',
+  ['Una buca…','Mi dia la via. La buca la chiudiamo. Il cartone pure.'],
+  ['Ho frenato','E il condimento, in piena autonomia, ha proseguito.']]
+ if(bill.quality<85)return ['Giovanotto, io avevo ordinato una pizza calda. Le risulta?',
+  ['È tiepida…','Tiepida è la mia solidarietà. Questa è una mattonella di Vietri.'],
+  ['C’era traffico','E lei per consegnare una pizza ha fatto la processione di San Matteo?']]
+ if(order==='Calzone')return ['Questo sarebbe un calzone? A me pare il plastico del Crescent.',
+  ['È il ripieno','Il ripieno? Per questa cubatura ci vuole il piano regolatore.'],
+  ['Lo apro io?','Fermo! Prima inauguriamo la piazza.']]
+ if(count%3===1)return ['Abbiamo un fatto gravissimo. Lei è arrivato in anticipo.',
+  ['Mi scusi','Mi ha tolto il piacere di protestare. Una scorrettezza inaudita.'],
+  ['È un problema?','Per me no. Per gli altri, da domani, sì.']]
+ if(count%3===2)return ['Un momento. Quest’opera di straordinaria bellezza va inaugurata.',
+  ['Taglio il nastro?','Lei taglia la pizza. Il nastro lo taglio io. Non facciamo confusione.'],
+  ['Facciamo la foto?','Si sposti un poco. Lei mi copre l’opera e l’opera mi copre la cravatta.']]
+ return ['Prima di aprire il cartone, un’operazione di trasparenza. Quante fette?',
+  ['Quattro','Due a me. Le altre due al sottoscritto, in qualità di privato cittadino.'],
+  ['Sei','Sei? Le avevo chiesto una pizza, non un piano di lottizzazione!']]
 }

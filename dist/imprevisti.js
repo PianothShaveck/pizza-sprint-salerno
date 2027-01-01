@@ -32,6 +32,22 @@ function warning(b,x,y,z,s,hollow=false) {
   }
 }
 
+// Paint follows the road surface. Cars can roll over this mark, while a
+// real warning sign needs space beyond the carriageway.
+function chalk(b) {
+  for(let i=0;i<12;i++){
+    const pt=(a,d)=>[.93*d*cos(a),.045,1.08*d*sin(a)]
+    const a=tau*i/12,c=a+.395
+    b.quad(pt(a,1),pt(c,1),pt(c,1.115),pt(a,1.115),0xffc029)
+  }
+}
+function roadSign(){
+  const b=new Batch()
+  b.box(0,0,0,.37,.11,.29,ink)
+  b.box(0,.1,0,.07,1.42,.07,steel)
+  warning(b,0,1.83,0,1.05)
+  return b.mesh()
+}
 function hole() {
   const b=new Batch(),n=24
   let seed=501
@@ -67,9 +83,7 @@ function hole() {
   for(const [x,z,w] of [[-.19,-.1,.16],[-.12,.01,.21],[.18,.08,.115],[.13,.14,.08]]) {
     b.quad([x-w,.03,z],[x+w,.03,z],[x+w*.7,.03,z+.028],[x-w*.88,.03,z+.028],0x86abc2)
   }
-  b.box(0,.016,-.88,.47,.06,.22,ink)
-  b.box(0,.06,-.88,.074,.459,.07,steel)
-  warning(b,0,.92,-.88,1.31)
+  chalk(b)
   return b.mesh()
 }
 
@@ -318,7 +332,7 @@ function distant(kind) {
   const b=new Batch()
   if(kind==='buca') {
     shadow(b,0,0,.83,1,0,.024,ink)
-    warning(b,0,.92,-.88,1.31)
+    chalk(b)
   } else if(kind==='lavori') {
     b.box(0,.42,-.26,1.8,.66,.114,red)
     for(let s of [-1,1]){
@@ -429,7 +443,8 @@ function hump(){
 }
 const build={dosso:hump,extra,slice,portiera:mercato,buca:hole,lavori:barricade,incidente:wreck,bonus:()=>token(true),turbo:()=>token(false)}
 export class Imprevisti {
-  constructor(scene,Y,cpu=false) {
+  constructor(scene,Y,cpu=false,city=null) {
+    this.city=city
     this.Y=Y;this.limit=cpu?90:137;this.detail=cpu?37:56
     this.root=new T.Group();this.root.name='Imprevisti';scene.add(this.root)
     this.assets=new Map();this.active=new Map();this.reserve=new Map()
@@ -451,6 +466,7 @@ export class Imprevisti {
     const model=add(kind,build[kind])
     const far=kind==='dosso'||kind==='extra'||kind==='portiera'||kind==='slice'?model:add('far-'+kind,()=>distant(kind))
     const o={kind,group,pickup,model,far}
+    if(kind==='buca')o.sign=add('segnale-buca',roadSign)
     if(kind==='portiera'){
       o.gate=add('portellone',gate);o.gate.position.set(.709,.806,.279)
     }
@@ -472,14 +488,35 @@ export class Imprevisti {
     const reserve=this.reserve.get(o.kind)
     if(reserve.length<12)reserve.push(o)
   }
-  place(o,item) {
+  place(o,item,net) {
     const {x,z,dir=0}=item,Y=this.Y
     const slopeX=(Y(x+1,z)-Y(x-1,z))*.5,slopeZ=(Y(x,z+1)-Y(x,z-1))*.5
     const pitch=atan(slopeX*sin(dir)-slopeZ*cos(dir))
     const roll=atan((slopeX*cos(dir)+slopeZ*sin(dir))*cos(pitch))
-    const floor=o.pickup?o.shadow:o.group
+    const floor=o.sign?o.model:o.pickup?o.shadow:o.group
     floor.rotation.set(pitch,-dir,roll,'YXZ')
     o.group.position.set(x,Y(x,z)+.023,z)
+    if(o.sign){
+      o.far.rotation.copy(floor.rotation)
+      const {e,lane}=item
+      const side=Math.sign(lane)||1
+      const dx=side*cos(dir),dz=side*sin(dir)
+      o.sign.visible=false
+      if(e&&Number.isFinite(lane))for(const lead of [1.9,3.3,0]){
+        const px=x-sin(dir)*lead,pz=z+cos(dir)*lead
+        const offset=e.w*.5+.74-Math.abs(lane)
+        const X=px+dx*offset,Z=pz+dz*offset
+        if(this.city&&(this.city.curbBlocked(X,Z)||this.city.clearance(px,pz,dx,dz,offset+.7)<offset+.7))continue
+        if(net?.streetAt(X,Z).some(q=>{
+          const s=Math.max(0,Math.min(q.l,(X-q.a.x)*q.dx+(Z-q.a.z)*q.dz))
+          return Math.hypot(X-q.a.x-s*q.dx,Z-q.a.z-s*q.dz)<q.w*.5+.63
+        }))continue
+        o.sign.position.set(X-x,Y(X,Z)-o.group.position.y+.09,Z-z)
+        o.sign.rotation.y=-dir
+        o.sign.visible=true
+        break
+      }
+    }
     if(item.kind==='dosso')o.group.scale.x=item.e.w-.52
     o.x=x;o.z=z;o.dir=dir;o.hit=!!item.hit;o.flash=-Infinity
     o.phase=(sin(x*15.3+z*.37)+1)*PI
@@ -502,8 +539,8 @@ export class Imprevisti {
         if(hit&&(kind==='extra'||kind==='turbo'||kind==='bonus'||kind==='slice'))continue
         o=this.reserve.get(kind)?.pop()||this.create(kind)
         this.root.add(o.group);this.active.set(id,o)
-        this.place(o,item)
-      } else if(o.x!==x||o.z!==z||o.dir!==(item.dir??0))this.place(o,item)
+        this.place(o,item,r.net)
+      } else if(o.x!==x||o.z!==z||o.dir!==(item.dir??0))this.place(o,item,r.net)
       if(hit&&!o.hit) {
         o.flash=t
         if(!o.sparks){o.sparks=this.mesh('scintille',burst);o.group.add(o.sparks)}

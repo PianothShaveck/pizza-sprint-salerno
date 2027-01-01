@@ -1212,6 +1212,13 @@ export class Ride{
     if(abs(offset-target)<clearance){
      blocked=gap;target=clamp(offset+(offset>0?-1:1)*clearance,-room,room);
      if(gap>0)speed=min(speed,Math.sqrt(25+8*max(0,gap-length-4)))
+    }else if(q.kind==='lavori'&&gap>0&&gap<length+3.5&&
+      abs(offset-c.lane)<width+.9&&(e===q.e||e.rev===q.e)){
+     // On the way back from a pass the normal lane may already be clear
+     // while the front of the vehicle is still in line with a barrier.
+     const shiftTime=(width+.9-abs(offset-c.lane))/(c.type==='scooter'?2.9:2.1)+max(0,c.wait||0);
+     const safe=max(1.2,(gap-length-.5)/shiftTime);
+     if(speed>safe){blocked=gap;speed=safe}
     }
    }
    const dx=this.x-c.x,dz=this.z-c.z,fx=sin(c.dir),fz=-cos(c.dir);

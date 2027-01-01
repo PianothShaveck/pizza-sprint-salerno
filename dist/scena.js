@@ -55,7 +55,7 @@ export class Stage{
   this.city=new City(scene,map,Y,this.cpu,r.net.lights);this.city.update(r,true);
   this.incontri=new Incontri(this.city);
   this.bike=creaScooter();scene.add(this.bike);
-  this.carCache=new Map;this.cars=new Map;this.obstacles=new Imprevisti(scene,Y,this.cpu);
+  this.carCache=new Map;this.cars=new Map;this.obstacles=new Imprevisti(scene,Y,this.cpu,this.city);
   this.sign=target();this.house=this.sign.material.map;scene.add(this.sign);
   this.customers=[];
   this.men=[creaParcheggiatore()];this.man=this.men[0];scene.add(this.man);
@@ -290,7 +290,9 @@ export class Stage{
    if(!this.customers[role]){this.customers[role]=guest?ospite():customer(variant,role===variant);this.scene.add(this.customers[role])}
    const client=this.client=this.customers[role];client.visible=true;
    const receive=this.pizza.visible?clamp(1-r.hold/HANDOFF,0,1):0;
-   client.userData.animate(t,receive,r.bill?.quality??100,guest&&r.hold>HANDOFF&&!this.effects.reduced,this.pizza.visible?r:null);
+   const cue=guest&&r.hold>HANDOFF&&!this.effects.reduced&&r.guestCue
+   const elapsed=cue?cue.start-r.hold:0
+   client.userData.animate(t,receive,r.bill?.quality??100,!!cue&&elapsed<cue.duration,this.pizza.visible?r:null);
    if(this.pizza.visible){
     const approach=(1-clamp(receive*2.25,0,1))**2;
     actor(client,approach,.041*sin(approach*PI*2));

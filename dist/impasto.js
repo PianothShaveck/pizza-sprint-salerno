@@ -16,6 +16,10 @@ export function counterGame(job){
  const offset=i===10?.135:0
  const a={x:Math.cos(angle),y:Math.sin(angle)}
  const targets=[-.797,.797].map(t=>({x:t*a.x-offset*a.y,y:t*a.y+offset*a.x}))
+ // The last pass is the player's. For the family recipe the two cuts
+ // meet just off centre, leaving Rino's larger serving.
+ const portions=i===6||job.own&&job.index%2?6:4
+ const cuts=Array.from({length:portions/2-1},(_,n)=>angle+(n+1)*turn/portions)
  const rate=i===8?.35:i===11?.405:.43
  const zones=Array.from({length:6},(_,n)=>({angle:n*turn/6,extent:.48}))
  const rounds=[]
@@ -80,7 +84,7 @@ export function counterGame(job){
   progress=Math.min(1,progress+dt*rate)
   if(progress>=1)bake()
  }
- return {type,i,targets,zones,rounds,down,move,up,tick,bake,finish,
+ return {type,i,targets,portions,cuts,zones,rounds,down,move,up,tick,bake,finish,
   cancel(){
    if(type==='dough'&&drag)zones[drag.n].extent=drag.before
    if(score===null)drag=null
