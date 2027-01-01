@@ -48,17 +48,17 @@ Nelle prove dei nuovi comandi l’emulazione verifica coordinate, azioni e assen
 
 ## Strategie a parità di percorso
 
-`node test/confronto-guida.mjs` emette i dati JSON della prova su `6a782b9`. Si parte con 10 percorsi per quartiere, il mezzo iniziale, lo stesso seme e lo stesso meteo per ogni gruppo di cinque piloti. Ognuno paga quando incontra il parcheggiatore. La velocità modifica l’istante in cui il pilota incontra il traffico. I segnali sono letti dallo stato della simulazione con sette passi di ritardo a 30 Hz. Due esecuzioni hanno prodotto file identici.
+`node test/confronto-guida.mjs` emette i dati JSON della prova su `f6a71ac`. Si parte con 10 percorsi per quartiere, il mezzo iniziale, lo stesso seme e lo stesso meteo per ogni gruppo di cinque piloti. Ognuno paga quando incontra il parcheggiatore. La velocità modifica l’istante in cui il pilota incontra il traffico. I segnali sono letti dallo stato della simulazione con sette passi di ritardo a 30 Hz. I dati riportati qui includono la correzione ai cantieri.
 
 | Pilota, con le variazioni aggiunte alla riga precedente | Durata media | Urti medi | Incasso medio | Stelle medie |
 | --- | ---: | ---: | ---: | ---: |
-| Mezzeria, obiettivo 63 km/h | 75,66 s | 2,83 | 15,76 € | 1,76 |
-| Sterzo preventivo | 75,35 s | 1,76 | 19,51 € | 2,10 |
-| Rilascio e ripresa sui dossi | 75,54 s | 1,66 | 19,93 € | 2,16 |
-| Turbo in rettilineo | 74,62 s | 1,84 | 19,42 € | 2,00 |
-| Obiettivo 75,6 km/h | 67,64 s | 1,83 | 20,56 € | 2,14 |
+| Mezzeria, obiettivo 63 km/h | 75,66 s | 2,84 | 15,71 € | 1,76 |
+| Sterzo preventivo | 75,33 s | 1,76 | 19,51 € | 2,10 |
+| Rilascio e ripresa sui dossi | 75,50 s | 1,66 | 19,92 € | 2,16 |
+| Turbo in rettilineo | 74,62 s | 1,87 | 19,33 € | 1,99 |
+| Obiettivo 75,6 km/h | 67,59 s | 1,81 | 20,59 € | 2,14 |
 
-Completati 350 turni. Lo sterzo preventivo migliora l’incasso in 59 prove su 70. Il turbo rispetto alla sola ripresa sui dossi accorcia 58 prove, perde stelle in 15 e ne guadagna in 5. Con l’obiettivo più veloce il pilota guadagna di più in 41 confronti e di meno in 29. I dati servono a capire quando una strategia conviene. Non misurano il piacere di guidare.
+Completati 350 turni. Lo sterzo preventivo migliora l’incasso in 59 prove su 70. Il turbo rispetto alla sola ripresa sui dossi accorcia 58 prove, perde stelle in 16 e ne guadagna in 5. Con l’obiettivo più veloce il pilota guadagna di più in 43 confronti e di meno in 27. I dati servono a capire quando una strategia conviene. Non misurano il piacere di guidare.
 
 Con `node test/ripartenza.mjs --rete` nessun blocco nei 1.189 accessi a incroci a T controllati per cinque posizioni laterali. Il controllo misura lo spostamento dopo la partenza, non quale uscita preferisce un giocatore.
 
@@ -68,4 +68,12 @@ Con `node test/ripartenza.mjs --rete` nessun blocco nei 1.189 accessi a incroci 
 * Mediana dei percentili dei singoli turni, P95 di 34,8 ms e P99 di 35,1 ms. Il banco di prova imponeva almeno 26 ms fra immagini durante la cattura. Mediana di 71 chiamate di disegno e 78.894 triangoli, con massimi rispettivamente di 135 e 147.325. Non sono misure di fluidità su telefono.
 * Giro libero, tre passaggi per tutti i 160 indirizzi. 480 arrivi riusciti. Per ogni luogo i conteggi di geometrie e texture coincidono al secondo e al terzo passaggio, con mediane di 200 geometrie e 20 texture. Questo controllo non esclude perdite di memoria di altro tipo. Dopo gli ultimi ritocchi al fronte di Palazzo Ruggi, a San Giuseppe Lavoratore e ad altre inquadrature, nuova verifica di tutti i 160 ingressi su `753c8b4`.
 * Con le aree di sicurezza dello schermo simulate in Chrome, 14 dimensioni e 5 stati senza sovrapposizioni fra i pulsanti verificati. Servono ancora prove di raggiungibilità ed ergonomia con mani e dispositivi reali.
-* Aggiornamento da `f46d585` a `4ad3caf` su localhost. Installata la vecchia copia dalle opzioni, aggiornata e chiusa la scheda, Chrome passa da 99 a 105 risorse. A rete disabilitata riapre il gioco e raggiunge Piazza Monsignor Grasso, anche con una query sull’URL. Rimuovendo la copia sparisce la cache del gioco e resta il dato di prova nel salvataggio locale. La dimensione indicata si aggiorna con i file del pacchetto, 7,2 MB prima della compressione.
+* Aggiornamento da `f46d585` a `4ad3caf` su localhost e prova ripetuta su `f6a71ac`. Installata la vecchia copia dalle opzioni, aggiornata e chiusa la scheda, Chrome passa da 99 a 105 risorse. A rete disabilitata riapre il gioco e raggiunge Piazza Monsignor Grasso, anche con una query sull’URL. Rimuovendo la copia sparisce la cache del gioco e resta il dato di prova nel salvataggio locale. La dimensione indicata si aggiorna con i file del pacchetto, 7,2 MB prima della compressione.
+
+La seconda prova usa un profilo sintetico della vecchia versione con 96 consegne, quattro ricambi di livello 3, 14 luoghi, Luci d’Artista e 712,67 €. Dopo l’aggiornamento il primo tocco su Impulso chiede conferma, il secondo addebita 58 €. Rimontare la centralina di serie e poi Impulso lascia 654,67 €. Dopo il riavvio senza rete e la rimozione della copia restano la centralina attiva, il denaro, le vittorie, le foto, le stelle, i luoghi, il mezzo e le consegne.
+
+## Cantieri e tempo utile
+
+`node test/confronto-guida.mjs --margini` confronta 50 turni per quartiere con tre strategie a 30 Hz. In via Indipendenza e via Belvedere il pilota in mezzeria con obiettivo 46,8 km/h restava sotto 0,25 m/s col gas premuto per 76 e 101 passi consecutivi dopo un contatto. L’auto davanti poteva alternare la freccia in curva oppure attendere lo scooter a cui stava imponendo di restare in coda. Su `f6a71ac` il lato libero dipende dall’asse stradale e l’auto può avanzare se lo scooter la segue dietro il paraurti. I due blocchi spariscono. La prova di regressione attraversa entrambi i cantieri.
+
+Nei 1.050 turni ripetuti con la correzione, la mezzeria a 46,8 km/h completa 327 turni su 350 invece di 325, lo sterzo preventivo alla stessa andatura ne completa 331 e il pilota a 63 km/h con ripresa e turbo 350. Nelle due serie lente 15 scadenze su 42 avvengono in via Allende. Da verificare se i margini sui rettilinei siano adeguati a chi preferisce guidare piano, anche in assenza di urti. A Fratte due itinerari con deviazione hanno mostrato margini ridotti in una prova separata. Il giro libero resta senza scadenze.

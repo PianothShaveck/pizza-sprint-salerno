@@ -6,20 +6,26 @@ import {preventivo} from './pilota.mjs'
 import {Ride,rng,field,streets} from '../dist/corsa.js'
 import {itinerary,service} from '../dist/itinerari.js'
 const net=streets(load('salerno')),ground=roadField(field(load('relief')),net)
-const hz=30,rows=[],styles=['base','linea','dosso','spinta','veloce']
-for(let zone=0;zone<7;zone++)for(let index=0;index<10;index++){
+// --margini stresses starts in traffic and deadlines at a slower pace.
+const margins=process.argv.includes('--margini')
+const hz=30,rows=[],styles=margins?['base','linea','veloce']:['base','linea','dosso','spinta','veloce']
+for(let zone=0;zone<7;zone++)for(let index=0;index<(margins?50:10);index++){
  const route=itinerary(net,zone,index,true),kind=service(zone,index)
  const seed=2719+index*11+zone*107
  for(const style of styles){
   Math.random=rng(seed)
-  const d=new Driver(style==='veloce'?21:17.5),r=new Ride(net,ground)
+  const pace=style==='veloce'?(margins?17.5:21):(margins?13:17.5)
+  const d=new Driver(pace),r=new Ride(net,ground)
   Object.assign(r,{intro:false,roundIndex:index,random:rng(seed),wet:index%4===2,tableOrder:kind==='table',offerDouble:kind==='double',patrolShift:index%3===1})
   r.reset(zone,false,null,route)
   const row={zone,index,seed,style,kind,wet:r.wet,turbo:0,urti:0,dossi:0,salti:0,bassa:0,soste:0,stelle:0}
+  if(margins)row.arr=[]
   let passed=0,stopped=0,lag=Array(7).fill('')
   r.emit=(event,data)=>{
    if(event==='suspension'){row.dossi++;passed=r.v}
    if(event==='collect'&&data?.kind==='dosso'){row.salti++;if(passed<6)row.bassa++}
+   if(margins&&(event==='drop'||event==='timeout'))
+    row.arr.push([event,r.done,+r.time.toFixed(2),r.limit,r.e.r[0],r.crashes,Math.round(r.odometer)])
    if(event==='parking')row.soste++
   }
   for(let j=0;j<hz*300&&!r.finished;j++){
