@@ -104,3 +104,8 @@ r.light={};assert(!r.clearForTurbo)
   assert(path.dz<0&&path.dz>=-1.68&&Math.abs(path.dx)<.1)
  }
 }
+
+const {nearbyLabel}=await import('../dist/esplora.js')
+assert.equal(nearbyLabel({x:3320,z:1130}),'Mercatello')
+assert.equal(nearbyLabel({x:2700,z:661}),'Pastena')
+assert.equal(nearbyLabel({x:-7800,z:7100}),'Salerno')

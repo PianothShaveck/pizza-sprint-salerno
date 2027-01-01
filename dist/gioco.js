@@ -17,7 +17,7 @@ import {mapGestures,mapScale} from './mappa.js'
 import {preciseStop} from './specialita.js'
 import {Look,photoAlbum} from './sguardo.js'
 import {SCATTI} from './fotografo.js'
-import {TourMap,tourToggles,updateToggles} from './esplora.js'
+import {TourMap,tourToggles,updateToggles,nearbyLabel} from './esplora.js'
 import {pinOn,roadPin} from './giro.js'
 import {Album} from './album.js'
 import {createPlaces} from './luoghi.js'
@@ -1318,7 +1318,7 @@ function hud(t,brakeHeld){
  let arrow=notify?abs(a)>2.58?'uturn':a>0?'turnR':'turnL':!gps?'gps':r.left<52?'pin':'straight';
  if(prevKey!==arrow){$('#routeArrow').innerHTML=icon(arrow);prevKey=arrow}
  setText($('#meters'),metric(notify?max(0,turn.m):gps?r.left:free?r.odometer:r.range));
- let road=(!gps?r.e.r[0]:notify?turn.name||r.e.r[0]:r.waypoint?r.waypoint.name||r.waypoint.out[0]?.r[0]:r.address)||(free&&!r.waypoint?'Apri mappa':'Salerno');
+ let road=(!gps?r.e.r[0]:notify?turn.name||r.e.r[0]:r.waypoint?r.waypoint.name||r.waypoint.out[0]?.r[0]:r.address)||nearbyLabel(gps&&!notify&&r.goal?r.goal:r);
  if(road.length>(innerWidth<=375?12:18))road=road.replace(/^Piazza Monsignor Gregorio Maria Grasso$/,'P.za Mons. Grasso').replace(/^Piazzale /,'P.le ').replace(/^Lungomare /,'L.mare ').replace(/^Piazza /,'P.za ').replace(/^Corso /,'C.so ').replace(/^(Via|Viale|C.so|L.mare|P.le) ([A-Z])[a-z]+ /,'$1 $2. ');
 
  const tooFast=!!braking&&r.v>safe+1;
