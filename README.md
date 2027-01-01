@@ -1,10 +1,16 @@
 # Pizza Sprint · Salerno
 
-[**Gioca nel browser**](https://PianothShaveck.github.io/pizza-sprint-salerno/) · [Giro libero, turni e Coppa](GUIDA-3.2.md) · [Verifiche e limiti della 3.2](SESSIONE-3.2.md) · [Confronto in cieco](CONFRONTO.md) · [Revisioni precedenti](REVISIONI.md)
+[**Gioca nel browser**](https://PianothShaveck.github.io/pizza-sprint-salerno/) · [Collaudi e verifiche](docs/collaudi.md) · [Giro libero, turni e Coppa](GUIDA-3.2.md) · [Verifiche e limiti della 3.2](SESSIONE-3.2.md) · [Confronto in cieco](CONFRONTO.md) · [Revisioni precedenti](REVISIONI.md)
 
 Tre consegne per turno su 419,6 km di strade di Salerno. Puoi cambiare strada, mettere una tappa sulla mappa, spegnere il GPS o partire senza ordini. La partita e i progressi restano sul dispositivo.
 
 [![Pizza Sprint Salerno sul Lungomare](docs/copertina.png)](https://pianothshaveck.github.io/pizza-sprint-salerno/)
+
+## Hai già tutti i ricambi al massimo?
+
+Apri **Officina → Collaudi** e scegli Motore, Freni, Gomme o Box. Ogni reparto si apre quando il relativo ricambio raggiunge il livello 3. Con un vecchio salvataggio al massimo le 28 prove sono già accessibili.
+
+In ogni prova completa le tre consegne e l’obiettivo per un punto ◆. Batti anche il tempo indicato per ottenere due punti in totale. Puoi migliorare il record contro il tuo fantasma. I punti restano nel reparto e non si consumano. A 2, 6 e 10 punti puoi montare un nuovo livello per 32, 49 e 74 €. Guarda [gli effetti sullo scooter e le prove di guida](docs/collaudi.md).
 
 ## Un giro senza consegne
 
@@ -16,8 +22,9 @@ In **Giro libero** puoi salutare i gruppi, giocare una mano di scopa, provare tr
 
 ## Il primo turno
 
-Tieni il pedale giallo per accelerare. Tocca brevemente una freccia per schivare, tienila per curvare. Alla casa rossa lascia il gas al preavviso e frena sul pedale rosso quando si illumina. Puoi anche scorrere dal gas al freno. La barra sull'asfalto stima dove finirà una frenata a fondo. Gli angoli verdi sulla P blu indicano una sosta gratuita. Fuori dalla P confronta compenso e qualità. Puoi pagare, salire al piano o segnalare il parcheggiatore quando una pattuglia è vicina. Incassi la base subito e le mance con la terza pizza. Durante lo scambio del cartone tocca il gas per saltare l’animazione o tienilo premuto per ripartire.
+Tieni il pedale giallo per accelerare. Tocca brevemente una freccia per schivare, tienila per curvare. Alla casa rossa lascia il gas al preavviso e frena sul pedale rosso quando si illumina. Puoi anche scorrere dal gas al freno. La barra sull'asfalto stima dove finirà una frenata a fondo. Quando c’è la P blu puoi sostare gratis al suo interno. La barra verde tiene conto anche dell’eventuale obiettivo di precisione. Fuori dalla P confronta compenso e qualità. Puoi pagare, salire al piano o segnalare il parcheggiatore quando una pattuglia è vicina. Incassi la base subito e le mance con la terza pizza. Durante lo scambio del cartone tocca il gas per saltare l’animazione o tienilo premuto per ripartire.
 
+- **Buche** · Puoi schivarle oppure passarci sopra a 30 km/h o meno senza danneggiare la pizza. Soddisfare una richiesta compensa una buca o un contatto col bordo nel conto degli urti per le stelle. I danni alla pizza restano.
 - **Sterzo** · Fai scorrere il pollice tra le due frecce per dosare la curva. Nella modalità facoltativa a una mano, trascina il gas lateralmente per sterzare e verso il basso per frenare. Un gesto verso l’alto attiva il turbo.
 - **Staccata** · Inizia la piega frenando, poi raddrizza e dai gas. Un bordo turchese sul freno indica che stai caricando la staccata. Quando compare la freccia sul gas, accelera per sfruttare lo slancio. Anche la scia dorata dà una spinta se superi il veicolo senza toccarlo.
 - **Slalom** · Tre spicchi in fila ricaricano il turbo e valgono 1 € in consegna. Per usare il turbo scorri in alto sul gas o tocca il fulmine. Il freno interrompe lo scatto.
@@ -48,8 +55,8 @@ I file in `dist/` sono i sorgenti eseguiti direttamente dal browser. Il gioco us
 | Componente | File principali in `dist/` |
 |---|---|
 | Avvio, interfaccia e controlli | `index.html`, `gioco.js`, `style.css`, `comandi.js`, `ui.js`, `mappa.js` |
-| Guida e rete percorribile | `corsa.js`, `viabilita.js`, `incroci.js`, `sosta.js`, `slalom.js` |
-| Consegne e progressione | `ordini.js`, `tempi.js`, `itinerari.js`, `doppia.js`, `maxi.js`, `carriera.js`, `profilo.js`, `officina.js`, `specialita.js`, `sfida.js` |
+| Guida e rete percorribile | `corsa.js`, `passo.js`, `viabilita.js`, `incroci.js`, `sosta.js`, `slalom.js` |
+| Consegne e progressione | `ordini.js`, `tempi.js`, `itinerari.js`, `doppia.js`, `maxi.js`, `carriera.js`, `collaudi.js`, `reparto.js`, `profilo.js`, `officina.js`, `specialita.js`, `sfida.js` |
 | Giro libero | `esplora.js`, `giro.js`, `incontri.js`, `battute.js`, `sguardo.js`, `traccia.js` |
 | Prove e incontri | `carico.js`, `percorsi.js`, `coppa.js`, `tessera.js`, `soccorso.js`, `notte.js`, `ospite.js` |
 | Cartoline | `luoghi.js`, `album.js`, `cartoline.js` |
@@ -65,6 +72,10 @@ Il salvataggio conserva la chiave della versione 2 per mantenere i progressi a p
 Usa Node.js 22 o successivo. Il comando di base è `npm test`. Per approfondire il bilanciamento e ripetere le simulazioni più lunghe esegui i singoli comandi dalla radice.
 
 ```bash
+node test/collaudi.mjs 120 21
+node test/stagione.mjs 5 0
+node test/diagnosi.mjs
+node test/strategie.mjs
 node test/ritmo.mjs
 node test/ripartenza.mjs --rete
 node test/coppa.mjs --esteso
