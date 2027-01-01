@@ -414,7 +414,7 @@ function signal(k,value){
   $('#walkedQuality').textContent=parkingGrade(value.walk);
   const ceiling=choice=>ride.rating(ride.pts+choice.quality+100*(2-ride.done),ride.jobsWon||choice.extra||ride.done<2,ride.bundle?ride.bundle.hot+Number(!!choice.hot)+2-ride.done:undefined);
   const different=!sprint&&!cup&&value.walk&&ceiling(value.pay)!==ceiling(value.walk);
-  $('.choiceLabel').textContent=different?'Questa pizza · ★ possibili':value.report?'Questa pizza · Qualità':
+  $('.choiceLabel').textContent=value.report&&ride.reportZone&&value.walk?'Segnala · Prossima sosta qui gratis':different?'Questa pizza · ★ possibili':value.report?'Questa pizza · Qualità':
    value.walk&&value.pay.extra&&!value.walk.extra?'Al piano perdi il bonus':
    sprint&&value.walk?(value.pay.hot&&!value.walk.hot?'Al piano perdi il record':'Al piano · +'+value.wait+' s sul cronometro'):
    ride.bundle?'Un solo tempo per le tre pizze':
@@ -942,7 +942,8 @@ document.addEventListener('click',async e=>{
     openPanel('garage');card.scrollTop=scroll
     const buy=card.querySelector('[data-act="chip"][data-id="'+i+'"]')
     buy.classList.add('confirm')
-    buy.querySelector('b').textContent='Compra'
+    const priceTag=buy.querySelector('b')
+    priceTag.prepend('Compra',document.createElement('br'))
     buy.focus({preventScroll:true})
     break
    }
@@ -1133,7 +1134,7 @@ $('#world').addEventListener('webglcontextrestored',()=>{stage.resize();stage.re
 window.addEventListener('resize',()=>{stage.resize();paintAtlas();stage.render(0,state==='home')});
 const lessons={
  right:['#rightKey','Tocca → per rientrare','Tocca → per rientrare'],
- go:['#gas','Tieni il gas · Casa rossa','Tieni ↑ · Vai alla casa rossa'],
+ go:['#gas','Tieni il gas per partire','Tieni ↑ per partire'],
  free:['#gas','Gas · Tieni premuto','Tieni ↑ · Spazio frena'],
  greet:['#voice','Tocca il fumetto per salutare','Clicca il fumetto per salutare'],
  moveMap:['#radar','Mappa · Tappa o teletrasporto','M · Tappa o teletrasporto'],
@@ -1161,7 +1162,7 @@ function lesson(id){
  if(!id)return;
  let [selector,touch,keys]=lessons[id];
  if(config.oneHand){
-  if(id==='go'||id==='free')touch='↔ Sterza · ↓ Frena'
+  if(id==='go'||id==='free')touch='↔ Sterza · ↓ Frena · ↑ Turbo'
   if(selector.includes('#left')||selector.includes('#rightKey')){
    selector='#gas'
    touch=touch.replace('Tocca','Scorri').replace('Tieni','Scorri').replace(' o tieni in curva',' sul gas')
@@ -1278,7 +1279,7 @@ function orderHud(r,focus){
    heat.style.background=q>=HOT_QUALITY?'var(--aqua)':q>=72?'var(--yellow)':'#ff6956'
   }
  }
- combo.hidden=focus||!r.chain||!r.chainTime||!!r.hold||!!r.encounter;
+ combo.hidden=focus||r.chain<2||!r.chainTime||!!r.hold||!!r.encounter;
  if(!combo.hidden){
   setText(chainText,'×'+r.chain);chainBar.style.transform='scaleX('+r.chainTime/(r.chainWindow||r.chainLimit)+')'
  }
@@ -1360,6 +1361,7 @@ function hud(t,brakeHeld){
  let hint='',tone='';
  const light=r.move&&r.light;
  const red=light&&light.color==='red'&&light.m<min(43,max(16,r.v*r.v/(2*r.brakes)+r.v+12));
+ const nearHazard=r.hint&&r.hint.m<max(19,r.v*2.15);
  if(stop&&inBay(r)&&r.v<3){hint='';tone='good'}
  else if(stop){hint=r.v<1.6?(r.park?'✓':'Lascia il gas'):brakeHeld||coach==='brake'?'':'Frena!';tone='alert'}
  else if(slowing&&!r.hint&&!coach){hint=config.school<9?'Lascia il gas':'';tone='alert'}
@@ -1375,10 +1377,10 @@ function hud(t,brakeHeld){
   tone='parking'
  }
  else if(r.wrong){hint=r.blockedCredits?'Contromano · Serie sospesa':'Contromano';tone='alert'}
- else if(tooFast&&!coach){hint='Rallenta';tone='alert'}
- else if(r.hint&&r.hint.m<max(19,r.v*2.15)){
+ else if(tooFast&&!coach&&!nearHazard){hint='Rallenta';tone='alert'}
+ else if(nearHazard){
   if(r.hint.kind==='buca'){
-   hint='Buca · ≤ '+POTHOLE_KMH+' km/h'
+   hint=softCrossing(r.v)?'Buca · Piano così':'Buca · Schiva o ≤ '+POTHOLE_KMH+' km/h'
    tone=softCrossing(r.v)?'good':'alert'
   }else{
    hint=({portiera:'Portellone',lavori:'Lavori',incidente:'Incidente'})[r.hint.kind]+' · '+metric(r.hint.m);tone='alert'

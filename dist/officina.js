@@ -128,7 +128,7 @@ function controllers(c,sprint){
    const active=c.chip===i,have=owned(c,i),label=active?'In uso':have?'Monta':euro(cost)
    return '<button class="row chip'+(active?' selected':'')+'" data-act="chip" data-id="'+i+'" aria-pressed="'+active+'" '+
     (active||!have&&cost>c.bank?'disabled':'')+'>'+icon(pic)+'<span>'+name+'<small>'+help+'</small></span><b>'+label+'</b></button>'
-  }).join('')+'<p class="center">Ricambi condivisi · MAX</p>'
+  }).join('')+'<p class="center chipNote">'+parts.map((_,i)=>updateDescription(c,i)).join(' · ')+'</p>'
 }
 
 export function garage(cfg,tab,sprint=false,proPage=''){
