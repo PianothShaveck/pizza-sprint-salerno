@@ -11,14 +11,15 @@ const r=new Ride(net,ground,(key,bill)=>{
  wallet+=r.payout
  assert.equal(wallet,r.money-r.pending)
  if(r.done<3)assert.equal(r.payout,bill.cash)
- stops.push({paid:r.payout,earned:bill.net,base:bill.fare,held:r.pending})
+ stops.push({paid:r.payout,earned:bill.net,base:bill.fare+bill.tip,bonus:bill.bonus,held:r.pending})
 })
 for(const maxi of [false,true]){
  stops=[];wallet=0;r.random=rng(827);r.reset(0)
  if(maxi){assert(hireRack(r,{deliveries:5,bank:500}));wallet-=HIRE}
  assert(drive(r,{pay:false}))
  assert.equal(stops.length,3)
- assert(stops[0].paid<=stops[0].base&&stops[0].paid<stops[0].earned)
+ assert.equal(stops[0].paid,stops[0].base)
+ assert.equal(stops[0].held,stops[0].bonus)
  assert.equal(stops[2].held,0)
  assert.equal(wallet,stops.reduce((s,q)=>s+q.earned,maxi?-HIRE:0))
  assert.equal(r.money,wallet)
@@ -28,7 +29,7 @@ wallet=0;r.reset(0)
 r.credit('bonus')
 r.deliver()
 const first=r.bill
-assert.equal(wallet,first.fare)
+assert.equal(wallet,first.fare+first.tip)
 assert.equal(first.net,first.cash+r.pending)
 assert(r.pending>0)
 r.reset(0)
@@ -64,3 +65,24 @@ r.reset(0,true)
 assert.equal(r.stash(80),0)
 assert.equal(r.bag,0)
 console.log('Saldo dopo ogni tappa, trasferimento unico, abbandono, tetto bonus, perdite, Maxi e qualità OK')
+
+// Two completed stops, then an actual timeout. A restart must never
+// grant the unpaid bonuses or take back either customer's tip.
+wallet=0;r.intro=false;r.reset(3)
+let confirmed=0,held=0
+for(let i=0;i<2;i++){
+ r.credit('bonus')
+ assert(r.deliver())
+ assert(r.bill.tip>0)
+ confirmed+=r.bill.fare+r.bill.tip
+ held+=r.bill.bonus
+ assert.equal(r.pending,held)
+ assert.equal(wallet,confirmed)
+ assert(r.depart())
+}
+r.time=.01;r.step(1/30,{gas:true})
+assert(r.finished&&r.done===2)
+assert.equal(r.money-r.pending,confirmed)
+r.reset(3)
+assert.equal(wallet,confirmed)
+assert.equal(r.pending,0)

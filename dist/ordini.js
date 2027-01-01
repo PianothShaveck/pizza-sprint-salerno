@@ -177,9 +177,9 @@ export function receipt(r,fee=0,delay=0){
  const bonus=r.bag+(r.sideOrder?.mark.hit?r.sideOrder.price:0)
  fee=Math.min(fee,fare+tip+bonus)
  const net=fare+tip+bonus-fee
- // The rider keeps the net base fare even after a timeout. Settle
- // tips and manoeuvres only when the final box changes hands.
- const cash=Math.max(0,fare-fee)
+ // A delivered pizza earns its fare and the customer's tip even if
+ // the next stop times out. Settle the shift bonuses on the third drop.
+ const cash=Math.max(0,fare+tip-fee)
  return {fare,tip,extra,hot,weather,fee,net,cash,delay,bonus,quality:grade}
 }
 
