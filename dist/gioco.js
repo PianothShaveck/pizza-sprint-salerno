@@ -473,12 +473,12 @@ function ratingDetail(r){
  }
  if(r.done<3)return '';
  const hits=r.ratedHits()
- const saved=hits<r.crashes?'<div class="starTip">Per le stelle · '+hits+' su '+r.crashes+' urti (−1 per la richiesta)</div>':''
+ const saved=hits<r.crashes?'<div class="starTip">Richiesta riuscita · 1 urto perdonato</div>':''
  if(r.stars===3)return saved;
  const goal=r.stars===1?[r.pts<216&&'72% qualità',hits>2&&'max 2 urti'].filter(Boolean).join(' · '):[
   r.pts<273&&'91% qualità',hits>1&&'max 1 urto',!r.jobsWon&&'1 richiesta'
  ].filter(Boolean).join(' · ');
- return saved+'<div class="starTip">Per '+(r.stars+1)+' ★ · '+goal+'</div>'
+ return '<div class="starTip">Per '+(r.stars+1)+' ★ · '+goal+'</div>'
 }
 function stars(n){return '★'.repeat(n)+'<i aria-hidden="true" class="empty">'+'★'.repeat(3-n)+'</i>'}
 function btn(act,label,i,cl='disc'){return '<button class="'+cl+'" aria-label="'+label+'" data-act="'+act+'">'+icon(i)+(cl==='primary'?label:'')+'</button>'}
@@ -637,8 +637,20 @@ function openPanel(mode){
   const won=mode==='finish';card.className='resultsCard';
   title.textContent=won?ride.exam?grade===2?'Oro!':grade?'Superato!':'Riprova':cup?obiettivo(ride)===cup.target?'Coppa vinta!':'Prova conclusa':sprint?(sprint.hot===3?'Tre calde!':'Sprint finito'):ride.bundle?(ride.bundle.hot===3?'Tre calde!':'Tre al volo'):'Turno finito!':'Tempo scaduto';
   $('[data-act=close]').hidden=true;
-  content=(won&&!sprint&&!cup?'<div class="star">'+stars(ride.stars)+'</div>':'')+'<div class="amount">'+euro(ride.money-ride.pending)+'</div><p class="center">'+safeRound()+' · '+ride.done+'/3 · '+metric(ride.odometer)+'</p>'+
-   summary(config,ride,result)+(ride.exam?testReport(config,ride,grade):cup?award(config,ride,firstCup,betterCup):sprint?'':ratingDetail(ride))+account()+(won&&!ride.bundle&&!sprint&&!cup?batchEntry(config):'')+(ride.exam?'':row('garage','Officina','spanner','<b>'+euro(config.bank)+'</b>'))+(cup?'':sprint?dayScore():!result?.newBest&&config.best[recordId()]?'<p class="center">Record '+euro(config.best[recordId()])+'</p>':'')+
+  // The result and the optional next step are independent columns in
+  // landscape. A new scooter and a suggested activity never compete.
+  const record=!cup&&!sprint&&!result?.newBest&&config.best[recordId()]
+  const regular=won&&!ride.bundle&&!sprint&&!cup
+  const pro=regular&&config.tune.every(n=>n===3)&&config.pro.some(n=>n<3)
+  const suggest=regular&&!result?.bike&&config.deliveries>=3&&config.deliveries<9&&!pro
+  const action=pro?row('tests','Collaudi','spanner','<b>'+euro(config.bank)+'</b>'):
+    row('garage','Officina','spanner','<b>'+euro(config.bank)+'</b>')
+  const note=ride.exam?testReport(config,ride,grade):cup?award(config,ride,firstCup,betterCup):sprint?dayScore():ratingDetail(ride)
+  content='<div class="scoreSide">'+(won&&!cup&&!sprint?'<div class="star">'+stars(ride.stars)+'</div>':'')+
+   '<div class="amount">'+euro(ride.money-ride.pending)+'</div><p class="center">'+safeRound()+' · '+(won?'':ride.done+'/3 · ')+metric(ride.odometer)+'</p>'+
+   summary(config,ride,result)+note+'</div>'+
+   '<div class="walletSide"><details class="receipt"'+(!won?' open':'')+'><summary>Scontrino'+(record?'<span>Record '+euro(record)+'</span>':'')+'</summary>'+
+    account()+(regular&&ride.stars<3&&ride.ratedHits()<ride.crashes?'<p class="starTip">Richiesta riuscita · 1 urto perdonato</p>':'')+'</details>'+(suggest?batchEntry(config):'')+(ride.exam?'':action)+'</div>'+
    '<div class="end">'+btn('home','Menu','home')+(cup?btn('restart','Riprova','restart')+(ride.exam?btn('tests','Collaudi','spanner','primary'):btn('cup','Coppa','trophy','primary')):ride.bundle?btn('restart','Riprova','restart')+btn('planAgain',won?'Altra zona':'Riorganizza','map','primary'):won?btn('restart','Riprova','restart')+(sprint?btn('opposite',sprint.open?'Di serie':'Open','swap','primary'):btn('next',shop>=0?'Nuovi ordini':'Avanti',nextSky()==='rain'?'rain':nextSky()==='dusk'?'moon':'play','primary')):btn('restart','Riprova','restart','primary'))+'</div>'
  }
  body.innerHTML=content;
