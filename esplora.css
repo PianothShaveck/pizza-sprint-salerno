@@ -15,7 +15,7 @@
  #launch{bottom:calc(var(--bottom) + 13px);row-gap:12px}
  #launch .disc.large{width:45px;height:45px}
  #start,#explore{min-width:158px;font-size:1.19rem;min-height:44px;padding:7px 12px}
- #place{left:100%;bottom:0;transform:none;margin-left:10px}
+ #place{bottom:calc(100% + 5px)}
  #place span{max-width:23vw}
  .brand{top:12%;font-size:min(9vw,15vh)}
 }
@@ -54,7 +54,13 @@
 .tourActions button:disabled{opacity:.55}
 .tourActions button:last-child{flex:1.32;color:var(--ink);background:linear-gradient(#ffe97a,#ffbe27);border:2px solid #fff4bb;box-shadow:0 4px #d97416;font-size:1.15rem}
 .tourActions button:only-child{font-size:1.38rem;text-transform:uppercase}
-.tourLookup{position:absolute;inset:0;background:#112940;z-index:3;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr);align-items:stretch}
+.tourLookup{position:absolute;inset:0;background:#112940;z-index:3;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);align-items:stretch}
+.tourLookup:has(.tourFilters:not([hidden])){grid-template-rows:auto auto minmax(0,1fr)}
+.tourFilters{grid-column:1/3;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:3px}
+.tourFilters select{border:1px solid #65efd5;border-radius:13px;font:inherit;color:var(--aqua);background:#14374c;padding:0 6px;min-height:44px;min-width:0}
+.tourFilters small{font-size:.8rem;color:#c5ddea}
+.tourScroll [data-tour=browse]{color:var(--aqua);border-color:#65efd5;gap:5px}
+.tourLookup>button{order:-1}
 .tourLookup label{background:#fffe;color:#173146;display:flex;align-items:center;gap:8px;padding:4px 10px;border-radius:12px}
 #card .tourLookup input{user-select:text;touch-action:manipulation;min-width:0;color:#10243a;background:none;border:none;font:bold 16px Nun;width:100%;outline:0}
 .tourResults{overflow:auto;overscroll-behavior:contain;grid-column:1/3;min-height:0;padding:5px}
@@ -155,4 +161,12 @@ body.lookMode #hud{display:none}
 #risposte[hidden],#speech[hidden]{display:none}
 @media(min-aspect-ratio:117/100) and (max-width:570px){
  #risposte{width:min(270px,95vw);bottom:calc(var(--bottom) + 71px)}
+}
+
+@media(max-height:620px) and (max-aspect-ratio:116/100){
+ .brand{top:max(13%,calc(var(--top) + 60px));font-size:min(18vw,9.4vh)}
+}
+@media(min-aspect-ratio:117/100) and (max-height:380px){
+ .brand{top:calc(var(--top) + 47px);font-size:min(8vw,12vh)}
+ #place{padding:2px 8px;font-size:.78rem}
 }

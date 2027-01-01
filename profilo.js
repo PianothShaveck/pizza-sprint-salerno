@@ -1,3 +1,4 @@
+import {costs,fit} from './collaudi.js'
 import {register,hasPass,admission} from './tessera.js'
 import {restore,saveKey,buy,parts,tierPrices,skills} from './carriera.js'
 
@@ -32,10 +33,20 @@ function merge(base,local,next){
   for(let n=base.tune[i];n<level;n++)delta+=parts[i][3]*tierPrices[n]
   next.tune[i]=Math.max(base.tune[i],next.tune[i])
  }
+ for(const [id,time] of local.times.entries()){
+  if(time&&(!next.times[id]||time<next.times[id]))next.times[id]=time
+ }
+ for(const [i,level] of local.pro.entries()){
+  for(let n=base.pro[i];n<level;n++)delta+=costs[n]
+  next.pro[i]=Math.max(base.pro[i],next.pro[i])
+ }
  for(const {key,cost} of skills)if(local.kits[key]&&!base.kits[key])delta+=cost
  next.bank=Math.max(0,next.bank+delta)
  for(const [i,level] of local.tune.entries()){
   for(let n=next.tune[i];n<level;n++)if(!buy(next,i))break
+ }
+ for(const [i,level] of local.pro.entries()){
+  for(let n=next.pro[i];n<level;n++)if(!fit(next,i))break
  }
  for(let i=0;i<7;i++)if(hasPass(local,i))register(next,i)
  next.crowns|=local.crowns&next.entries
@@ -65,9 +76,10 @@ export function profile(storage){
   }catch{return false}
   const next=restore(raw)
   merge(restore(snapshot),config,next)
-  const {tune,found}=config
+  const {tune,found,pro}=config
+  Object.assign(pro,next.pro)
   Object.assign(tune,next.tune);Object.assign(found,next.found)
-  Object.assign(config,next,{tune,found})
+  Object.assign(config,next,{tune,found,pro})
   snapshot=raw
   return true
  }

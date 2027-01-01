@@ -120,10 +120,11 @@ function specialty(cfg,sprint){
  return '<button data-act="skill" class="row upgrade'+(owned?' maxed':'')+'" style="width:100%;margin-inline:0" '+(available?'':'disabled')+'>'+
   icon(mark)+'<span>'+bikes[cfg.bike].name+' · '+s.name+'<small>'+s.effect+'</small>'+goal+'</span><b>'+status+'</b></button>'
 }
-export function garage(cfg,tab,sprint=false){
+export function garage(cfg,tab,sprint=false,proPage=''){
  const top='<div class="garageBar"><b>★ '+totalStars(cfg)+'</b><span>'+icon('picture')+cardCount(cfg)+'</span><b>'+euro(cfg.bank)+'</b></div>'+
-  '<div class="switches"><button data-act="parts" class="'+(tab?'':'selected')+'">Ricambi</button><button data-act="bikes" class="'+(tab?'selected':'')+'">Scooter</button></div>'+
+  '<div class="switches"><button data-act="parts" class="'+(tab||proPage?'':'selected')+'">Ricambi</button><button data-act="bikes" class="'+(tab?'selected':'')+'">Scooter</button><button data-act="tests" class="'+(proPage?'selected':'')+'">Collaudi</button></div>'+
   (sprint?'<p class="center">Specialità sospese nello Sprint di serie.</p>':'');
+ if(proPage)return top+proPage;
  const suggestShops=tab&&!sprint&&totalStars(cfg)>=7&&!unlocked(cfg,bikes[3])&&
   !Object.keys(cfg.wins).some(id=>id.startsWith('p'));
  if(tab)return top+'<div class="bikes">'+bikes.map((bike,id)=>{

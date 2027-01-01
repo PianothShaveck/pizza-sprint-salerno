@@ -3,7 +3,7 @@ import {clock} from './sfida.js'
 import {INCONTRI} from './incontri.js'
 import {drawMap,icon,metric} from './ui.js'
 import {mapGestures,mapScale} from './mappa.js'
-import {roadPin,flipPin,streetIndex,streetMatches,addressMatches} from './giro.js'
+import {roadPin,flipPin,streetIndex,streetMatches,addressMatches,nearbyPlaces,categories,approachPin} from './giro.js'
 import {zones,dist,clamp} from './corsa.js'
 
 // A selection is a preview until the rider explicitly chooses a route or
@@ -46,6 +46,7 @@ export class TourMap{
   this.net=ride.net
  }
  open(root,live,pin){
+  root.classList.remove('searching')
   this.root=root;this.live=live;this.post=null;this.pin=live?null:pin
   this.timed=false;this.replay=null;this.tracks=recentTracks(this.net)
   const p=live?this.ride:pin
@@ -53,9 +54,12 @@ export class TourMap{
   root.innerHTML='<div class="tourMap"><canvas id="atlas" aria-label="Mappa di Salerno"></canvas>'+
    '<div class="tourZoom">'+tools+'</div></div>'+
    '<div class="tourInfo"><div class="tourSearch">'+button('search','search','','Cerca via o luogo')+
-    '<div class="tourScroll"></div></div>'+
+    '<div class="tourScroll">'+button('browse','compass','Luoghi')+'</div></div>'+
     '<div class="tourLookup" hidden><label>'+icon('search')+'<input autocomplete="off" type="search" placeholder="Via, luogo o persona" aria-label="Via o luogo" maxlength="64"></label>'+
-    button('cancel','close','','Chiudi ricerca')+'<div class="tourResults"></div></div>'+
+    button('cancel','left','','Torna alla mappa')+
+    '<div class="tourFilters" hidden><select aria-label="Tipo di luogo"><option value="">Tutti i luoghi</option>'+
+    categories.map(label=>'<option>'+label+'</option>').join('')+'</select><small>Dal centro mappa</small></div>'+
+    '<div class="tourResults"></div></div>'+
     '<div class="tourStreet">'+icon('pin')+'<span aria-live="polite"></span>'+button('timed','clock','','Cronometra il tragitto')+button('flip','swap','','Inverti direzione')+'</div>'+
     tourToggles()+'<div class="trackInfo" hidden></div><div class="tourActions"></div></div>'
   this.canvas=root.querySelector('#atlas')
@@ -72,6 +76,7 @@ export class TourMap{
   }
   const input=root.querySelector('input')
   input.oninput=()=>this.search(input.value)
+  root.querySelector('select').onchange=()=>this.search(input.value)
   input.onkeydown=e=>{
    if(e.key==='Escape'){e.stopPropagation();this.lookup(false)}
    if(e.key==='Enter'){e.preventDefault();root.querySelector('[data-tour=match]')?.click()}
@@ -84,18 +89,29 @@ export class TourMap{
   }
   this.render();this.resize()
  }
- lookup(visible){
+ lookup(visible,browse=false){
   const root=this.root,field=root.querySelector('input')
   root.querySelector('.tourLookup').hidden=!visible
   root.querySelector('.tourSearch').hidden=visible
   root.classList.toggle('searching',visible)
-  if(visible){field.value='';this.search('');field.focus({preventScroll:true})}
+  if(visible){
+   this.browse=browse
+   root.querySelector('select').value=''
+   field.value='';this.search('')
+   if(!browse)field.focus({preventScroll:true})
+  }
   else field.blur()
  }
  search(query){
-  const list=this.root.querySelector('.tourResults')
   const s=query.toLowerCase().trim()
-  const reference=this.live?this.ride:this.pin
+  const browse=this.browse&&!s
+  this.root.querySelector('.tourFilters').hidden=!browse
+  const reference=browse?this.view:this.live?this.ride:this.pin
+  if(browse){
+   const places=nearbyPlaces(reference,this.root.querySelector('select').value)
+   this.showResults(places,reference,'')
+   return
+  }
   const contacts=this.config.tourPeople?INCONTRI.filter(p=>(p.nome+' '+p.luogo).toLowerCase().includes(s))
    .map(p=>({name:p.nome,pin:roadPin(this.net,p.x,p.z),post:p})):[]
   const entries=this.sights.filter(p=>p.name.toLowerCase().includes(s))
@@ -105,17 +121,21 @@ export class TourMap{
    entries.push(...addressMatches(this.net,s),...streetMatches(this.streets,s,8))
   }
   if(!s){
-   entries.push(...contacts)
-   entries.sort((a,b)=>dist(reference,a.pin)-dist(reference,b.pin))
+   entries.push(...contacts,...nearbyPlaces(reference).slice(0,12))
+   entries.sort((a,b)=>dist(reference,a.pin||a)-dist(reference,b.pin||b))
   }else entries.push(...contacts)
+  this.showResults(entries,reference,s)
+ }
+ showResults(entries,reference,s){
+  const list=this.root.querySelector('.tourResults')
   this.results=entries
   list.replaceChildren();list.scrollTop=0
-  if(!entries.length)list.textContent=s.length<2?'Scrivi almeno due lettere':'Nessuna via trovata'
+  if(!entries.length)list.textContent=s.length<2?'Scrivi almeno due lettere':'Nessun risultato'
   for(const [i,p] of entries.entries()){
    const b=document.createElement('button')
    b.innerHTML=icon(p.post?'chat':p.words?'pin':'picture')+'<span></span><small></small>'
    b.querySelector('span').textContent=p.name
-   b.querySelector('small').textContent=metric(dist(reference,p.pin))
+   b.querySelector('small').textContent=metric(dist(reference,p.pin||p))
    b.dataset.tour='match';b.dataset.id=i
    list.appendChild(b)
   }
@@ -237,8 +257,9 @@ export class TourMap{
    const [x,z]=labels[i][1]
    this.select(roadPin(this.net,x,z),.89)
   }else if(a==='match'){
-   const p=this.results[i];this.lookup(false);this.select(p.pin,1.56,p.post)
+   const p=this.results[i];this.lookup(false);this.select(p.pin||approachPin(this.net,p),1.56,p.post)
   }else if(a==='flip')this.select(flipPin(this.pin),0,this.post)
+  else if(a==='browse')this.lookup(true,true)
   else if(a==='search'||a==='cancel')this.lookup(a==='search')
   else if(a==='plus'||a==='minus')this.zoom(a==='plus'?1.72:1/1.72)
   else if(a==='centre'){

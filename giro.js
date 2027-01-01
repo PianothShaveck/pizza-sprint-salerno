@@ -32,7 +32,10 @@ export function pinOn(e,s,distance=0){
   name:e.r[0]||e.b.out.find(f=>f.r[0])?.r[0]||e.a.inc.find(f=>f.r[0])?.r[0]||'Salerno'}
 }
 export function flipPin(pin){
- return pin?.e.rev?pinOn(pin.e.rev,pin.e.l-pin.s,pin.distance):pin
+ if(!pin?.e.rev)return pin
+ const reversed=pinOn(pin.e.rev,pin.e.l-pin.s,pin.distance)
+ if(pin.view)Object.assign(reversed,{name:pin.name,view:pin.view})
+ return reversed
 }
 
 export function validPin(net,pin){
@@ -64,16 +67,35 @@ export function tourWaypoint(net,{e,s}){
 function normal(s){
  return s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()
 }
-// Only the search box knows these names. Keep the map and album uncluttered.
-const scenery=addresses.map(([,name,x,z,reverse,aliases,tx,tz,rise])=>({
- name,x,z,reverse,words:normal(name+' '+aliases),view:{x:tx,z:tz,rise}
+// Keep landmarks off the road HUD. The catalogue is ordered around the
+// centre of the map, so panning works before a rider has chosen a start.
+const themes=[
+ ['Storia',/^(Palazzo|Acquedotto|Torre |San Pietro|Complesso|Ave Gratia|Villa Carrara|Fornace|Trincerone)/],
+ ['Parchi',/^(Parco |Giardino )/],
+ ['Locali',/^(Bar |Pasticceria|Vicolo|McDonald|Burger King|Grand Hotel|Novotel)/],
+ ['Cultura',/^(Museo|Archivio|Teatro|Sala Pasolini|Fondazione|Biblioteca|Conservatorio|Auditorium|The Space)/],
+ ['Sport',/^(Stadio |Pala(Silvestri|Tulimieri)|Piscina)/],
+ ['Scuole',/^(Liceo|Istituto|Scuola|Alberghiero)/],
+ ['Chiese',/^(Chiesa|Santa Maria|Cuore Immacolato)/],
+ ['Stazioni',/^(Metro |Stazione )/],
+ ['Commercio',/^(La Fabbrica|Galleria |Lidl|Le Cotoniere|Leroy|Siniscalchi|Pastificio|Irno Center)/]
+]
+export const categories=[...themes.map(([label])=>label),'Servizi']
+const scenery=addresses.map(([,name,x,z,reverse,aliases,tx,tz,rise,eye])=>({
+ name,x,z,reverse,words:normal(name+' '+aliases),view:{x:tx,z:tz,rise,eye},
+ category:themes.find(([,pattern])=>pattern.test(name))?.[0]||'Servizi'
 }))
+export function nearbyPlaces(centre,category=''){
+ const d=p=>(centre.x-p.x)**2+(centre.z-p.z)**2
+ return scenery.filter(p=>!category||p.category===category).sort((a,b)=>d(a)-d(b))
+}
+export function approachPin(net,{name,x,z,reverse,view}){
+ const approach=roadPin(net,x,z)
+ const pin=reverse?flipPin(approach):approach
+ return {...pin,name,view}
+}
 export function addressMatches(net,s){
- return streetMatches(scenery,s,8).map(({name,x,z,reverse,words,view})=>{
-  const approach=roadPin(net,x,z)
-  const pin=reverse?flipPin(approach):approach
-  return {name,words,pin:{...pin,name,view}}
- })
+ return streetMatches(scenery,s,8).map(p=>({...p,pin:approachPin(net,p)}))
 }
 export function streetIndex(net){
  const roads=new Map()
@@ -108,7 +130,10 @@ export function streetMatches(index,s,limit=5){
  for(const entry of index){
   const t=entry.words
   if(!words.every(w=>t.includes(w)))continue
-  const rank=t===text?0:t.endsWith(' '+text)?1:t.startsWith(text)?2:t.includes(' '+text)?3:4
+  const title=normal(entry.name)
+  const rank=title===text?0:title.startsWith(text+' ')?1:title.endsWith(' '+text)?2:
+   title.includes(' '+text+' ')?3:title.startsWith(text)?4:title.includes(text)?5:
+   t.endsWith(' '+text)||t.includes(' '+text+' ')?6:t.includes(' '+text)?7:8
   results.push({entry,rank})
  }
  return results.sort((a,b)=>a.rank-b.rank).slice(0,limit).map(r=>r.entry)

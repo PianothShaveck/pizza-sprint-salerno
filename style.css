@@ -164,7 +164,7 @@ h1{font:1.95rem/1.15 Race;letter-spacing:-.025em;margin:0}p{margin:8px 0 12px;li
 }
 #parking{position:absolute;inset:auto 0 var(--bottom);display:flex;justify-content:center;padding:0 12px;animation:decision .24s ease-out}
 @keyframes decision{from{transform:translateY(25px);opacity:0}}
-#hud.meet #radar,#hud.meet #nav,#hud.meet #keys,#hud.meet #speed,#hud.meet #flash,#hud.meet #right button:not([data-act=pause]),#hud.drop #speed,#hud.drop #flash,#hud.drop #steer,#hud.drop #brake,#hud.drop.last #keys{display:none}
+#hud.meet #radar,#hud.meet #nav,#hud.meet #keys,#hud.meet #speed,#hud.meet #flash,#hud.meet #right button:not([data-act=pause]),#hud.drop #speed,#hud.drop #flash,#hud.drop #steer,#hud.drop #brake{display:none}
 .bargain{background:linear-gradient(145deg,#193a5a,#0b213de8);border:1.5px solid #ffffff83;box-shadow:0 8px 26px #0e1e3e55;border-radius:22px;padding:12px;width:min(363px,100%);text-align:center}
 .bargain small{font-size:.77rem;letter-spacing:.09em;text-transform:uppercase;color:#ffda62}
 #line{font:1.45rem/1.15 Race;letter-spacing:-.02em;margin:4px 0 11px}
@@ -215,6 +215,8 @@ h1{font:1.95rem/1.15 Race;letter-spacing:-.025em;margin:0}p{margin:8px 0 12px;li
 #speed.warn strong,#hud #speed.warn #speedbar{color:#ffae82;stroke:#ff8157}
 #nav.braking{background:#8c3022f7;border-color:#ff9761}
 #nav.braking #routeArrow{color:#ffdb78}
+#nav.onTarget{background:#0d4643f5;border-color:#76ffb5}
+#nav.onTarget #routeArrow{color:#76ffb5}
 #card .coins{color:#ffdc58;font:1.47rem Bar}
 #card .upgrade{min-height:74px;padding:12px 10px;display:grid;grid-template-columns:32px 1fr auto;gap:10px;line-height:1.05;background:#ffffff0b}
 #card .upgrade:not([disabled]){background:#2b5765;border-color:#50ccbd96}
@@ -368,7 +370,7 @@ h1{font:1.95rem/1.15 Race;letter-spacing:-.025em;margin:0}p{margin:8px 0 12px;li
 #pedals #brake svg{color:#7b211f;width:70%;height:auto}
 #flash.parking{background:#0964b5;border-color:#abdcff}
 #kick{background:#102641e6;border:1px solid #fff9;border-radius:20px;padding:5px 10px}
-#hud.drop:not(.last) #gas::before{content:'»';position:absolute;top:-30px;font:1.55rem Race;text-shadow:0 2px 6px #0e2842;transform:rotate(-90deg)}
+#hud.drop #gas::before{content:'»';position:absolute;top:-30px;font:1.55rem Race;text-shadow:0 2px 6px #0e2842;transform:rotate(-90deg)}
 #gas{position:relative}
 .homeTools{position:absolute;left:var(--edge);top:var(--top);display:flex;align-items:center;gap:8px}
 .homeTools #shop{position:relative;inset:auto}
@@ -462,7 +464,6 @@ h1{font:1.95rem/1.15 Race;letter-spacing:-.025em;margin:0}p{margin:8px 0 12px;li
 #hud:has(#coach:not([hidden])) #flash{display:none}
 #hud.drop #gain{display:block;cursor:pointer;pointer-events:auto}
 #hud.drop #gain:active{transform:translateX(-50%) scale(.97)}
-#hud.drop.last #gain:after{content:"››";margin-left:7px;position:absolute;top:3px;right:5px;font:1rem Bar}
 #hud.drop #gain{padding-inline:19px}
 @media (orientation:portrait){
  #flash:empty{display:none}
@@ -526,7 +527,7 @@ h1{font:1.95rem/1.15 Race;letter-spacing:-.025em;margin:0}p{margin:8px 0 12px;li
 }
 #hud.drop #gas{height:45px;width:45px;border-radius:50%;border:1px solid #fff9;background:var(--glass);box-shadow:none;animation:none}
 #hud.drop #gas i{display:none}
-#hud.drop:not(.last) #gas::before{position:static;transform:none;color:var(--yellow)}
+#hud.drop #gas::before{position:static;transform:none;color:var(--yellow)}
 .decide em.cooler{color:#ffb39e}
 .decide em{font-size:clamp(.83rem,3.8vw,1rem)}
 #hud.drop #gain{max-width:96vw}
@@ -609,3 +610,117 @@ h1{font:1.95rem/1.15 Race;letter-spacing:-.025em;margin:0}p{margin:8px 0 12px;li
 #pedals #brake.loaded,#pedals #gas.kickReady{outline:3px solid var(--aqua);outline-offset:2px;box-shadow:0 0 17px #42fadaaa}
 #pedals #gas.kickReady i{background:none;display:grid;place-items:center}
 #pedals #gas.kickReady i::before{content:'↑';font:bold 2rem/1 sans-serif;color:#522a07}
+
+/* Short portrait screens still need a separate navigation row. */
+@media(max-height:550px) and (max-width:519px), (max-height:550px) and (max-aspect-ratio:117/100){
+ #radar{width:min(24vw,95px)}
+ #nav,#request{left:54%;max-width:47vw}
+ #nav{top:calc(var(--top) + 52px)}
+ #request{top:calc(var(--top) + 108px)}
+ #routeArrow svg{width:24px;height:24px}
+}
+@media(min-aspect-ratio:117/100) and (min-width:520px){
+ #hud{--guide-x:calc(var(--edge) + clamp(132px,24vh + 9px,145px))}
+}
+
+/* Sign-painted menu headers, with a ceramic border and a checkered
+   alternative in the workshop. The pattern is confined to the title. */
+#card:is(.garage,.settingsCard,.resultsCard,.tour,.mapcard) .title{
+ position:relative;isolation:isolate
+}
+#card:is(.garage,.settingsCard,.resultsCard,.tour,.mapcard) h1{
+ color:#fff5d5;text-shadow:0 2px #c34a31,0 4px #0e233e
+}
+#card:is(.garage,.settingsCard,.resultsCard,.tour,.mapcard) .title:after{
+ content:'';order:1;height:16px;flex:1;margin-inline:4px;
+ background:conic-gradient(from 45deg at center,#ffd05b 25%,#087e90 0 50%,#ffedcd 0 75%,#087e90 0) 0 0/16px 16px;
+ mask-image:linear-gradient(to right,#0000,#000 24px,#000 calc(100% - 24px),#0000)
+}
+#card .title .disc{order:2;min-width:42px;min-height:42px}
+#card:is(.garage,.resultsCard) .title:after{
+ background:repeating-conic-gradient(#ffebce 0 25%,#102946 0 50%) 0 0/16px 16px;
+ transform:skewX(-19deg)
+}
+#card.settingsCard{padding:14px 15px 8px;background:linear-gradient(145deg,#194967,#0c233f 75%)}
+#card.settingsCard .title{margin:0 1px 12px}
+.settingGroup{border:1px solid #fff3;border-radius:17px;background:#0d243c99;padding-inline:11px;margin-bottom:9px}
+.settingGroup .row{background:none;border:none;border-radius:0;padding:5px 0;margin:0;gap:11px;min-height:46px;font-size:.95rem;line-height:1.04}
+.settingGroup .row+.row{border-top:1px solid #d5f7ff24}
+.settingGroup .row>svg:first-child{color:#8ce4e7}
+.settingGroup .row>svg:last-child{width:16px;color:#ffdb78}
+.settingGroup .row b{font:1.08rem Bar;display:flex;align-items:center;gap:4px}
+.settingGroup .row b svg{width:17px}
+.toggle{width:39px;height:23px;border-radius:15px;background:#254159;box-shadow:inset 0 0 0 1px #91adc6;padding:3px}
+.toggle:before{content:'';display:block;width:17px;height:17px;border-radius:50%;background:#c9ddeb;box-shadow:0 2px 3px #08213780}
+[aria-pressed=true] .toggle{background:#45f1da;box-shadow:none}
+[aria-pressed=true] .toggle:before{transform:translateX(16px);background:#0e3245}
+.settingsCard .settingFoot{display:flex;align-items:center;justify-content:space-evenly;gap:6px;color:#d6e5f1}
+.settingFoot button{min-height:44px;font-size:.81rem}
+.settingsCard [data-act=offline] svg:last-child{width:16px}
+.settingsCard [data-act=offline]{font-size:.91rem}
+#card.settingsCard .row:active{background:#24727b66;transform:none}
+@media(min-aspect-ratio:117/100) and (min-width:630px){
+ #card.settingsCard{width:min(740px,100%)}
+ .settingsCard #body{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 10px}
+ .settingGroup{margin:0}
+ .settingGroup:first-child{grid-row:span 2}
+ .settingsCard [data-act=offline]{margin:0}
+}
+#home .homeTools button{gap:5px;width:auto;padding-inline:11px}
+#home .homeTools button b{display:block;font:1.06rem/1 Bar}
+#home .homeTools svg{height:20px;width:20px}
+#home .homeTools [data-act=album] svg{color:var(--aqua)}
+@media(max-width:465px){
+ #home .homeTools{gap:5px}
+ #home .homeTools button{flex-direction:column;border-radius:16px;gap:2px;min-width:clamp(54px,16vw,65px);padding:4px 5px;height:49px}
+ #home .homeTools button b{font-size:.88rem}
+}
+.nextShift{padding-inline-end:12px;display:flex;align-items:center;gap:6px;margin:6px 3px;color:#c5d6e8;font-size:clamp(.72rem,3vw,.87rem)}
+.nextShift svg{width:16px;height:16px;color:#ffd675}
+.nextShift b{margin-left:auto;white-space:nowrap}
+
+.garage .switches{gap:5px;font-size:clamp(.8rem,3.8vw,1rem)}
+.garage .switches button{padding-inline:3px}
+.garage .switches [data-act=tests]:not(.selected){color:var(--yellow)}
+.proTabs,.project div{display:flex;align-items:center;gap:6px}
+.proTabs button{flex:1;display:grid;place-items:center;gap:2px;color:#c6d9e9;font-size:.81rem;min-height:50px;border-bottom:3px solid #ffffff1a}
+.proTabs button[aria-pressed=true]{color:var(--yellow);border-color:currentColor}
+.proTabs svg{width:24px;height:24px}
+.project{background:#071d34;border-radius:14px;padding:8px 11px 12px;margin:9px 0 7px}
+.project strong{font:1.26rem Bar;flex:1}
+.project b,.course .grade1{color:var(--aqua)}
+.project b{font-size:.84rem;white-space:nowrap}
+.project span,.proBonus{font-size:.86rem;color:#d9e5ee}
+.project button{display:flex;align-items:center;gap:4px;padding:6px 9px;min-height:44px;background:var(--yellow);color:#08223a;border-radius:11px}
+.project button:disabled{background:#253e55;color:#ccd5da;opacity:1}
+.project button svg{width:16px;height:16px}
+.row.course{padding:7px 10px;gap:9px;margin:4px 0}
+.course b{color:#92acc3;letter-spacing:1px}
+.course .grade2{color:var(--yellow)}
+.course svg:last-child{width:16px}
+.proBonus{text-align:center}
+@media(max-width:360px){.project{padding-inline:7px}.project strong{font-size:1.11rem}.project button{font-size:.82rem;padding-inline:5px}.proTabs{gap:2px}}
+
+.garage .course small{display:block;color:#a8c6df;font-size:.81rem}
+.garage .course span{line-height:1.16}
+.garage .course{margin:3px 0}
+.garage .project b{white-space:nowrap}
+@media(min-aspect-ratio:117/100) and (min-width:640px){
+ #card.garage .row.course{width:calc(50% - 5px);display:inline-flex;margin-inline-end:4px;vertical-align:middle}
+ .garage .project{display:flex;align-items:center;gap:12px}
+ .project div{flex:1}
+ .project span{width:47%}
+}
+#time #raceClock.overGold b,#time #raceClock.overGold svg{color:#ffcb6b}
+
+#time.roadTest #elapsed{font-size:.84rem;white-space:nowrap}
+@media(max-width:375px){#time.roadTest #raceClock svg{display:none}#time.roadTest #elapsed{font-size:.76rem}}
+@media(min-aspect-ratio:117/100) and (max-height:465px){
+ #card.garage:has(.proTabs) .garageBar{justify-content:flex-end;padding:0 6px 3px;font-size:1.04rem}
+ #card.garage:has(.proTabs) .garageBar>:not(:last-child){display:none}
+ .garage:has(.proTabs) .switches{margin:0 0 3px}
+ .garage .proTabs button{display:flex;align-items:center;justify-content:center;gap:4px;min-height:44px}
+ .garage .proTabs svg{width:17px}
+ .garage .project{padding:3px 8px;margin:4px 0}
+ .garage .project span{font-size:.76rem}
+}

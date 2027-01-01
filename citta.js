@@ -1,3 +1,4 @@
+import {piers} from './complessi.js'
 import {trincerone,avenueGround} from './trincerone.js'
 import {stationWall} from './vernieri.js'
 import * as T from './three.module.js'
@@ -214,6 +215,12 @@ export class City{
    let t=this.cell(F(x/tile),F(z/tile)),[d]=nearWay(x,z,t.roads);
    if(d<.42||(x>-623&&x<-602&&z>-897&&z<-885&&type!==5)||t.shadows.some(o=>atLine(x,z,o[2])[0]<.8))return;
    let item=[x,z,a,type,side,seed()*4e5|0];
+   // Keep the entrances visible from the street.
+   if((type<=1||type===8)&&(
+    (x>-1090&&x< -1051&&z< -901&&z> -927)||
+    (x>842&&x<876&&z> -1109&&z< -1062)||
+    (x>1211&&x<1268&&z> -940&&z< -902)||
+    (x>1268&&x<1310&&z> -1760&&z< -1723)))return
    if(x>151&&x<202&&z> -1288&&z< -1248&&z-.5*x> -1359)return
    if(x>81&&x<560&&abs(z-.5*x+1362.1)<9)return
    if(x>2783&&x<2796&&z>-481&&z< -457)return
@@ -538,6 +545,17 @@ export class City{
   if(job&&performance.now()>=job.until)yield;
   for(let [i,p] of t.areas){linea(p,c);c.fillStyle=['','#82b964','#ffda9d','#55b2cd','#c4b8ac'][i];c.fill()}
   gardenWater(c,x,z);
+  if(x+tile>1300&&x<1420&&z+tile> -1800&&z< -1720){
+   c.save()
+   linea([1304,-1759,1316,-1778,1329,-1769,1398,-1797,1418,-1740,1407,-1723,1308,-1734],c)
+   c.fillStyle='#85b963';c.fill();c.clip()
+   c.strokeStyle='#e2c289';c.lineWidth=3.5
+   c.beginPath();c.arc(1327,-1757,8,0,Math.PI*2);c.stroke()
+   c.beginPath();c.moveTo(1301,-1754);c.lineTo(1320,-1757)
+   c.moveTo(1335,-1757);c.lineTo(1397,-1764)
+   c.moveTo(1327,-1749);c.lineTo(1327,-1743);c.lineTo(1354,-1743);c.lineTo(1354,-1759);c.stroke()
+   c.restore()
+  }
   if(t.i===1&&t.j===-10){
    linea([155,-1274,166,-1274,197,-1256,198,-1249,174,-1246,155,-1261],c)
    c.fillStyle='#cec1ac';c.fill()
@@ -1117,6 +1135,8 @@ export class City{
    }
   }
   for(const [id,,a] of cell.shadows)if(!skip.has(id))clip(a)
+  if(px>369&&px<508&&pz>-1255&&pz< -1025)for(const [x,z] of piers)
+   clip([x-1,z-1,x+1,z-1,x+1,z+1,x-1,z+1])
   if(px>149&&px<206&&pz> -1278&&pz< -1243)clip(stationWall)
   if(px>-657&&px< -580&&pz< -1290&&pz> -1350)clip(rampBoundary)
   for(const part of cell.rail)if(!part.span)clip(part.polygon)
