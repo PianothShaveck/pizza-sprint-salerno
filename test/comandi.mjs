@@ -265,3 +265,27 @@ for(const mirror of [false,true])for(const width of [94,115,137]){
   assert.equal(last,1)
  }
 }
+
+
+// On the combined pad there is no seam between steering buttons.
+// Test both hands, a drag through the brake strip, then a direct stop.
+for(const left of [true,false])for(const w of [104,140]){
+ const single=new Controls(),x=left?12:235
+ const bounds={single:true,left:x,width:w,bottom:189}
+ single.down(1,'gas',x+w/2,80,bounds,left)
+ for(const dir of [-1,1]){
+  single.move(1,null,x+w/2+dir*56,true,82)
+  assert.equal(single.read().drag,dir)
+  single.move(1,'brake',x+w/2+dir*39,true,142)
+  assert(single.read().brake&&!single.read().gas&&single.read().drag*dir>.3)
+  single.move(1,'gas',x+w/2,true,80)
+  assert(single.read().gas&&!single.read().brake&&!single.read().drag)
+ }
+ single.up(1,true)
+ single.down(1,'brake',x+w/2,158,bounds,left)
+ single.move(1,'brake',x+w/2+31,true,154)
+ assert(single.read().brake&&!single.read().gas&&single.read().drag>0)
+ single.move(1,'gas',x+w/2,true,88)
+ assert(single.read().gas&&!single.read().brake&&!single.read().drag)
+ single.up(1)
+}

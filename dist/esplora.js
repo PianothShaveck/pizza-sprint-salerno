@@ -147,7 +147,8 @@ export class TourMap{
   root.querySelector('.tourStreet span').textContent=this.post?.nome||name
   root.querySelector('[data-tour=flip]').hidden=!pin?.e.rev||!!this.replay||this.timed
   const timer=root.querySelector('[data-tour=timed]')
-  timer.hidden=!live||!pin||dist(r,pin)<80||!!this.replay
+  const canRace=live&&pin&&dist(r,pin)>=80
+  timer.hidden=!canRace||!!this.replay||this.timed
   timer.setAttribute('aria-pressed',String(this.timed))
   const actions=root.querySelector('.tourActions')
   const info=root.querySelector('.trackInfo')
@@ -158,6 +159,9 @@ export class TourMap{
    root.querySelector('.tourStreet span').textContent=start.name===pin.name?
     pin.name+' · '+metric(dist(start,pin)):start.name+' → '+pin.name
    actions.innerHTML=button('cancelRun',null,'Indietro')+button('race','clock',clock(this.replay.time))
+  }else if(this.timed&&!canRace){
+   root.querySelector('.tourStreet span').textContent=pin?'Più lontano · Minimo 80 m':'Scegli l’arrivo · Minimo 80 m'
+   actions.innerHTML=button('timed',null,'Annulla')+button('resume','play','Riprendi')
   }else if(this.timed){
    root.querySelector('.tourStreet span').textContent='Da qui · '+(this.post?.nome||pin.name)
    actions.innerHTML=button('timed',null,'Annulla')+button('race','clock','Avvia crono')
@@ -167,7 +171,7 @@ export class TourMap{
    actions.innerHTML=button('waypoint','gps','Tappa GPS')+button('jump','teleport','Teletrasporto')
    actions.querySelector('[data-tour=waypoint]').disabled=dist(r,pin)<14
   }else{
-   actions.innerHTML=(r.waypoint?button('remove','close','Tappa')+button('guide',null,'GPS'):'')+button('resume','play','Riprendi')
+   actions.innerHTML=(r.waypoint?button('remove','close','Tappa')+button('guide',null,'GPS'):button('timed','clock','Cronometro'))+button('resume','play','Riprendi')
    updateToggles(root,this.config)
   }
  }
@@ -228,7 +232,7 @@ export class TourMap{
   if(this.pin)drawSpot(c,this.pin)
  }
  select(pin,scale,post=null){
-  this.post=post;this.timed=false;this.replay=null
+  this.post=post;this.replay=null
   this.pin=pin
   if(scale)this.view={x:pin.x,z:pin.z,scale}
   this.render();this.resize()

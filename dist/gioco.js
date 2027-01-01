@@ -489,9 +489,9 @@ function row(act,label,i,x=''){return '<button class="row" data-act="'+act+'">'+
 const mapTag='<canvas id="atlas"></canvas>';
 function controlsHelp(touch){
  const sections=[
-  ['wheel','Due pollici',[
+  [config.oneHand?'gesture':'wheel',config.oneHand?'Una mano':'Due pollici',[
    ['straight','Gas', config.oneHand?'Sul giallo sterza ↔ e frena ↓. Puoi anche toccare il rosso.':'Tieni il giallo. Scorri sul rosso per frenare.'],
-   ['left','Sterzo', 'Tocca per schivare, tieni per girare. Scorri fra le frecce per dosare.'],
+   [config.oneHand?'gesture':'left','Sterzo', config.oneHand?'Sul giallo scorri di lato e torna al centro. Più ti allontani, più sterzi.':'Tocca per schivare, tieni per girare. Scorri fra le frecce per dosare.'],
    ['bolt','Turbo', 'Scorri in su sul gas o tocca il fulmine. Frena per interromperlo.'],
    ['cam','Visuale','Trascina il paesaggio per guardarti intorno. Cambia altezza in Opzioni.']
   ]],
@@ -549,8 +549,8 @@ function settingsPanel(){
  const change=(act,label,art,value)=>row(act,label,art,'<b>'+value+icon('swap')+'</b>')
  return '<div class="settingGroup">'+
   toggle('leftHand','Gas a sinistra','swap',config.leftHand)+
-  toggle('bigKeys','Tasti grandi','wheel',config.bigKeys)+
-  toggle('oneHand','Sul gas ↔ sterza · ↓ frena','left',config.oneHand)+
+  toggle('bigKeys','Tasti grandi','enlarge',config.bigKeys)+
+  toggle('oneHand','Una mano · ↔ sterza ↓ frena','gesture',config.oneHand)+
   toggle('assist','Stabilizza lo sterzo','wheel',config.assist)+
   row('help','Comandi','help',icon('right'))+'</div>'+
   '<div class="settingGroup">'+
@@ -560,7 +560,7 @@ function settingsPanel(){
   '<div class="settingGroup">'+toggle('audioSetting','Audio',config.sound?'sound':'mute',config.sound)+
   toggle('music','Musica','music',config.music)+'</div>'+
   (offlineLabel()?row('offline',offlineLabel(),'box',icon('right')):'')+
-  '<div class="settingFoot">'+(config.school<9?'<button data-act="skip">Termina tutorial</button>':'')+
+  '<div class="settingFoot">'+(config.school<9?'<button data-act="skip">Termina tutorial</button>':state==='home'?'<button data-act="learn">Ripeti tutorial</button>':'')+
   '<button data-act="about">Mappa e crediti</button></div>'
 }
 function openPanel(mode){
@@ -626,7 +626,7 @@ function openPanel(mode){
   content=settingsPanel()
  }else if(mode==='help'){
   title.textContent='Comandi';
-  content=(state==='home'?row('learn','Ripeti il tutorial','play'):'')+controlsHelp(phone)
+  content=controlsHelp(phone)
  }else if(mode==='about'){
   title.textContent='Mappa e crediti';
   content='<div class="about">© <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Dati del 29 dicembre 2026 via Geofabrik. <a download href="salerno.json">Mappa adattata</a> distribuita con licenza <a target="_blank" rel="noopener" href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>.<p>Il gioco segue la rete percorribile del comune di Salerno. Edifici, traffico e percorsi sono adattati al gioco. Ordini, clienti e incontri coi parcheggiatori sono di fantasia. Le pizzerie sono punti sulla mappa e non sono affiliate al gioco. Non usare per la navigazione.</p>Rilievo ricampionato e filtrato da Tarquini S., I. Isola, M. Favalli, A. Battistini, G. Dotta (2023). <a target="_blank" rel="noopener" href="https://doi.org/10.13127/tinitaly/1.1">TINITALY 1.1</a>, INGV. <a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.<p><a target="_blank" href="./three-LICENSE.txt">Three.js</a> · '+['Lobster','Racing Sans One','Barlow Condensed','Nunito Sans'].map(n=>'<a target="_blank" href="./'+n.replaceAll(' ','-').toLowerCase()+'-LICENSE.txt">'+n+'</a>').join(' · ')+'</p></div>'
@@ -1044,7 +1044,9 @@ for(const button of keyCaps){
   }
   e.preventDefault();audio.enable();
   button.setPointerCapture(e.pointerId);
-  pad.down(e.pointerId,key,e.clientX,e.clientY,button.parentElement.getBoundingClientRect(),config.leftHand);button.classList.add('pressed')
+  const rect=button.parentElement.getBoundingClientRect()
+  const bounds=config.oneHand?{single:true,left:rect.left,width:rect.width,bottom:rect.bottom}:rect
+  pad.down(e.pointerId,key,e.clientX,e.clientY,bounds,config.leftHand);button.classList.add('pressed')
  };
  button.onpointermove=e=>{
   if(!pad.fingers.has(e.pointerId))return;
@@ -1128,7 +1130,15 @@ function lesson(id){
  if(id){prompt='';setText($('#flash'),'')}
  if(!id)return;
  let [selector,touch,keys]=lessons[id];
- if(config.oneHand&&(id==='go'||id==='free'))touch='↔ Sterza · ↓ Frena';
+ if(config.oneHand){
+  if(id==='go'||id==='free')touch='↔ Sterza · ↓ Frena'
+  if(selector.includes('#left')||selector.includes('#rightKey')){
+   selector='#gas'
+   touch=touch.replace('Tocca','Scorri').replace('Tieni','Scorri').replace(' o tieni in curva',' sul gas')
+  }
+  if(id==='brake')touch='↓ Frena ora'
+  if(id==='turbo'){selector='#gas';touch='↑ Turbo sul gas'}
+ }
  $('#lesson').textContent=phone?touch:keys;
  for(let el of all(selector))el.classList.add('teach')
 }
@@ -1300,7 +1310,7 @@ function hud(t,brakeHeld){
   const b=r.bay;
   const offset=b?(b.z-preview.z)*b.dx-(b.x-preview.x)*b.dz:0;
   const direction=b&&Math.abs(offset)>b.width&&Math.cos(r.heading-b.dir)>.94?(offset>0?'P a destra':'P a sinistra'):'Fuori dalla P';
-  road=preview.bay?preview.ideal?'P gratis':'P · Fuori centro':preview.hit&&b?direction:preview.ideal&&precise?'Centro ✓':preview.distance<1?'Zona di stop':'Freno ≈ '+metric(preview.distance)
+  road=preview.bay?preview.ideal?'P gratis':'P · Fuori centro':preview.hit&&b?direction:preview.ideal&&precise?'Centro ✓':preview.distance<1?'Zona di stop':preview.hit?'Stop in zona':'Frenata '+metric(preview.distance)
  }
  setText($('#road'),braking?'≈ '+speedAdvice+' km/h':road);
  $('#nav').classList.toggle('onTarget',!!onTarget);
