@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {Ride,streets,field,rng,zones,wrap,clamp,HANDOFF,STOP_RADIUS} from '../dist/corsa.js'
-import {newOrder,objective,parking,receipt,HOT_QUALITY,HOT_BONUS} from '../dist/ordini.js'
+import {newOrder,objective,parking,receipt,paidNow,HOT_QUALITY,HOT_BONUS} from '../dist/ordini.js'
 import {Driver,drive,load} from './driver.mjs'
 import {itinerary} from '../dist/itinerari.js'
 
@@ -238,3 +238,12 @@ assert.equal(r.objective,null)
 assert.equal(r.jobsWon,0)
 assert(!r.deliver())
 console.log('7 obiettivi, 7 quartieri, mance, anteprime parcheggio, arrivo tardivo e rivincita OK')
+
+// A 50 cent driving bonus and 25 cents held from the previous stop.
+// The amount on the parking button becomes the immediately credited sum.
+for(const [boxes,done,now] of [[1,1,440],[1,2,515],[2,1,515]]){
+ const bill={cash:440,net:490,boxes}
+ const r={done,pending:25}
+ assert.equal(paidNow(r,bill),now)
+ assert.equal(r.pending+bill.net-now,now===440?75:0)
+}

@@ -8,7 +8,7 @@ import {validPin,tourWaypoint} from './giro.js';
 import {prepareLine,rideLine} from './slalom.js';
 import {loadStack,strain,PREMIUM} from './maxi.js';
 import {deliveryLimit,impactDelay} from './tempi.js';
-import {newOrder,objective,quality,receipt,parking,HANDOFF,STOP_RADIUS} from './ordini.js';
+import {newOrder,objective,quality,receipt,paidNow,parking,HANDOFF,STOP_RADIUS} from './ordini.js';
 import {creditSkill,dropSkill,turboSeconds,impactScale} from './specialita.js';
 import {twoDoors,doubleJob} from './doppia.js';
 import {parkingBay,inBay} from './sosta.js';
@@ -1321,10 +1321,9 @@ export class Ride{
    if(bill.hot)this.bundle.hot++
   }
   if(bill.extra)this.jobsWon++;
+  this.payout=paidNow(this,bill);
+  this.pending+=bill.net-this.payout;
   this.pts+=bill.quality*bill.boxes;this.done+=bill.boxes;this.hold=HANDOFF;
-  this.pending+=bill.net-bill.cash;
-  this.payout=bill.cash;
-  if(this.done===3){this.payout+=this.pending;this.pending=0}
   const skill=dropSkill(this);if(skill)bill.skill=skill;
   this.emit('drop',bill);return true
  }

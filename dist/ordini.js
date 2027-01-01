@@ -185,6 +185,12 @@ export function receipt(r,fee=0,delay=0){
  return {boxes,fare,tip,extra,hot,weather,fee,net,cash,delay,bonus,quality:grade}
 }
 
+// Compare the two parking options on exactly the same basis as the
+// handoff. Only the last stop releases outstanding shift rewards.
+export function paidNow(r,bill){
+ return r.done+bill.boxes===3?bill.net+r.pending:bill.cash
+}
+
 // Use the district and the visit, independent of the run's gameplay RNG.
 function attendantLine(r,id,report,metres){
  if(report)return ['Hai visto chi arriva?', 'Solo un minuto, eh?', 'Uè, già te ne vai?'][id]
