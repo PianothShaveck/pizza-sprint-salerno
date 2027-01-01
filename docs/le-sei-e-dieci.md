@@ -6,9 +6,17 @@ Lia propone il primo giro quando chiude il forno di famiglia. Da quel momento il
 
 Ci sono dodici capitoli, ciascuno con tre incarichi di quartiere e un finale. Dopo due incarichi a scelta si apre il finale. Se il giocatore lo completa senza raggiungere l’obiettivo, può fare il terzo incarico oppure migliorare il risultato del finale. Si può tornare anche a un capitolo già concluso. Il percorso più breve richiede 36 turni.
 
-Tre scelte cambiano il turno decisivo del relativo capitolo. Il compagno scelto almeno due volte determina quale dei due finali si apre. Le scene si rivedono da **Storia → Rivedi scene** e dalle Opzioni del menu principale. La riproduzione non modifica le scelte. Le battute sono sottotitolate, senza doppiaggio. Persone, ricordi e attività commerciali della trama sono di fantasia.
+Tre scelte cambiano il turno decisivo del relativo capitolo. Il compagno scelto almeno due volte determina quale dei due finali si apre. Le scene si rivedono da **Storia → Rivedi scene** e dalle Opzioni del menu principale. La riproduzione non modifica le scelte. Le battute sono sottotitolate, senza doppiaggio. La famiglia, la sua pizzeria e le vicende del furgone sono inventate. Nelle conversazioni si citano anche locali e luoghi reali di Salerno. L’incontro facoltativo con De Luca è una parodia scritta per il gioco.
 
-Il forno costa 620 €. Ogni obiettivo conquistato per la prima volta vale 5 € di sconto. Gli incarichi pagano anche se manca l’obiettivo. Le attività al banco sono facoltative e modificano il tempo per sosta. Firmato il contratto, si può lavorare dal proprio furgone, con un euro in più per ogni pizza calda. In giro libero ci si può fermare accanto al banco e toccare la fetta di pizza.
+Mimì chiede 620 € per il furgone con il forno, ritirando in permuta quello della vecchia pizzeria. Lia copre 5 € per ogni obiettivo conquistato per la prima volta, compresi quelli del primo capitolo. Gli incarichi pagano anche se manca l’obiettivo. Le attività al banco sono facoltative e modificano il tempo per sosta. Firmato il contratto, si può lavorare dal proprio furgone, con un euro in più per ogni pizza calda. In giro libero ci si può fermare accanto al banco e toccare la fetta di pizza.
+
+## Salerno nella storia
+
+Lia lascia lo scooter alla Villa Comunale. Dopo il turno propone una brioche col gelato al [Nettuno](https://www.barnettuno.it/). Sul lungomare i ragazzi si danno appuntamento all’angolo con via Velia. Le preferenze di Rino e Vera raccontano due impasti che convivono in città, come in [questa testimonianza sulla pizza salernitana](https://www.lucianopignataro.it/a/pizzeria-andrea-paolella-salerno/125943/). Le quattro fette disuguali, con la più grande a chi fa la notte, sono un ricordo di famiglia. Al banco il taglio varia fra quattro e sei spicchi.
+
+Nei capitoli 2, 5, 6, 8, 9 e 10 la tappa conclusiva è agganciata alla strada vicino al luogo indicato. Per esempio, nella storia la scelta del Ruggi finisce all’ospedale, quella del Martucci al conservatorio. La sfida separata «Turno di notte» continua fino a Fuorni.
+
+De Luca può ordinare una pizza in Consegne e alle fermate della Storia senza un destinatario fisso. Il primo incontro è disponibile dalla nona pizza, i successivi a distanza di almeno 33 pizze. Una fermata riservata rimanda l’incontro. Nei vecchi salvataggi senza un contatore dedicato la prima occasione utile può essere immediata. Il Giro libero non prevede consegne. Le battute sono inventate e variano con l’ordine, la qualità, i danni e il numero di pizze consegnate.
 
 ## Strada e officina
 
@@ -28,12 +36,12 @@ La simulazione ripetibile si avvia con `node tools/campagna.mjs`. Quattro profil
 
 | Mezzo e sosta | Turni | Minuti di guida | Km | Obiettivi | Saldo prima della firma | Prezzo |
 |---|---:|---:|---:|---:|---:|---:|
-| Serie, paga | 45 | 64,0 | 55,8 | 26 | 740,66 € | 490 € |
-| Potenziato, paga | 39 | 52,5 | 47,1 | 22 | 541,13 € | 510 € |
-| Serie, a piedi se possibile | 43 | 62,6 | 52,4 | 25 | 714,41 € | 495 € |
-| Potenziato, a piedi se possibile | 44 | 61,5 | 52,2 | 19 | 623,13 € | 525 € |
+| Serie, paga | 45 | 62,9 | 54,7 | 26 | 762,55 € | 490 € |
+| Potenziato, paga | 41 | 57,1 | 51,0 | 23 | 569,74 € | 505 € |
+| Serie, a piedi se possibile | 44 | 64,6 | 53,7 | 24 | 751,19 € | 500 € |
+| Potenziato, a piedi se possibile | 43 | 61,4 | 52,1 | 19 | 605,75 € | 525 € |
 
-Il pilota di serie che privilegia la camminata ha ripetuto un turno dopo aver esaurito il tempo. I 43 tentativi includono questa ripetizione. Sono tempi di simulazione senza filmati, preparazione e menu. Cambiano anche gli ordini e le sequenze di traffico. I dati non isolano l’effetto di un singolo acquisto e non misurano il divertimento o la durata per un giocatore reale.
+Dopo la revisione del 1º gennaio 2027, tutti e quattro i profili arrivano alla firma senza ripetere turni. Il pilota conosce già il percorso e frena in caso di pericolo. Sono tempi di simulazione senza filmati, preparazione e menu. Cambiano anche gli ordini e le sequenze di traffico. I dati non isolano l’effetto di un singolo acquisto e non misurano il divertimento o la durata per un giocatore reale.
 
 Nella prima versione sottoposta a revisione, quattro turni completi in Chrome desktop headless con WebGL, viewport 390 × 760 e scala pixel 1, hanno prodotto 41.658 intervalli di rendering in guida. Il 95° percentile dei quattro turni varia tra 7,6 e 7,7 ms, il 99° tra 7,9 e 8,2 ms. Sono esclusi i dialoghi e le soste di consegna. L’avvio, il prologo e l’accesso alla guida sono stati provati anche disattivando WebGL. Manca una prova termica e di precisione dei comandi su telefono fisico.
 
@@ -88,7 +96,9 @@ Esame qualitativo di codice, schermate e prove raccolte in Chrome con dimensioni
 
 Nelle immagini dell’integrazione Neon conferma l’obiettivo visibile durante il tutorial, il pulsante «Stendi · 0/6» disabilitato all’apertura, la dicitura «Al piano» coerente e il tempo che continua a scorrere mentre il freno evidenziato guida la riparazione della gomma.
 
-### Rilievi aperti, in ordine di priorità operativa
+### Rilievi aperti al momento della revisione di Neon
+
+Gli interventi successivi e le verifiche ancora da fare sono nel [registro del 1º gennaio](prossima-sessione.md).
 
 - **Alta · Giro libero.** Al Molo Manfredi, dopo l’acquisto del furgone, aprire «Al banco» e chiudere con × riporta alla Storia. Il codice conferma che `takeJob()` chiama `backHome()` prima della partenza e che la chiusura del banco apre la Storia. Si perde la posizione della corsa in corso. Verificare che l’annullamento ripristini posizione, inquadratura e destinazione e che solo «Parti» avvii il turno.
 - **Alta · Continuità della storia.** Il primo capitolo espone già il prezzo di 620 € e lo sconto prima della spiegazione di Mimì. Nel finale l’insegna anticipa la scelta del nome. Rivedere inoltre gli oggetti in primo piano, il fronte del biglietto e il furgone che scompare fra inquadrature. Provare sia la prima visione sia la replica con un nome diverso.
