@@ -26,7 +26,7 @@ import {Ride,STOP_RADIUS,POTHOLE_KMH,softCrossing,streets,field,zones,nearbyOrde
 import {HOT_QUALITY,HOT_BONUS} from './ordini.js'
 import {brakePreview,inBay} from './sosta.js'
 import {Effects} from './effetti.js'
-import {itinerary,dailyChallenge,previewShift} from './itinerari.js'
+import {itinerary,dailyChallenge,previewShift,service} from './itinerari.js'
 import {Planner,batchEntry,batchOrder} from './scaletta.js'
 import {Traccia} from './traccia.js'
 import {obiettivi,storico,premia} from './podio.js'
@@ -192,7 +192,7 @@ function rackOption(){
   '<small>'+(reserved?'Noleggio al primo gas':'Turni normali e pizzerie')+'</small></span><b>'+euro(HIRE)+'</b></button>'
 }
 function account(){
- const unpaid=ride.pending>0?'<div class="extra">'+(ride.finished?'Bonus persi<b>−':'Al 3° cliente<b>')+euro(ride.pending)+'</b></div>':'';
+ const unpaid=ride.pending>0?'<div class="extra">'+(ride.finished?'Bonus persi<b>−':'A fine turno<b>')+euro(ride.pending)+'</b></div>':'';
  return '<div class="bill"><div>Consegne<b>'+euro(ride.fares)+'</b></div><div>Mance<b>+'+euro(ride.tips)+'</b></div>'+(ride.bonus?'<div class="extra">Bonus e manovre<b>+'+euro(ride.bonus)+'</b></div>':'')+(ride.maxi&&!cup?'<div>Portapizze Maxi<b>−'+euro(HIRE)+'</b></div>':'')+(ride.fees?'<div>Parcheggiatore<b>−'+euro(ride.fees)+'</b></div>':'')+unpaid+'</div>'
 }
 let replies=null;
@@ -236,17 +236,17 @@ function start(replay=false,sky='',plan=replay?activePlan:null,shipment=plan?rid
  ride.intro=config.school<9&&!daily&&!plan&&!cup&&!night;
  ride.roundIndex=cup?cup.index:plan?plan.index:daily?daily.roundIndex:replay?ride.roundIndex:config.wins[recordId()]||0;
  if(zone===0&&shop<0&&ride.intro)ride.roundIndex=0;
- // Expose the choice early in Fratte. Vary later rounds without
- // replacing every individual customer request with the same challenge.
- ride.offerDouble=!night&&!cup&&!plan&&!daily&&!ride.intro&&!free&&shop<0&&
-  (ride.roundIndex%2===1||zone===5&&!ride.roundIndex||zone===4&&ride.roundIndex%3===2);
+ const regular=!night&&!cup&&!plan&&!daily&&!ride.intro&&!free&&shop<0
+ const kind=regular&&service(zone,ride.roundIndex)
+ ride.offerDouble=kind==='double'
+ ride.tableOrder=kind==='table'
  if(night)orders=nightOrders(net);
  else if(plan)orders=shipment.stops;
  else if(!free&&shop<0)orders=itinerary(net,zone,ride.roundIndex,!cup&&!ride.intro);
  ride.tourTraffic=config.tourTraffic;ride.tourPeople=config.tourPeople;
  const completed=Object.values(config.wins).reduce((a,b)=>a+b,0);
  if(!replay)ride.patrolShift=!!night||!daily&&!ride.intro&&!free&&!cup&&completed%3===1;
- ride.guestStop=!night&&!cup&&!free&&!daily&&!ride.intro&&!plan?cameo(config.deliveries):-1;
+ ride.guestStop=!ride.tableOrder&&!night&&!cup&&!free&&!daily&&!ride.intro&&!plan?cameo(config.deliveries):-1;
  if(daily)ride.patrolShift=false;
  ride.reset(shop>=0?7:zone,free,free?tourStart||origin:null,free?null:orders,shipment);ride.assist=config.assist;
  if(cup?.maxi)loadStack(ride);
@@ -425,8 +425,8 @@ function signal(k,value){
   pace?.deliver(ride,value,obiettivo(ride)===ride.exam.target);
   if(sprint&&ride.done===3)sprint.medal=premia(sprint,sprint.targets);
   clearMeeting();resetReward();resetKeys();audio.fx('drop');$('#hud').classList.add('drop');
-  $('#gain').innerHTML='+'+euro(ride.payout)+(ride.done<3?' ora':'')+'<span>'+ride.customer.name+' · '+value.quality+'%'+(value.extra?' · ★':'')+'</span>'+
-   (ride.pending?'<span>Al 3° · bonus totali +'+euro(ride.pending)+'</span>':ride.done===3?'<span>Bonus inclusi</span>':'')+
+  $('#gain').innerHTML='+'+euro(ride.payout)+(ride.done<3?' ora':'')+'<span>'+(value.boxes===2?'Tavolata':ride.customer.name)+' · '+value.quality+'%'+(value.extra?' · ★':'')+'</span>'+
+   (ride.pending?'<span>Al termine · bonus +'+euro(ride.pending)+'</span>':ride.done===3?'<span>Bonus inclusi</span>':'')+
    (value.reported?'<span>Posto liberato</span>':value.freeParking?'<span>Parcheggio gratis</span>':'')+
    (learned?'<span>Officina · '+learned+'</span>':value.maxi?'<span>Maxi +'+euro(PREMIUM)+'</span>':value.skill?'<span>'+value.skill+'</span>':'')+
    (pace?.delta!=null?'<span>Record'+splitTime(pace.delta)+'</span>':'')+
@@ -435,8 +435,8 @@ function signal(k,value){
   specialDelivery(value);
   config.played=true;config.bank+=ride.payout;
   if(ride.done===3&&ride.intro&&ride.zone===0){config.school=9;tutorialDone=true}
-  config.deliveries++;config.bestChain=max(config.bestChain,ride.bestChain);
-  if(value.quality===100)config.perfect++;
+  config.deliveries+=value.boxes;config.bestChain=max(config.bestChain,ride.bestChain);
+  if(value.quality===100)config.perfect+=value.boxes;
   if(value.extra)config.requests++;
   // Handoff animation can be interrupted by pause, reload or switching apps.
   // Persist the result and the final payout together before showing it.
@@ -513,7 +513,7 @@ function controlsHelp(touch){
    ['car','Ambulanza','Accosta sul lato indicato, o rallenta se sei già al bordo. Lasciarla passare ricarica il turbo.'],
    ['trophy','Recupero stelle','Se soddisfi almeno una richiesta, per le stelle non conta un urto lieve contro una buca o un bordo. I danni alla pizza restano.'],
    ['clock','Calda da 85%','Urti e ritardo rovinano la pizza. Le richieste dei clienti sono facoltative.'],
-   ['box','Terzo cliente','Paga e mancia sono subito tue. I premi di guida e i ritiri extra arrivano al terzo cliente. Sotto il 50% perdi il premio del cliente e la paga si riduce fino a zero al 20%.'],
+   ['box','Fine turno','Paga e mancia sono subito tue. I premi di guida e i ritiri extra arrivano alla terza pizza. Sotto il 50% perdi il premio del cliente e la paga si riduce fino a zero al 20%.'],
    ['clock','Tre al volo','Dopo tre consegne puoi scegliere l’ordine in mappa. Il tempo è unico. Ogni scatola assorbe metà del danno per quella sotto.'],
    ['rain','Pioggia','+1 € per pizza calda. Tutorial sul Lungomare e Sprint restano asciutti.']
   ]],
@@ -681,7 +681,7 @@ function zoneList(){
  const shifts=zones.map((_,i)=>previewShift(net,i,lessons&&i===0?0:config.wins[i]||0,!lessons))
  zoneStarts=shifts.map(s=>s.origin)
  const next=config.deliveries<3?'<p class="nextShift">'+icon('moon')+'<span>Notte e Tre al volo</span><b>'+config.deliveries+'/3 consegne</b></p>':'';
- $('#list').innerHTML=batchEntry(config)+entry(config)+(config.deliveries>=3?row('night','Turno di notte<small>Ruggi · Pattuglia · Fuorni</small>','moon','<b>'+stars(config.stars.notte||0)+'</b>'):'')+dayEntry()+next+(config.deliveries>=3?rackOption():'')+zones.map(([label],i)=>'<button data-act="zone" data-id="'+i+'" class="row '+(zone===i?'selected':'')+'"><span>'+(i+1)+' · '+label+'</span>'+(shifts[i].length?'<small>≈'+metric(Math.round(shifts[i].length/50)*50)+'</small>':'')+'<b>'+stars(config.stars[i]||0)+'</b></button>').join('');
+ $('#list').innerHTML=batchEntry(config)+entry(config)+(config.deliveries>=3?row('night','Turno di notte<small>Ruggi · Pattuglia · Fuorni</small>','moon','<b>'+stars(config.stars.notte||0)+'</b>'):'')+dayEntry()+next+(config.deliveries>=3?rackOption():'')+zones.map(([label],i)=>'<button data-act="zone" data-id="'+i+'" class="row '+(zone===i?'selected':'')+'"><span>'+(i+1)+' · '+label+(shifts[i].table?'<small>Tavolata · 2 tappe</small>':'')+'</span>'+(shifts[i].length?'<small>≈'+metric(Math.round(shifts[i].length/50)*50)+'</small>':'')+'<b>'+stars(config.stars[i]||0)+'</b></button>').join('');
 }
 function paintAtlas(){
  if(!modal)return;
@@ -1356,6 +1356,7 @@ function hud(t,brakeHeld){
   else if(light.m>=3&&light.m>r.v*r.v/(2*r.brakes)+2&&light.left>r.v/r.brakes+.25)hint=light.window?'Fermati qui':'Rosso · Stop '+(free?'+ turbo':'+0,35 €')
  }else if(r.draftSide&&!coach&&!braking&&!stop){hint=r.draftSide===1?'Scia · Passa a destra':'Scia · Passa a sinistra';tone='good'}
  else if(r.humpCue&&!coach&&!braking&&!r.hint){hint=r.humpCue;tone=r.hump?.ready?'good':'parking'}
+ else if(!r.move&&r.table){hint=r.done?'Due pizze · '+r.customer.name:'Tavolata · 3 pizze in 2 tappe';tone='good'}
  else if(!r.move&&r.night){hint=r.customer.name;tone='good'}
  else if(!r.move&&cup){hint=r.exam?(pace?.best?'Record · '+clock(pace.best.time):'Oro entro '+clock(cup.gold).split(',')[0]):cup.label;tone='good'}
  else if(!r.move&&r.bundle){hint=batchOrder(r.bundle)+' · '+r.bundle.hot+'/3 calde';tone='good'}

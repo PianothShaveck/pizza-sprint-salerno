@@ -8,7 +8,7 @@ import {creaParcheggiatore} from './parcheggio.js'
 import {City} from './citta.js'
 import {Batch,sky,tela,texture} from './forme.js'
 import {mix,sin,cos,min,max,dist,PI,wrap,clamp,HANDOFF,STOP_RADIUS} from './corsa.js'
-import {StopZone,customer,frameExchange,meetingSpot,patrolSpot,courierHands,handoff} from './consegna.js'
+import {StopZone,customer,frameExchange,meetingSpot,patrolSpot,companion,courierHands,handoff} from './consegna.js'
 import {Rain} from './pioggia.js'
 import {Signals} from './incroci.js'
 import {Gulls} from './golfo.js'
@@ -59,6 +59,8 @@ export class Stage{
   for(const [x,z] of [[-.028,.017],[.026,.028],[.004,-.026]])pack.box(x,.092,z,.024,.002,.024,0xef4830);
   this.hands=courierHands();scene.add(...this.hands);
   this.pizza=pack.mesh();scene.add(this.pizza);
+  this.secondBox=this.pizza.clone();this.secondBox.position.y=.097;
+  this.pizza.add(this.secondBox);
   // A low rack spans all six cases. The tied cartons move as one load.
   const tray=new Batch();
   tray.box(0,0,0,.62,.03,.58,0x263953);
@@ -233,7 +235,9 @@ export class Stage{
   let g=r.goal;this.sign.visible=!!(g&&!home&&r.range<112&&r.hold<=0&&!r.encounter);
   this.zoneMark.update(r,this.sign.visible&&r.range<83,t);
   if(this.client)this.client.visible=false;
+  if(this.friend)this.friend.visible=false;
   this.pizza.visible=!!(g&&!home&&r.hold>0);
+  this.secondBox.visible=r.bill?.boxes===2;
   bike.visible=!this.pizza.visible&&(!this.lookMode||this.lookMode.bike);
   if(!this.pizza.visible)for(const h of this.hands)h.visible=false;
   const exchange=this.pizza.visible||r.encounter;
@@ -256,7 +260,17 @@ export class Stage{
    if(this.pizza.visible){
     const approach=(1-clamp(receive*2.25,0,1))**2;
     actor(client,approach,.041*sin(approach*PI*2));
-    handoff(cam,client,this.pizza,this.hands,receive,landscape)
+    const mark=this.secondBox.visible&&(this.spot.friend??=companion(client,this.city,Y));
+    if(mark){
+     const idx=(variant+7)%16
+     if(!this.customers[idx]){this.customers[idx]=customer(idx);this.scene.add(this.customers[idx])}
+     const friend=this.friend=this.customers[idx]
+     friend.visible=true
+     friend.position.set(mark.x,mark.y,mark.z)
+     friend.rotation.y=mark.yaw
+     friend.userData.animate(t+.46,0,r.bill.quality)
+    }
+    handoff(cam,client,this.pizza,this.hands,receive,landscape,mark?.side)
    }else{
     const e=r.route[r.route.length-1],s=e.w*.5+.67;
     const cx=g.x-e.dz*s-e.dx*2.2,cz=g.z+e.dx*s-e.dz*2.2;

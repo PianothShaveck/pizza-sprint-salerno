@@ -765,3 +765,5 @@ h1{font:1.95rem/1.15 Race;letter-spacing:-.025em;margin:0}p{margin:8px 0 12px;li
  #list [data-act=zone]{padding-inline:7px;gap:5px;font-size:.88rem}
  #list [data-act=zone] small{font-size:.8rem}
 }
+
+#list [data-act=zone] span small{display:block;color:var(--aqua);line-height:1.28;margin-top:3px}

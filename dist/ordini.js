@@ -173,14 +173,16 @@ export function receipt(r,fee=0,delay=0){
  // The shop covers the run. The customer pays for a usable pizza.
  // Below 50%, the fare drops linearly to zero at 20%. The parking
  // attendant can never collect more than the rider made at this door.
- const fare=Math.round((200+r.initial*.11)*Math.max(0,Math.min(1,(grade-20)/30)))
+ const boxes=r.table&&r.done===1?2:1
+ // One trip, with the second carton paid as a handling supplement.
+ const fare=Math.round(((boxes===2?300:200)+r.initial*.11)*Math.max(0,Math.min(1,(grade-20)/30)))
  const bonus=r.bag+(r.sideOrder?.mark.hit?r.sideOrder.price:0)
  fee=Math.min(fee,fare+tip+bonus)
  const net=fare+tip+bonus-fee
  // A delivered pizza earns its fare and the customer's tip even if
  // the next stop times out. Settle the shift bonuses on the third drop.
  const cash=Math.max(0,fare+tip-fee)
- return {fare,tip,extra,hot,weather,fee,net,cash,delay,bonus,quality:grade}
+ return {boxes,fare,tip,extra,hot,weather,fee,net,cash,delay,bonus,quality:grade}
 }
 
 export function parking(r){

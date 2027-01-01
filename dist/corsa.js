@@ -191,7 +191,8 @@ export class Ride{
   this.roundIndex=id===0&&this.intro!==false?0:max(0,this.roundIndex|0);
   const lots=this.stops.slice(1).map(p=>p.parking);
   const first=id===0?0:lots.indexOf(min(...lots));
-  this.meet=free||this.exam?-1:this.night?0:this.intro===true&&id===0?1:(first+this.roundIndex)%3;
+  this.table=!!(this.tableOrder&&!free&&!this.daily&&!this.bundle&&!this.cup&&!this.exam&&!this.night&&this.intro===false)
+  this.meet=free||this.exam||this.table?-1:this.night?0:this.intro===true&&id===0?1:(first+this.roundIndex)%3;
   this.patrol=null;
   let p=origin||this.stops[0];this.begin(p)
   resetSoccorso(this,!!this.cup||!!this.noSirens)
@@ -208,7 +209,7 @@ export class Ride{
  begin(p){
   this.boundary=null;
   this.tourPlan=null;
-  if(this.done===1&&this.offerDouble&&!this.free&&!this.bundle){
+  if(this.done===1&&!this.table&&this.offerDouble&&!this.free&&!this.bundle){
    this.duo=twoDoors(this.net,this.stops);
    if(this.duo)this.duo.start=this.seconds
   }else if(this.done===2&&this.duo)this.duo.alt=null;
@@ -239,6 +240,10 @@ export class Ride{
   this.populate(true);
   Object.assign(this,newOrder(this));
   if(this.duo)this.job=doubleJob(this);
+  if(this.table&&this.done===1){
+   this.customer.order='Tavolata'
+   this.job={kind:'express',label:'2 calde ≥85%',prize:150,help:'Porta entrambe le pizze allo stesso tavolo con almeno 85% di qualità.'}
+  }
   if(this.bundle){
    const b=this.bundle;
    if(!this.done&&b.order[0]===b.urgent){
@@ -1287,7 +1292,7 @@ export class Ride{
   if(!this.damage)this.clean++;
   if(this.range<=6)this.stopsClose++;
   if(bill.maxi)this.maxiSafe++;
-  if(bill.hot)this.stopsHot++;
+  if(bill.hot)this.stopsHot+=bill.boxes;
   this.bill=bill;this.bonus+=bill.bonus;
   this.fares+=bill.fare;this.tips+=bill.tip;this.fees+=bill.fee;this.money+=bill.net;
   if(this.bundle){
@@ -1295,7 +1300,7 @@ export class Ride{
    if(bill.hot)this.bundle.hot++
   }
   if(bill.extra)this.jobsWon++;
-  this.pts+=bill.quality;this.done++;this.hold=HANDOFF;
+  this.pts+=bill.quality*bill.boxes;this.done+=bill.boxes;this.hold=HANDOFF;
   this.pending+=bill.net-bill.cash;
   this.payout=bill.cash;
   if(this.done===3){this.payout+=this.pending;this.pending=0}

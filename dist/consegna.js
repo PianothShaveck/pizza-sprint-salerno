@@ -219,6 +219,17 @@ function arm(side,top,accent,skin,rider=false){
  forearm.oval(0,b,0,joint,joint,joint,rider?0x1d344b:skin);
  const upper=sleeve.mesh(),lower=forearm.mesh(),{hand,x,y,z}=grip(side,skin,rider);
  root.name='arm';upper.name='shoulder';lower.name='elbow';root.add(upper,lower,hand);
+ // First-person framing. Continue the fabric behind the near plane even
+ // when the camera turns towards a second diner or backs up on narrow phones.
+ if(rider){
+  const fabric=new Part()
+  fabric.loft(0,0,0,[[0,.079,.077],[.16,.093,.092],[1.68,.125,.11]],top,10)
+  const cuff=fabric.mesh()
+  cuff.rotation.x=2.09
+  cuff.rotation.z=-side*.15
+  root.add(cuff)
+  root.userData.sleeve=cuff
+ }
  const axis=new T.Vector3(),pole=new T.Vector3(),direction=new T.Vector3();
  const shoulder=upper.position,elbow=lower.position,wrist=hand.position;
  function pose(lift=0){
@@ -234,6 +245,7 @@ function arm(side,top,accent,skin,rider=false){
  }
  if(rider)root.userData.offer=({along,up,reach,release})=>{
   shoulder.set(side*(.313+.03*release),.952-.14*release,along+z+.49+.09*reach+.36*release);
+  root.userData.sleeve.position.copy(shoulder);
   wrist.set(side*(x+.186*release),up+y-.49*release,along+z+.54*release);
   hand.rotation.set(-release*.22,side*release*.31,-side*release*.41);
   pose()
@@ -502,17 +514,31 @@ export function courierHands(){
   a.visible=false;return a
  })
 }
-export function handoff(cam,client,pizza,hands,progress,landscape){
+// Invite a second diner into view only when the pavement fits both.
+// Pick one mark on the ground, independent of the greeting animation.
+export function companion(client,city,Y){
+ const {x,y,z}=client.position,a=client.rotation.y
+ for(const back of [.35,.05])for(const side of [1,-1]){
+  const X=x+side*.77*cos(a)-back*sin(a),Z=z-side*.77*sin(a)-back*cos(a)
+  const h=Y(X,Z),d=Math.hypot(X-x,Z-z)
+  if(Math.abs(h-y)>.18||city.curbBlocked(X,Z))continue
+  if(city.clearance(x,z,(X-x)/d,(Z-z)/d,d+.39)<d+.37)continue
+  return {x:X,y:h+.022,z:Z,side,yaw:a-side*.43}
+ }
+ return false
+}
+
+export function handoff(cam,client,pizza,hands,progress,landscape,side=0){
  const parcel=transfer(progress),{reach,release,along,up}=parcel;
  const angle=client.rotation.y,dx=sin(angle),dz=cos(angle);
  const {x,y,z}=client.position;
  const depth=landscape?1.715:1.745+maxNarrow(cam.aspect);
  const high=1.535-.03*reach-.071*release;
- const back=depth+.165*(1-reach)+.07*release;
+ const back=depth+.165*(1-reach)+.07*release+(side&&!landscape?.24:0);
  const sway=(.045-.029*release)*clamp((cam.aspect-.32)/.14,0,1);
  cam.position.set(x+dx*back+dz*sway,y+high,z+dz*back-dx*sway);
- cam.rotation.set(-Math.atan2(high-(landscape?1.28:1.148),back),angle+Math.atan2(sway,back),0,'YXZ');
- cam.fov=landscape?47:61;cam.updateProjectionMatrix();
+ cam.rotation.set(-Math.atan2(high-(landscape?1.28:1.148),back),angle+Math.atan2(sway-side*.34,back),0,'YXZ');
+ cam.fov=landscape?47:side?Math.max(69,Math.atan(.435/cam.aspect)*360/PI):61;cam.updateProjectionMatrix();
  pizza.rotation.set(0,angle,0);
  pizza.position.set(x+dx*along,y+up,z+dz*along);
  for(const a of hands){
