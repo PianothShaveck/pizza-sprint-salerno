@@ -275,8 +275,9 @@ export class Stage{
   if(g&&!home&&(this.pizza.visible||r.range<80)&&!r.encounter){
    const guest=r.customer?.guest;
    const variant=guest?'guest':r.customer?.variant??0;
-   if(!this.customers[variant]){this.customers[variant]=guest?ospite():customer(variant);this.scene.add(this.customers[variant])}
-   const client=this.client=this.customers[variant];client.visible=true;
+   const role=!guest&&r.customer?.line?'cast'+variant:variant
+   if(!this.customers[role]){this.customers[role]=guest?ospite():customer(variant,role===variant);this.scene.add(this.customers[role])}
+   const client=this.client=this.customers[role];client.visible=true;
    const receive=this.pizza.visible?clamp(1-r.hold/HANDOFF,0,1):0;
    client.userData.animate(t,receive,r.bill?.quality??100,guest&&r.hold>HANDOFF&&!this.effects.reduced);
    if(this.pizza.visible){
@@ -285,7 +286,7 @@ export class Stage{
     const mark=this.secondBox.visible&&(this.spot.friend??=companion(client,this.city,Y));
     if(mark){
      const idx=(variant+7)%16
-     if(!this.customers[idx]){this.customers[idx]=customer(idx);this.scene.add(this.customers[idx])}
+     if(!this.customers[idx]){this.customers[idx]=customer(idx,true);this.scene.add(this.customers[idx])}
      const friend=this.friend=this.customers[idx]
      friend.visible=true
      friend.position.set(mark.x,mark.y,mark.z)

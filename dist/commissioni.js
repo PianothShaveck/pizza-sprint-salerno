@@ -115,7 +115,7 @@ export function objective(job,r){
  const {stat,target,seconds}=job
  const value=stat==='gentle'?Number(!r.turbos&&!r.crashes):stat==='seconds'?Number(r.seconds<=seconds):r[stat]
  const progress=stat==='gentle'?value?'✓':'×':stat==='seconds'?Math.ceil(r.seconds)+' s':
-  stat==='pts'?Math.round(value/Math.max(1,r.done))+'%':Math.min(value,target)+'/'+target
+  stat==='pts'?Math.floor(value/Math.max(1,r.done))+'%':Math.min(value,target)+'/'+target
  return {won:value>=target,progress}
 }
 export function kitchenShift(s){

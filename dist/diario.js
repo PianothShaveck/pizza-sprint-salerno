@@ -51,7 +51,7 @@ export function enter(s,i,choice=0){
 }
 export function stamp(s,i,j,won){
  if(!canRun(s,i,j))return null
- const before=s.chapters,first=!(s.done[i]&bit(j)),credit=won&&!(s.merit[i]&bit(j))
+ const before=s.chapters,first=!(s.done[i]&bit(j)),credit=!s.owned&&won&&!(s.merit[i]&bit(j))
  s.done[i]|=bit(j)
  if(won)s.merit[i]|=bit(j)
  if(i===before&&completed(s.done[i],s.merit[i]))s.chapters++

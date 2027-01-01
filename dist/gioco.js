@@ -50,7 +50,16 @@ import {Sound} from './audio.js'
 import {icon,prepIcons,metric,euro,drawMap} from './ui.js'
 
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
-const {config,save,sync,expired}=profile();
+const {config,save:writeProfile,sync,expired}=profile();
+let unsaved=false
+function save(){
+ unsaved=!writeProfile()
+ $('#saveWarning').hidden=!unsaved||!canWarn(modal)
+ return !unsaved
+}
+function canWarn(mode){
+ return ['story','contract','archive','pause','finish','timeout','garage','arrest','options','resetScope','resetStory','resetAll'].includes(mode)
+}
 // A reset in another tab invalidates even a suspended shift.
 function checkReset(){if(expired())location.reload()}
 addEventListener('storage',e=>{if(e.key===saveKey)checkReset()})
@@ -648,7 +657,7 @@ function ratingDetail(r){
  const goal=r.stars===1?[r.pts<216&&'72% qualità',hits>2&&'max 2 urti'].filter(Boolean).join(' · '):[
   r.pts<273&&'91% qualità',hits>1&&'max 1 urto',!r.jobsWon&&'1 richiesta'
  ].filter(Boolean).join(' · ');
- return '<div class="starTip">Per '+(r.stars+1)+' ★ · '+goal+'</div>'
+ return saved+'<div class="starTip">Per '+(r.stars+1)+' ★ · '+goal+'</div>'
 }
 function stars(n){return '★'.repeat(n)+'<i aria-hidden="true" class="empty">'+'★'.repeat(3-n)+'</i>'}
 function btn(act,label,i,cl='disc'){return '<button class="'+cl+'" aria-label="'+label+'" data-act="'+act+'">'+icon(i)+(cl==='primary'?label:'')+'</button>'}
@@ -678,7 +687,7 @@ function controlsHelp(touch){
    ['home','Fermati alla casa','Entro 13 m. Mira al cerchio piccolo per uno stop preciso.'],
    ['pin','P blu gratis','La barra a terra indica dove ti fermerai se freni ora. Verde nella zona di consegna, quattro angoli verdi nella P. A piedi perdi tempo e calore. Nei turni di zona, segnala l’abusivo alla pattuglia per avere la sosta libera al prossimo turno qui.'],
    ['car','Strisce e semafori','Dai la precedenza per recuperare turbo e bonus. Se urti un pedone, fermati subito per aiutarlo. Se scappi rischi di perdere il turno e 5 €. Al rosso rischi 2,50 € e il turbo. Il rischio sale a ogni infrazione. In giro libero non spendi soldi.'],
-   ['spanner','Gomma sgonfia','Buche prese oltre 54 km/h e soste incustodite possono danneggiare la gomma. Da fermo tieni il freno per 2,5 s per ripararla.'],
+   ['spanner','Gomma sgonfia','Buche prese da 54 km/h in su e soste incustodite possono danneggiare la gomma. Da fermo tieni il freno per 2,5 s per ripararla.'],
    ['car','Ambulanza','Accosta sul lato indicato, o rallenta se sei già al bordo. Lasciarla passare ricarica il turbo.'],
    ['trophy','Recupero stelle','Se soddisfi almeno una richiesta, per le stelle non conta un urto lieve contro una buca o un bordo. I danni alla pizza restano.'],
    ['clock','Calda da 85%','Urti e ritardo rovinano la pizza. Le richieste dei clienti sono facoltative.'],
@@ -749,6 +758,7 @@ function openPanel(mode){
  const scroll=inSettings?$('#card').scrollTop:0
  const focus=inSettings?document.activeElement?.dataset.act:null
  resetKeys();audio.motor(0,false,false);modal=mode;
+ $('#saveWarning').hidden=!unsaved||!canWarn(mode)
  const title=$('#heading'),body=$('#body'),card=$('#card');
  $('#panel').hidden=false;card.scrollTop=0;card.className='';
  $('[data-act=close]').hidden=false;let content='';
@@ -769,7 +779,7 @@ function openPanel(mode){
   return
  }
  if(['story','archive','contract'].includes(mode)){
-  card.className='storyCard'
+  card.className='storyCard'+(mode==='story'&&page===CHAPTERS?' epilogue':'')
   title.textContent=mode==='archive'?'Rivedi scene':mode==='contract'?'Contratto':'Le sei e dieci'
   body.innerHTML=mode==='archive'?archive(config):mode==='contract'?contract(config):hub(config,page)
   return
@@ -889,8 +899,8 @@ function openPanel(mode){
    '<div class="amount">'+euro(ride.money-ride.pending)+'</div><p class="center">'+safeRound()+' · '+(won?'':ride.done+'/3 · ')+metric(ride.odometer)+'</p>'+
    summary(config,ride,result)+note+'</div>'+
    '<div class="walletSide"><details class="receipt"'+(!won?' open':'')+'><summary>Scontrino'+(record?'<span>Record '+euro(record)+'</span>':'')+'</summary>'+
-    account()+(regular&&ride.stars<3&&ride.ratedHits()<ride.crashes?'<p class="starTip">Richiesta riuscita · 1 urto perdonato</p>':'')+'</details>'+(suggest?batchEntry(config):'')+(ride.exam?'':action)+'</div>'+
-   '<div class="end">'+btn('home','Menu','home')+(cup?btn('restart','Riprova','restart')+(ride.exam?btn('tests','Collaudi','spanner','primary'):btn('cup','Coppa','trophy','primary')):ride.bundle?btn('restart','Riprova','restart')+btn('planAgain',won?'Altra zona':'Riorganizza','map','primary'):won?btn('restart','Riprova','restart')+(sprint?btn('opposite',sprint.open?'Di serie':'Open','swap','primary'):btn('next',shop>=0?'Nuovi ordini':zones[(zone+1)%zones.length][0].replace(' storico','').replace('Stadio ',''),nextSky()==='rain'?'rain':nextSky()==='dusk'?'sunset':'play','primary')):btn('restart','Riprova','restart','primary'))+'</div>'
+    account()+'</details>'+(suggest?batchEntry(config):'')+(ride.exam?'':action)+'</div>'+
+   '<div class="end">'+btn('home','Menu','home')+(cup?btn('restart','Riprova','restart')+(ride.exam?btn('tests','Collaudi','spanner','primary'):btn('cup','Coppa','trophy','primary')):ride.bundle?btn('restart','Riprova','restart')+btn('planAgain',won?'Altra zona':'Riorganizza','map','primary'):won?btn('restart','Riprova','restart')+(sprint?btn('opposite',sprint.open?'Di serie':'Open','swap','primary'):btn('next',shop>=0?'Nuovi ordini':'Avanti · '+zones[(zone+1)%zones.length][0].replace(' storico','').replace('Stadio ',''),nextSky()==='rain'?'rain':nextSky()==='dusk'?'sunset':'play','primary')):btn('restart','Riprova','restart','primary'))+'</div>'
  }
  body.innerHTML=content;
  if(inSettings){
@@ -1030,12 +1040,16 @@ document.addEventListener('click',async e=>{
  audio.enable();audio.fx('tap');
  if(storyAction(a,Number(el.dataset.id)))return
  switch(a){
+  case 'retrySave':
+   if(save())audio.fx('bonus')
+   else el.textContent='Ancora non salvato · Riprova'
+   break
   case 'resetScope':if(modal==='options')openPanel(a);break
   case 'resetStory':case 'resetAll':if(modal==='resetScope')openPanel(a);break
   case 'cancelReset':openPanel('options');break
   case 'confirmReset':
    if(modal==='resetStory'||modal==='resetAll'){
-    if(resetProgress(modal==='resetStory'?'story':'all')){
+    if((modal==='resetAll'||!unsaved||save())&&resetProgress(modal==='resetStory'?'story':'all')){
      el.disabled=true;location.reload()
     }else $('#resetError').textContent='Salvataggio non disponibile. Riprova.'
    }
@@ -1459,7 +1473,7 @@ function lesson(id){
 }
 function teach(r,stop,curve,turn){
  let id='';
- if((!mission||r.intro)&&!r.road?.chase&&!r.road?.warning?.conflict&&!r.road?.flat&&!(r.road?.ttl>0)&&!cup&&!sprint&&!trial&&!r.bundle&&(!free||!prompt||performance.now()>=until)&&config.school<9&&!r.encounter&&!r.hold&&!r.finished){
+ if((!mission||r.intro||mission.i===0)&&!r.road?.chase&&!r.road?.warning?.conflict&&!r.road?.flat&&!(r.road?.ttl>0)&&!cup&&!sprint&&!trial&&!r.bundle&&(!free||!prompt||performance.now()>=until)&&config.school<9&&!r.encounter&&!r.hold&&!r.finished){
   if(r.boundary&&(r.boundary.turning||r.move&&r.boundary.m<max(14,r.v*2.35)))id='';
   else if(!r.move&&(!free||r.odometer<1&&!Object.keys(config.visits).length))id=r.done===1&&!free?'gps':r.done?'next':free?'free':'go';
   else if(free&&!look.atOven&&stage.nearGroup&&r.v<4&&!config.visits[stage.nearGroup.id])id='greet';
@@ -1621,7 +1635,7 @@ function hud(t,brakeHeld){
  if(prevKey!==arrow){$('#routeArrow').innerHTML=icon(arrow);prevKey=arrow}
  setText($('#meters'),metric(notify?max(0,turn.m):gps?r.left:free?r.odometer:r.range));
  let streetName=(!gps?r.e.r[0]:notify?turn.name||r.e.r[0]:r.waypoint?r.waypoint.name||r.waypoint.out[0]?.r[0]:r.address)||nearbyLabel(gps&&!notify&&r.goal?r.goal:r);
- if(streetName.length>(innerWidth<=375?12:18))streetName=streetName.replace(/^Piazza Monsignor Gregorio Maria Grasso$/,'P.za Mons. Grasso').replace(/^Piazzale /,'P.le ').replace(/^Lungomare /,'L.mare ').replace(/^Piazza /,'P.za ').replace(/^Corso /,'C.so ').replace(/^(Via|Viale|C.so|L.mare|P.le) ([A-Z])[a-z]+ /,'$1 $2. ');
+ if(streetName.length>(innerWidth<=375?12:18))streetName=streetName.replace(/^Piazza Monsignor Gregorio Maria Grasso$/,'P.za Mons. Grasso').replace(/^Piazzale /,'P.le ').replace(/^Traversa /,'Trav. ').replace(/^Viale /,'V.le ').replace(/\bSan(?:ta|to)? /g,'S. ').replace(/\bSant[’']/g,'S. ').replace(/^Lungomare /,'L.mare ').replace(/^Piazza /,'P.za ').replace(/^Corso /,'C.so ').replace(/^(Via|V\.le|C\.so|L\.mare|P\.le|P\.za|Trav\.) ([A-ZÀ-Ú])[a-zà-ú]+ /,'$1 $2. ');
 
  const tooFast=!!braking&&r.v>safe+1;
  if(t-minimapAt>(stage.cpu?150:86)){

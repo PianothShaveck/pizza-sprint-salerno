@@ -34,6 +34,10 @@ function run(job,seed=1){
  return {paid,seconds:r.seconds,ok,win}
 }
 const s=readStory()
+const quality=commission(s,8,3)
+assert.equal(quality.stat,'pts')
+assert.deepEqual(objective(quality,{done:3,pts:254}),{won:false,progress:'84%'})
+assert.deepEqual(objective(quality,{done:3,pts:255}),{won:true,progress:'85%'})
 let total=0,time=0,won=0
 for(let i=0;i<CHAPTERS;i++){
  assert.ok(enter(s,i,1))

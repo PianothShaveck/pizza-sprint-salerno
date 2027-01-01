@@ -26,8 +26,8 @@ export function archive(cfg){
 }
 function orders(s,i){
  const n=s.done[i],missing=2-count(n&7),failed=!!(n&8)&&s.chapters===i
- const hint=i<s.chapters?'Ripeti un incarico per migliorarlo':failed?'Riprova il finale o completa il turno rimasto':missing>0?(missing===2?'Scegli due turni':'Scegli un altro turno')+' per aprire il finale':
-  n===7?'Concludi il finale per proseguire':'Centra l’obiettivo finale o completa tutti i turni'
+ const hint=i<s.chapters?'Ripeti un incarico per migliorarlo':failed?'Riprova per i 5 € di sconto o fai il turno rimasto':missing>0?(missing===2?'Scegli due turni':'Scegli un altro turno')+' per aprire il finale':
+  n===7?'Concludi il finale per proseguire':'Completa il finale. Se manchi la stella, fai anche il terzo turno.'
  let out='<p class="chapterHint">'+hint+'</p>'
  for(let j=0;j<4;j++){
   const job=commission(s,i,j),done=n&bit(j),won=s.merit[i]&bit(j),locked=j===3&&!ready(n)
@@ -74,10 +74,10 @@ export function contract(cfg){
  end(action('close','Annulla')+main('purchase','Firma','check'))
 }
 export function resultPanel(cfg,job,r,result,account){
- const s=cfg.story,ok=r.done===3
+ const s=cfg.story,ok=r.done===3,net=r.money-r.pending
  let info='<div class="shiftTitle">'+job.name+'</div>'
  if(!ok)info+='<p class="center">Le consegne già pagate restano tue.</p>'
- else if(job.own)info+='<p class="center">Forno · '+r.stopsHot+' calde · +'+money(100*r.stopsHot)+'</p>'
+ else if(job.own)info+='<p class="center">Forno · '+(r.stopsHot===1?'1 calda':r.stopsHot+' calde')+' · +'+money(100*r.stopsHot)+'</p>'
  else{
   const {won,progress}=objective(job,r)
   const flag=flags.find(f=>f[1]===s.chapters)
@@ -91,7 +91,8 @@ export function resultPanel(cfg,job,r,result,account){
  const next=!ok?main('restart','Riprova','restart'):job.own?main('bake','Nuovo turno'):
   result?.advanced?main('continueStory',s.chapters===CHAPTERS?'Dal meccanico':'Prossimo capitolo'):
   main('toStory','Torna ai turni','film')
- return info+account+'<div class="ledger"><span>In tasca</span><b>'+money(cfg.bank)+'</b></div>'+
+ return info+account+'<div class="ledger"><span>Questo turno</span><b>'+(net>0?'+':'')+euro(net)+'</b></div>'+
+  '<div class="ledger wallet"><span>Saldo</span><b>'+euro(cfg.bank)+'</b></div>'+
   end(ok&&job.own||!ok?action('toStory','Storia','film'):action('restart','Riprova','restart'))+
   end(next)
 }

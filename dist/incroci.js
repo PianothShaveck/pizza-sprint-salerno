@@ -321,31 +321,50 @@ function animateWalker(item,r,Y,now){
  const {p,person:actor,root}=item,{e,walk}=p
  const age=r.light?.p===p?now-r.light.at:now-(r.road?.walkers.get(p)?.thanks??-Infinity)
  let wave=age>=0&&age<2.1?min(1,age*4,(2.1-age)*3):0
- let stride=0,turn=-.63
+ let stride=0,turn=-.63,bend=0,flinch=0
  if(walk){
   let track=r.road?.walkers.get(p)
   if(!track||track.u==null){
    if(!r.road)walkStep(item,r,now)
    track=r.road?{u:0,side:walk.side,travel:0}:item
   }
-  const {side,u}=track,d=walk.along
-  const aided=r.road?.chase?.phase==='rescue'&&r.road.chase.person===track
-  const weight=aided?0:min(1,u*13,(1-u)*13)
+  let {side,u}=track
+  const d=walk.along,c=r.road?.chase
+  const startled=c?.person===track&&c.phase==='aid',aided=c?.person===track&&c.phase==='rescue'
+  const weight=aided||startled?0:min(1,u*13,(1-u)*13)
   stride=sin(track.travel*4.45)*.43*weight
   const face=side>0?-1:1,heading=track.left?1:-1
   turn=face*.63*(1-weight)+heading*1.57*weight
-  if(aided){
-   const f=r.road.chase.age
+  if(startled||aided){
+   // Move aside from the front wheel. The walker bends at the hip,
+   // checks a knee and only acknowledges the rider once upright.
+   const f=c.age,across=(r.z-p.z)*e.dx-(r.x-p.x)*e.dz
+   const gap=side-across
+   const clearance=max(0,.96-abs(gap))
+   side+=(gap<0?-1:1)*clearance*max(0,min(1,(2.75-hypot(r.x-track.x,r.z-track.z))*.88))
    turn=Math.atan2(r.x-track.x,r.z-track.z)+e.dir
-   wave=min(1,max(0,(f-.3)*2.7),(2.15-f)*3)
+   flinch=startled?max(0,1-f*2.7):0
+   bend=.76*(startled?1-flinch:max(0,min(1,(1.33-f)*1.6)))
+   wave=aided?min(1,max(0,(f-1.25)*4),(2.04-f)*4):0
   }
   actor.position.set(side,Y(p.x-e.dz*side+e.dx*d,p.z+e.dx*side+e.dz*d)-root.position.y+.063*stride**2,-d)
  }
  const [hand,sleeve,a,b]=actor.children
  hand.rotation.z=-.04-wave*(2.36+.32*sin(now*15))
  hand.rotation.x=-stride*.76*(1-wave);sleeve.rotation.x=stride*.76
- a.rotation.x=stride;b.rotation.x=-stride
- actor.rotation.y=turn+.32*wave+.07*sin(now*2+e.b.i)
+ if(flinch){hand.rotation.z=-1.42*flinch;sleeve.rotation.z=flinch}
+ else sleeve.rotation.z=0
+ hand.rotation.x-=bend*.94
+ sleeve.rotation.x-=bend*1.32
+ const tilt=bend-.29*flinch
+ a.rotation.x=stride-tilt;b.rotation.x=-stride-tilt
+ actor.rotation.set(tilt,turn+.32*wave+.07*sin(now*2+e.b.i),0,'YXZ')
+ if(tilt){
+  actor.position.y+=.87*(1-cos(tilt))
+  const back=.87*sin(tilt)
+  actor.position.x-=sin(actor.rotation.y)*back
+  actor.position.z-=cos(actor.rotation.y)*back
+ }
 }
 
 export class Signals{

@@ -101,7 +101,7 @@ export const chapters=[
  {title:'Una bianca',place:'Via Roma',set:'terrace',time:'dawn',
   intro:'Dietro l’ultimo scontrino c’è un disegno a matita.',
   shots:[
-   ['ticket','Lia','Gira il foglio. Che cos’è questo rettangolo con quattro gambe?'],
+   ['ticket','Lia','Guarda sul retro. Cos’è quel rettangolo con quattro gambe?'],
    ['right','Tu','Un autobus. Lo disegnavo così alle elementari.'],
    ['left','Rino','Alle sei e dieci partiva il tuo pullman per la gita a Paestum.'],
    ['wide','Rino','Avevi paura che mi dimenticassi la merenda. Mi hai fatto battere lo scontrino.'],

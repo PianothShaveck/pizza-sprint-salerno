@@ -269,7 +269,7 @@ h1{font:1.95rem/1.15 Race;letter-spacing:-.025em;margin:0}p{margin:8px 0 12px;li
 #request[data-result=lost]{color:#e7edf3;background:#302f3de0}
 #request[data-result=lost] b{color:#ff9e7f}
 #combo b{font-weight:400}
-#kick{pointer-events:none;position:absolute;left:8%;bottom:37%;opacity:0;color:#ffed9f;font:clamp(1rem,4.7vw,1.58rem)/1 Race;filter:drop-shadow(0 3px 0 #122641);text-shadow:1px 1px 3px #122641,-1px -1px 3px #122641}
+#kick{pointer-events:none;position:absolute;left:8%;bottom:37%;opacity:0;color:#ffed9f;font:clamp(.93rem,4.1vw,1.34rem)/1 Race;filter:drop-shadow(0 3px 0 #122641);text-shadow:1px 1px 3px #122641,-1px -1px 3px #122641}
 #hud.drop #kick,#hud.meet #kick{display:none}
 #hud.drop #gas{animation:hint .68s infinite}
 @media(min-width:950px) and (pointer:fine){

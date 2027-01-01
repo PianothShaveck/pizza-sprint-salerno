@@ -31,6 +31,10 @@ for(let n=0;n<8;n++){
  cfg.bank=due(s)-1;assert(!purchase(cfg));cfg.bank++
  assert(purchase(cfg));assert(!purchase(cfg))
  assert.equal(cfg.bank,0);assert.equal(s.owned,ending(s))
+ // A replay can still earn a star, but cannot discount a paid contract.
+ assert.equal(stamp(s,0,2,true).credit,0)
+ assert.ok(s.merit[0]&4)
+ assert.equal(cfg.bank,0)
  assert.deepEqual(restore(JSON.stringify(cfg)).story,s)
 }
 assert.deepEqual(readStory({owned:1,seen:999999,done:[15]}),readStory())

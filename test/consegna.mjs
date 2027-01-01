@@ -58,54 +58,56 @@ const greetings=new Set()
 // Exercise the three evening uniforms on every screen, especially the
 // taller hair and peaked cap at the top of a landscape frame.
 for(let variant=0;variant<variants;variant++)for(const [width,height] of (variant<16?[screens[variant%screens.length]]:screens)){
- const client=customer(variant),arms=client.children.filter(a=>a.name==='arm')
- assert.equal(arms.length,2)
- const head=client.getObjectByName('head')
- camera.aspect=width/height
- client.rotation.y=variant*.63
- client.position.set(3123+variant,21.5,-908)
- for(let i=0;i<=40;i++){
-  const t=i/40
-  client.userData.animate(variant*1.3+t,t,variant%3?92:58)
-  handoff(camera,client,pizza,gloves,t,camera.aspect>1.17)
-  camera.updateMatrixWorld()
-  pizza.updateMatrixWorld()
-  inverse.copy(pizza.matrixWorld).invert()
-  client.updateMatrixWorld()
-  if(variant>=16){
-   if(i===0)greetings.add(arms.map(a=>a.getObjectByName('wrist').position.y.toFixed(2)).join('/'))
-   const pos=head.geometry.attributes.position
-   for(let j=0;j<pos.count;j++){
-    point.fromBufferAttribute(pos,j).applyMatrix4(head.matrixWorld).project(camera)
+  for(const local of [false,true]){
+  const client=customer(variant,local),arms=client.children.filter(a=>a.name==='arm')
+  assert.equal(arms.length,2)
+  const head=client.getObjectByName('head')
+  camera.aspect=width/height
+  client.rotation.y=variant*.63
+  client.position.set(3123+variant,21.5,-908)
+  for(let i=0;i<=40;i++){
+   const t=i/40
+   client.userData.animate(variant*1.3+t,t,variant%3?92:58)
+   handoff(camera,client,pizza,gloves,t,camera.aspect>1.17)
+   camera.updateMatrixWorld()
+   pizza.updateMatrixWorld()
+   inverse.copy(pizza.matrixWorld).invert()
+   client.updateMatrixWorld()
+   if(variant>=16){
+    if(i===0)greetings.add(arms.map(a=>a.getObjectByName('wrist').position.y.toFixed(2)).join('/'))
+    const pos=head.geometry.attributes.position
+    for(let j=0;j<pos.count;j++){
+     point.fromBufferAttribute(pos,j).applyMatrix4(head.matrixWorld).project(camera)
+     assert(Math.max(Math.abs(point.x),Math.abs(point.y),Math.abs(point.z))<1)
+    }
+   }
+   for(const a of arms)checkArm(a,false)
+   const customerGrip=inspect(client)
+   const riderGrip=new Set()
+   for(const g of gloves){
+    g.updateMatrixWorld()
+    checkArm(g,true)
+    for(const side of inspect(g))riderGrip.add(side)
+   }
+   assert.equal(customerGrip.size,t>=.445?2:0)
+   assert.equal(riderGrip.size,t<=.51?2:0)
+   assert(customerGrip.size===2||riderGrip.size===2)
+   if(customerGrip.size&&riderGrip.size)both++
+   for(const x of [-.215,.215])for(const z of [-.215,.215])for(const y of [0,.079]){
+    point.set(x,y,z).applyMatrix4(pizza.matrixWorld).project(camera)
     assert(Math.max(Math.abs(point.x),Math.abs(point.y),Math.abs(point.z))<1)
    }
+   frames++
   }
-  for(const a of arms)checkArm(a,false)
-  const customerGrip=inspect(client)
-  const riderGrip=new Set()
-  for(const g of gloves){
-   g.updateMatrixWorld()
-   checkArm(g,true)
-   for(const side of inspect(g))riderGrip.add(side)
-  }
-  assert.equal(customerGrip.size,t>=.445?2:0)
-  assert.equal(riderGrip.size,t<=.51?2:0)
-  assert(customerGrip.size===2||riderGrip.size===2)
-  if(customerGrip.size&&riderGrip.size)both++
-  for(const x of [-.215,.215])for(const z of [-.215,.215])for(const y of [0,.079]){
-   point.set(x,y,z).applyMatrix4(pizza.matrixWorld).project(camera)
-   assert(Math.max(Math.abs(point.x),Math.abs(point.y),Math.abs(point.z))<1)
-  }
-  frames++
+  assert(gloves.every(g=>!g.visible))
+  client.userData.animate(1,.74,100)
+  const nod=head.quaternion.clone()
+  client.userData.animate(1,1,100)
+  assert(head.quaternion.angleTo(nod)>.2)
+  const thanks=head.quaternion.clone()
+  client.userData.animate(1,1,50)
+  assert(head.quaternion.angleTo(thanks)>.2)
  }
- assert(gloves.every(g=>!g.visible))
- client.userData.animate(1,.74,100)
- const nod=head.quaternion.clone()
- client.userData.animate(1,1,100)
- assert(head.quaternion.angleTo(nod)>.2)
- const thanks=head.quaternion.clone()
- client.userData.animate(1,1,50)
- assert(head.quaternion.angleTo(thanks)>.2)
 }
 assert(both>=variants)
 assert.equal(greetings.size,3)

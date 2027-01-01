@@ -104,6 +104,19 @@ function neighbourhood(b,group){
  name.position.set(-1.75,2.18,-5.674);group.add(name)
 }
 function workshop(b,group,bakery){
+ // The shop opens onto the street. Separate the pavement from its tiled floor.
+ b.box(0x536171,0,.002,4.0,41,.022,10.68)
+ b.box(0xcdbaa4,0,.025,-1.46,41,.095,.24)
+ for(let i=-16;i<=16;i++)b.box(cream,i*.91,.075,-1.46,.886,.015,.24)
+ for(let i=-8;i<=8;i++)b.box(cream,i*2,.015,2.58,1.1,.008,.082)
+ for(const x of [-3.6,3.6])b.rod(blue,[x,.025,-1.24],[x,.78,-1.24],.073)
+ if(bakery){
+  for(let i=-9;i<=9;i++){
+   const fabric=i%2?cream:clay
+   b.box(fabric,i*.394,2.628,-2.36,.397,.088,1.08)
+   b.box(fabric,i*.394,2.51,-1.84,.397,.218,.068)
+  }
+ }
  b.box(bakery?0xd89853:0x487077,0,2.5,-4.1,15,7,1)
  for(let i=-3;i<=3;i++)b.box(cream,i*2.05,4.78,-3.5,1.19,1.8,.24)
  for(let i=-3;i<=3;i++)b.box(blue,i*2.05,4.78,-3.37,1.02,1.64,.06)
@@ -126,7 +139,7 @@ function workshop(b,group,bakery){
   b.box(0x542a21,0,.89,-2.69,3.43,.213,.77)
  }
  for(let j=0;j<6;j++)b.box(j%2?0x476879:0x557183,0,3.54-j*.14,-2.85,7.37,.13,.14)
- const name=sign(bakery?'Antico forno':'Officina Mimì',3.78,.57)
+ const name=sign(bakery?'Antico forno':'Officina Mimì',3.23,.54)
  name.position.set(0,3.34,-2.753);group.add(name)
  lights(b,-2.42,2.78)
 }
@@ -148,7 +161,7 @@ export function courtyard(set,id){
  else if(set==='shop')workshop(b,group,id===0)
  else if(id===7)station(b,group)
  else if(set==='stage'){
-  b.box(0x430f29,0,3,-4.4,32,8,2)
+  b.box(0x430f29,0,3,-4.4,85,11,2)
   for(let i=-10;i<=10;i++)b.rod(i%2?0x922133:0x74132a,[i*.44,0,-3.23],[i*.44,6,-3.23],.33)
   for(const s of [-1,1]){
    b.rod(cream,[s*3.6,0,-2.68],[s*3.6,5,-2.68],.34,.3,14)
@@ -181,19 +194,48 @@ export function courtyard(set,id){
  }
  for(const s of [-1,1]){
   balcony(b,s*7.7,-3.7,6.53,s>0?0xc57156:0xeab263)
+  if(set==='stage'||set==='shop'){
+   for(let j=0;j<4;j++)balcony(b,s*(12.25+4.54*j),-3.84,7.23+j%2*1.1,[0xe2a573,0xbd7762,0xf2bc72,0xe68c71][j])
+  }
   tree(b,s*5.2,-1)
  }
  group.add(b.finish())
  return group
 }
 
-export function insert(kind,back){
+export function insert(kind,back,sketch=false){
  const root=new T.Group(),b=batch()
  counter(b,0,0)
  if(kind==='ticket'){
   const paper=print(.37,.445,(g,x,y)=>{
    g.fillStyle='#ffedc4';g.fillRect(0,0,x,y)
    g.fillStyle='#493539';g.textAlign='center'
+   if(sketch){
+    // A child's coloured-pencil sketch on the back of the receipt.
+    g.lineCap='round';g.lineJoin='round'
+    const stroke=(color,...pts)=>{
+     g.strokeStyle=color;g.lineWidth=12;g.beginPath()
+     for(const [x,y] of pts)g.lineTo(x,y)
+     g.stroke()
+    }
+    const ink='#31577b'
+    stroke('#87814e',[59,724],[358,704],[699,713])
+    stroke(ink,[118,595],[99,299],[589,311],[667,601],[112,592])
+    for(let i=0;i<5;i++){
+     const x=139+90*i
+     stroke(ink,[x,419],[x-8,342],[x+65,346],[x+64,419],[x,419])
+    }
+    stroke('#ca5136',[125,493],[622,508],[135,521],[625,536])
+    for(const x of [154,241,506,599])stroke(ink,[x,596],[x+4,684],[x+31,681])
+    g.fillStyle='#eca22f'
+    g.beginPath();g.arc(605,155,66,0,Math.PI*2);g.fill()
+    for(let i=0;i<10;i++){
+     const a=i*.628
+     stroke('#eca22f',...[83,117].map(r=>[605+Math.cos(a)*r,155+Math.sin(a)*r]))
+    }
+    g.font='italic 68px Georgia';g.fillStyle=ink;g.fillText('Paestum',237,222)
+    return
+   }
    g.font='bold 77px monospace';g.fillText('FORNO  RINO',x/2,126)
    g.fillRect(88,168,x-176,6)
    g.font='italic bold 102px Georgia';g.fillText('Una bianca',x/2,306)
@@ -211,7 +253,7 @@ export function insert(kind,back){
   })
   paper.rotation.set(-Math.PI/2,0,-.088)
   paper.position.set(-.026,.867,0);root.add(paper)
-  if(back){
+  if(back&&!sketch){
    b.rod(clay,[.221,.862,.091],[.221,.898,.091],.064,.064,24)
    for(let i=0;i<4;i++)b.rod(blue,[.206+i%2*.03,.899,.079+Math.floor(i/2)*.027],[.206+i%2*.03,.903,.079+Math.floor(i/2)*.027],.007)
   }

@@ -167,7 +167,7 @@ export class Cinema{
   for(const person of this.people.values())person.visible=false
   this.speaker=null
   if(['key','ticket','jar'].includes(camera)){
-   this.prop=insert(camera,this.id>=10&&(this.id!==10||n>0))
+   this.prop=insert(camera,this.id>=10,this.id===10&&n===0)
    this.world.add(this.prop)
   }else if(camera!=='oven'){
    const names=[...new Set(shots.map(row=>row[1]))]
@@ -237,7 +237,7 @@ export class Cinema{
    wide:[0,1.21,.04,4.32,3.98,-.21+.26*p,.15-.1*p],
    truck:[0,1.38,-.54,5.69,4.73,-.49+.24*p,.125],
    oven:[.33,1.36,-.16,1.68,1.14,.42-.32*p,.077],
-   bike:[-.19,.93,-.03,3.58,2.97,-.44+.23*p,.23],
+   bike:[-.16,1.05,-.03,3.85,3.1,-.12+.19*p,.21],
    jar:[0,1.08,0,.68,.79,.38-.42*p,.19],
    key:[0,.89,0,.84,.68,.14-.23*p,1.01+.28*p],
    ticket:[0,.89,0,.7,.76,-.069+.11*p,1.19+.23*p]
