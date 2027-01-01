@@ -5,7 +5,13 @@ import {roadField} from '../dist/pendenza.js'
 import {readStory,mergeStory} from '../dist/diario.js'
 import {parkingOutcome,localShift,routeFor,closeKitchen,startCommission} from '../dist/commissioni.js'
 import {twoDoors} from '../dist/doppia.js'
-import {commission,kitchenShift} from '../dist/commissioni.js'
+import {commission,kitchenShift,goalDisplay} from '../dist/commissioni.js'
+
+const race={stat:'seconds',target:1,seconds:100}
+assert.deepEqual(goalDisplay(race,{seconds:98.1}),{label:'Tempo giro',value:'99 / 100 s',state:'active'})
+assert.equal(goalDisplay(race,{seconds:100.1}).state,'lost')
+assert.equal(goalDisplay({stat:'pts',target:255},{done:0,pts:0}).value,'—')
+assert.equal(goalDisplay({stat:'gentle',target:1},{turbos:0,crashes:1}).value,'Un urto')
 import {customers,resultPanel} from '../dist/storia.js'
 import {receipt} from '../dist/ordini.js'
 

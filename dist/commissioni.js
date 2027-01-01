@@ -119,6 +119,19 @@ export function objective(job,r){
   stat==='pts'?Math.floor(value/Math.max(1,r.done))+'%':Math.min(value,target)+'/'+target
  return {won:value>=target,progress}
 }
+// Share the already visible request slot. Separate elapsed time from
+// the countdown for this address and never imply a zero grade before
+// the first delivery. Once lost, a delicate run cannot be recovered.
+export function goalDisplay(job,r){
+ const {won,progress}=objective(job,r)
+ if(job.stat==='seconds')return {label:'Tempo giro',value:Math.ceil(r.seconds)+' / '+job.seconds+' s',state:won?'active':'lost'}
+ if(job.stat==='gentle'&&!won){
+  const reason=r.turbos&&r.crashes?'Turbo e urti':r.turbos?'Turbo usato':r.crashes===1?'Un urto':r.crashes+' urti'
+  return {label:'Obiettivo perso',value:reason,state:'lost'}
+ }
+ return {label:job.label,value:job.stat==='pts'&&!r.done?'—':progress,
+  state:won&&job.stat!=='gentle'?'won':'active'}
+}
 // At the parking decision the walk already has a known duration and
 // grade. Warn only if this choice alone rules out the stated objective.
 export function parkingOutcome(job,r,{pay,walk,report}){

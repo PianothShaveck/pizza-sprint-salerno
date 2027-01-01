@@ -463,7 +463,7 @@ export class Stage{
   }
   this.incontri.enabled=people;
   this.nearGroup=this.incontri.update(t,r,this.lookMode?null:focus,home,this.effects?.reduced,braking);
-  this.signals.update(r);
+  this.signals.update(r,this.lookMode?null:cam);
   this.urgenza.update(r,t,home,this.effects.reduced);
   this.renderGhost(r,home);
   if(this.lookMode)this.effects.stream.mesh.visible=false;

@@ -147,3 +147,10 @@ body.cinema #panel{background:linear-gradient(#04122bba,transparent 23%,transpar
  .shiftBill .ledger{padding-top:2px}
  .shiftSummary .shiftTitle,.shiftSummary .receiptGoal{padding-top:3px;text-wrap:balance}
 }
+
+@media (min-aspect-ratio:117/100) and (max-width:760px){
+ #launch,.brand{left:max(26.5%,calc(var(--edge) + 187px))}
+}
+@media (min-aspect-ratio:117/100) and (max-height:460px){
+ #launch,.brand{left:max(26.5%,calc(var(--edge) + 140px))}
+}

@@ -1,9 +1,9 @@
 import {CHAPTERS,bit,canRun,count,ready,due,ending,deposit,PRICE,CREDIT} from './diario.js'
 import {chapters,endings,script} from './copione.js'
-import {commission,objective,kinds,localShift} from './commissioni.js'
+import {commission,objective,goalDisplay,kinds,localShift} from './commissioni.js'
 import {districtStamp} from './cartoline.js'
 import {flags} from './smalti.js'
-import {icon,euro} from './ui.js'
+import {icon,euro,missedStop} from './ui.js'
 
 const money=n=>n%100?euro(n):(n/100)+' €'
 const bookend=(act,title,i,disabled,arrow)=>'<button data-act="'+act+'" data-id="'+i+'" aria-label="'+title+'"'+(disabled?' disabled':'')+'>'+icon(arrow)+'</button>'
@@ -92,20 +92,22 @@ export function contract(cfg){
 export function resultPanel(cfg,job,r,result,account){
  const s=cfg.story,ok=r.done===3,net=r.money-r.pending
  let info='<div class="shiftTitle">'+job.name+'</div>'
- if(!ok)info+='<p class="center">Le consegne già pagate restano tue.</p>'
+ if(!ok)info+='<p class="center">'+missedStop(r)+(r.done?'<br>Le consegne già pagate restano tue.':'')+'</p>'
  else if(job.own){
   if(job.local){
-   const {won,progress}=objective(job,r)
-   info+='<div class="receiptGoal">'+job.label+' · '+progress+'</div>'
+   const {won}=objective(job,r)
+   const {label,value}=goalDisplay(job,r)
+   info+='<div class="receiptGoal">'+(won?'★ ':'')+label+' · '+value+'</div>'
    if(result?.first)info+='<p class="center">Giri sbloccati · '+job.start+' · +2 € per pizza calda dal prossimo giro</p>'
    else if(won)info+='<p class="center">Nuovo giro disponibile · '+job.start+'</p>'
   }
   else if(!r.stopsHot)info+='<p class="center">Nessuna pizza calda · Soglia 85%</p>'
  }
  else{
-  const {won,progress}=objective(job,r)
+  const {won}=objective(job,r)
+  const {label,value}=goalDisplay(job,r)
   const flag=flags.find(f=>f[1]===s.chapters)
-  info+='<div class="receiptGoal">'+(won?'★ ':'')+job.label+' · '+(job.stat==='gentle'&&won?'Fatto':progress)+'</div>'
+  info+='<div class="receiptGoal">'+(won?'★ ':'')+label+' · '+(job.stat==='gentle'&&won?'Fatto':value)+'</div>'
   if(result?.credit&&(s.seen&bit(1)))info+='<p class="center">Forno −'+money(result.credit)+' · Restano '+money(due(s))+'</p>'
   else if(!won&&job.j===3&&!result?.advanced&&job.i===s.chapters)info+='<p class="center">Riprova o fai il terzo turno per proseguire.</p>'
   if(result?.district?.bike)info+='<p class="center">Nuovo scooter · '+result.district.bike.name+'</p>'

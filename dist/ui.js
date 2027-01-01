@@ -1,3 +1,16 @@
+import {STOP_RADIUS} from './ordini.js'
+
+// Use the physical distance when a custom GPS pin is active. The routed
+// distance can still refer to the pin or the other door of a double.
+export function missedStop(ride){
+ const alt=ride.done===1&&ride.duo?.alt
+ const near=Math.min(ride.range,alt?Math.hypot(alt.x-ride.x,alt.z-ride.z):Infinity)
+ if(!Number.isFinite(near))return ''
+ if(near<=STOP_RADIUS)return ride.v>=1.6?'Frena fino a fermarti nel cerchio':'Sosta incompleta nel cerchio'
+ if(near<60||ride.waypoint||alt)return 'Cliente a '+metric(near)
+ return 'Alla consegna · '+metric(Number.isFinite(ride.left)&&ride.left>=near?ride.left:near)
+}
+
 const lines={
  film:'M3 3h18v18H3zM7 3v18M17 3v18M3 8h4m10 0h4M3 16h4m10 0h4M7 12h10',
  check:'M4 13l5 5L20 6',

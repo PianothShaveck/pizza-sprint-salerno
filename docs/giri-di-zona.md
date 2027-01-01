@@ -64,3 +64,37 @@ Sonnet ha consultato circa 50 immagini e non ha visto i due video. Per il design
 - **Città**. Pavimentazione di 109 tratti e 43 superfici pedonali da dati OpenStreetMap, con riferimenti in `dist/lastricato.js`. Migliorati gli angoli fra strade, i passaggi in Piazza Grasso, il sostegno della ferrovia in via Limongelli e la borsa della persona soccorsa. Su 31.017 vani campionati le soglie sollevate oltre 10 cm scendono da 152 a zero. Restano 17 vani parzialmente interrati sulle pendenze maggiori e insegne ripetute presso l’Annunziata.
 - **Risorse grafiche**. In tre viste su Smaldone e Limongelli il numero di chiamate di disegno resta 58, 58 e 60. I triangoli aumentano rispettivamente dello 0,58%, del 2,23% e del 2,69%. Prova locale Chrome a 390 × 760.
 - **Nomi delle vie**. Su 1.053 nomi, con la larghezza misurata sul carattere caricato, nessun taglio sui sei formati. Le cinque coppie abbreviate allo stesso modo a 320 px differiscono per maiuscole o titolo «Generale».
+
+### Secondo campione · b3b038d
+
+Il materiale comprende 235 schermate, due filmati, 18 serie, quattro corse in tempo reale, quattro simulazioni di campagna e i confronti sugli stessi percorsi. Claude Sonnet 5.6 si è interrotto per limite d’uso prima di restituire un parere. Nessun voto attribuito a Claude.
+
+| Guida simulata | Ricambi | Incarichi completati | Obiettivi raggiunti | Urti | Pizze calde |
+|---|---|---:|---:|---:|---:|
+| Centrale | Serie | 174 | 109 | 406 | 275 |
+| Centrale | Massimi | 174 | 124 | 374 | 387 |
+| Sterzo preventivo | Serie | 174 | 134 | 214 | 363 |
+| Sterzo preventivo | Massimi | 174 | 136 | 214 | 420 |
+
+Con il pilota che schiva, i ricambi fanno arrivare calde altre 57 pizze. Cambiano poco il numero di obiettivi centrati. I risultati riguardano il percorso proposto, il pagamento della sosta e la politica di frenata descritta in `tools/repliche.mjs`.
+
+In altre 120 prove per ciascuno dei cinque incarichi rimasti senza stelle nel confronto base, la stella è risultata ottenibile in tutti e cinque. Abbiamo combinato velocità di crociera di 13, 15, 17,5, 19 e 21 m/s con due velocità minime pianificate in curva di 3,8 e 6 m/s. Stessi tre semi, due livelli di ricambi e due scelte di sterzo. Successi in **A motore basso** 5/120, **Il primo assaggio** 57/120, **L’angolo del forno** 60/120, **La brace** 24/120 e **La prova all’alba** 29/120. I due incarichi centrali dipendono molto dalla velocità di uscita dagli incroci. Non sono percentuali attese per persone reali.
+
+Gemini Neon ha consultato i due filmati per fotogrammi, una selezione delle 18 serie, i dati e parte del codice. Design 6 (3, 3, 3, 3), varietà 6, direzione artistica 6 (3, 3, 3, 3), interfaccia 5,5, identità geografica 6,5, tutorial 5,5. Divertimento, comandi, prestazioni su mobile e ritorno NV.
+
+| Gravità | Riscontro | Intervento e verifica |
+|---|---|---|
+| Alta | Nella seconda corsa a Pastena il pilota si ferma a 15 m dal cliente con la gomma già sgonfia dal turno precedente | Avviso anche in movimento alla ripartenza, riparazione al riepilogo o in officina a 1,50 € per intervento. In corsa si tiene il freno da fermi per 2,5 s e si perdono in totale 8 s. Prove a 30, 60 e 90 Hz, incluse interruzione e precedenza. Il sovrapprezzo in tempo non fa saltare la fase del semaforo. |
+| Media | Portale del semaforo davanti al navigatore | Dissolvenza locale quando si interpone tra camera e pilota. Ricontrollate le due inquadrature. |
+| Media | I ricambi cambiano poco gli esiti delle missioni | Soglia delle buche da 30 a 42 km/h in base al livello delle gomme. Scartata la variante con più spunto perché aumentava gli urti. Resta da misurare il valore percepito degli acquisti. |
+| Bassa | Crediti vicini allo sterzo e poco spazio al turbo | Crediti centrati in verticale e comandi distanziati. |
+| Bassa | Tracolla che attraversa il pedone soccorso | Rivista la posa con lo zaino. |
+| Bassa | Ruolo poco chiaro dello Sprint nella schermata iniziale | Etichetta «Sprint di oggi» e correzione degli spazi sui formati più bassi. Comprensione da verificare con nuovi giocatori. |
+
+### Ulteriori prove prima del terzo campione
+
+- Storia da profilo vuoto su Chrome desktop con cinque formati simulati tra cui due orizzontali. In 1.800 s, 18 turni interi e la prima pizza del diciannovesimo, 55 pizze in totale nel corso di sei capitoli. Nessun errore JavaScript rilevato. Le sequenze sono avanzate automaticamente. Il pilota frena ai pericoli, ripara le gomme, sceglie di pagare e nelle prove di piega entra in curva ad almeno 6 m/s. Sui turni completi P95 di 7,2 ms e P99 tra 7,3 e 7,6 ms, heap JS fra 59,1 e 85,7 MiB. Il campione è stato avviato durante lo sviluppo e precede gli ultimi interventi sulle facciate e sulla riparazione.
+- Le geometrie registrate dal renderer nella storia salivano da 341 a 753 al cambio di percorso. In un controllo separato, sette ripetizioni delle stesse sette partenze con cambio di quartiere, il numero di geometrie e texture a ogni partenza è rimasto costante dal secondo ciclo. Il controllo riguarda le partenze e non esclude perdite su percorsi più lunghi.
+- **Gomma**. Il riavvio immediato permetteva di recuperare gli 8 s. Ora chi lascia la partita perde la riparazione finché la tappa è aperta. Provati riavvio prima e dopo la prima consegna, pagamento ripetuto e persistenza per singolo scooter. In una prova con 1,13 s residui e una camminata da 5 s il test premeva «A piedi» nonostante fosse disabilitato. Verificati il rifiuto senza addebiti e la successiva consegna pagando.
+- **Leggibilità**. Tolto il doppione della qualità durante lo scambio e nascosto il conto alla rovescia della tappa terminata. Restano i cronometri di gara e degli ordini a tempo condiviso. Prove a 320 × 568, 568 × 320, 480 × 320 e 360 × 720. Ripetuti anche i 48 casi di comandi touch senza errori.
+- **Paesaggio**. Intonaci differenziati anche fra sagome con identificativi consecutivi, portoni rivolti verso la strada su case basse e tetti a falde. Verificati gli scorci da via Nicola Petrosino verso via Irno. I nomi sulle vetrine generiche si ripetono meno nei 18 metri vicini all’interno dello stesso settore.

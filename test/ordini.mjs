@@ -10,6 +10,9 @@ const e={w:7,l:300,dir:0}
 const sample={intro:false,done:0,assigned:[],s:0,e,route:[e],initial:300,turns:1,
  range:5,time:60,limit:60,damage:0,bag:35,passes:3,dodges:2,curves:1,charge:1,odometer:0,takenCorners:new Set,
  cars:[{e,s:55,v:6}],events:[{e,s:80,kind:'buca'}],goal:{parking:64}}
+const bend={...sample,job:{kind:'curve',start:1,target:1,label:'Una piega'}}
+assert.equal(objective(bend).text,'Piega ≥18 km/h')
+assert.deepEqual(objective({...bend,curves:2}),{state:'won',text:'Una piega'})
 function order(zone,options={}){
  const ride={...sample,zone,...options}
  return Object.assign(ride,newOrder(ride))

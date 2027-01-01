@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {Ride,streets,field,rng,dist} from '../dist/corsa.js'
 import {Signals,trafficSeconds,waitAtRed} from '../dist/incroci.js'
-import {Scene,Vector3} from '../dist/three.module.js'
+import {Scene,Vector3,PerspectiveCamera} from '../dist/three.module.js'
 import {load,Driver} from './driver.mjs'
 
 const map=load('salerno'),net=streets(map),ground=field(load('relief')),lights=net.lights
@@ -37,6 +37,26 @@ for(const p of lights.points){
     assert.equal(rider.light.color,name)
     assert.deepEqual(item.lamp.children.filter(o=>o.visible).map(o=>o.name),[name])
     assert(rider.light.left>0&&rider.light.left<5.41)
+  }
+  // A signal above the rider should fade near the HUD and recover
+  // its original material without changing the state of any other lamp.
+  const camera=new PerspectiveCamera(60,1,.1,120)
+  const lens=item.lamp.localToWorld(new Vector3(p.e.lane||.34,5.59,0))
+  const solid=item.lamp.material,lightsOn=item.lamp.children.map(l=>l.material)
+  for(const [range,y,kind] of [[6,.93,0],[6,.68,1],[6,.36,2],[6,.93,0],[15,.95,2]]){
+    const depth=range/Math.hypot(1,y/Math.sqrt(3))
+    camera.position.copy(lens).add(new Vector3(0,-depth*y/Math.sqrt(3),depth))
+    signs.update(rider,camera)
+    assert.equal(item.lamp.visible,kind!==0)
+    if(kind===1){
+      assert(item.lamp.material.opacity<1&&item.lamp.material.opacity>0)
+      assert.equal(solid.opacity,1)
+    }
+    if(kind===2){
+      assert.equal(item.lamp.material,solid)
+      item.lamp.children.forEach((v,i)=>assert.equal(v.material,lightsOn[i]))
+    }
+    assert.deepEqual(item.lamp.children.filter(o=>o.visible).map(o=>o.name),['green'])
   }
   if(item.person){
     const {x,z}=item.person.getWorldPosition(new Vector3())

@@ -1,6 +1,29 @@
 import assert from 'node:assert/strict'
-import {restore,earnStars,totalStars,bikes,unlocked,price,buy,parts,train,skills,canBuySkill,buySkill,activeSkill} from '../dist/carriera.js'
+import {repairTyre,SERVICE_COST,restore,earnStars,totalStars,bikes,unlocked,price,buy,parts,train,skills,canBuySkill,buySkill,activeSkill} from '../dist/carriera.js'
 import {garage,summary} from '../dist/officina.js'
+const flat={bike:0,flats:3,bank:SERVICE_COST-1}
+assert(!repairTyre(flat,0))
+assert.equal(flat.flats,3)
+flat.bank++
+assert(!repairTyre(flat,1))
+assert(repairTyre(flat,0))
+assert.equal(flat.bank,0)
+assert.equal(flat.flats,2)
+flat.bank=500
+assert(!repairTyre(flat,0))
+assert.equal(flat.bank,500)
+flat.flats|=1
+assert(repairTyre(flat,0))
+assert.equal(flat.bank,500-SERVICE_COST)
+const short={done:0,pts:0,range:14.8,left:320,crashes:1}
+const missed=summary({},short)
+assert.match(missed,/Cliente a 15 m/)
+assert.doesNotMatch(missed,/Qualità/)
+assert.match(summary({},{...short,range:11,v:4}),/Frena/)
+assert.match(summary({},{...short,range:11,v:0}),/Sosta incompleta/)
+assert.match(summary({},{...short,range:140,left:2,waypoint:{}}),/Cliente a 140 m/)
+assert.match(summary({},{...short,range:220,done:1,x:0,z:0,duo:{alt:{x:0,z:24}}}),/Cliente a 24 m/)
+assert.match(summary({},{...short,done:1,pts:89}),/89%/)
 const cfg=restore(JSON.stringify({bank:800,stars:{0:1,p5:2},tune:[0,2,3,1],sound:false}));
 assert.equal(totalStars(cfg),3);
 assert(unlocked(cfg,bikes[1])&&!unlocked(cfg,bikes[2]));

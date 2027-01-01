@@ -44,6 +44,14 @@ const cathedral=new Set([1572255916,1572255917]);
 const muro=[0xffdca1,0xf6ab80,0xffefdb,0xf1ba90,0xfbddb9,0xf9eac9,0xf4c888,0xfff0cc,0xf7b7a0,0xf3dbba,0xe5c09b,0xf6e6c6];
 
 const marconi=[0xe4f0e2,0xf4eece,0xfffcf4,0xe7916d,0xffe6c1,0xeee6d4,0xc0e1e4,0xf8c66c];
+// Consecutive OSM footprint identifiers have almost identical first
+// samples in the simulation's LCG. Scatter only the finish selection,
+// leaving the street layout, vegetation and gameplay seeds unchanged.
+export function plasterSeed(id){
+ const h=Math.imul(id^(id>>>16),0x45d9f3b)
+ return (h^(h>>>16))>>>0
+}
+const irno=[0xffe6c6,0xffdb94,0xeee7d3,0xe5a68b,0xffecd4,0xc0d4c7,0xbfcbd0,0xf5c990]
 const caseModerne=[0xefe9e1,0xf0b464,0xe3c7b5,0xf3ddc2,0xd78c76,0xe1e5d8,0xfaf1d1,0xe3c5a4];
 // Individual character of the public buildings flanking the centre.
 // Keys are OSM footprints. Values specify plaster, window bay and entrance.
@@ -290,6 +298,21 @@ function upland(t,Y){
   }
  }
 }
+// Keep the shop atlas small. Resolve repeats in footprint order, so a
+// street keeps the same shops as a tile changes detail or is reloaded.
+// If a block is crowded, leave a plain window instead of another sign.
+export function shopIndex(block,x,z,preferred){
+ let used=0
+ for(const sign of block){
+  if((x-sign.x)**2+(z-sign.z)**2<18**2)used|=1<<sign.n
+ }
+ if(used===255)return -1
+ let n=preferred
+ while(used&(1<<n))n=(n+3)%8
+ block.push({x,z,n})
+ return n
+}
+
 export class City{
  constructor(scene,map,Y,cpu,lights=null){
   this.scene=scene;this.Y=Y;this.cpu=cpu;this.map=map;this.noise=noise();this.tiles=new Map;this.live=new Map;
@@ -1071,6 +1094,7 @@ export class City{
   upland(t,Y.raw||Y);
   group.add(yield* this.ground(t,q,job));
   if(t.frames)for(const frame of t.frames)underpass(b,Y,frame,q===2)
+  const block=[]
   for(let [id,h,p] of t.build){
    if(job&&performance.now()>=job.until)yield;
    const dock=sheds.has(id);
@@ -1079,8 +1103,9 @@ export class City{
    const seafront=classic&&z0>-970&&z0<x0*.41-730;
    const beach=x0>1760&&z0>x0*.66-1475;
    const civic=palazzi[id],industry=dock||!classic&&(h<=2&&p.length<16&&x0>3850||x0<-840&&z0>-850);
-   const palette=classic?muro:beach?marconi:caseModerne;
-   let col=civic?civic[0]:industry?0xd4dedf:palette[F(random()*palette.length)],roof=random()>.42?0xc37651:0xdbad88;
+   const finish=plasterSeed(id),valley=x0>1040&&x0<2190&&z0<-1020&&z0>-3110
+   const palette=classic?muro:beach?marconi:valley?irno:caseModerne;
+   let col=civic?civic[0]:industry?0xd4dedf:palette[(F(random()*palette.length)+finish)%palette.length],roof=random()>.42?0xc37651:0xdbad88;
    let area=0,base=0,low=1e6,high=0,poly=[];
    for(let i=0;i<p.length;i+=2){
     let x=p[i],z=p[i+1],y=Y(x,z);area+=x*p[(i+3)%p.length]-z*p[(i+2)%p.length];base+=y;low=min(low,y);high=max(high,y);poly.push(new T.Vector2(x,z))
@@ -1092,6 +1117,7 @@ export class City{
    let dir=area>0?1:-1,urban=h>=3&&base<65;
    let kind=civic?civic[1]:industry?7:classic?(id%5===1?2:id%4===0?1:id%11===2?3:0):h>=5?4+id%2:h===1?6:id%4===1?1:id%3===0?0:4;
    if(!q)roof=0xbea798;
+   const dwelling=!industry&&!civic&&h<=3&&p.length<=32
    const commercial=urban&&!industry&&!civic&&(id%4!==0||seafront||beach);
    for(let i=0;i<p.length;i+=2){
     if(job&&!(i%8)&&performance.now()>=job.until)yield;
@@ -1105,8 +1131,17 @@ export class City{
     }
     if(l<1.6){face(b,foundation,top,col);continue}
     const count=max(1,Math.round(l/(industry?6:civic?4.22:3.85)));
-    const lo=Y(x,z),hi=Y(X,Z),start=min(top,max(base+3.45,(hi+lo)/2+3.12));
-    if(terraced){
+    const lo=Y(x,z),hi=Y(X,Z),delta=hi-lo,w=l/count;
+    // A block on a hill can have a level frontage on the uphill street.
+    // Keep stepped masonry on the steep sides and at blind walls.
+    let exposed=false;
+    const doorway=dwelling&&l>5&&w>2.65&&abs(delta)/l<.13&&top-max(lo,hi)>2.47
+    if(q===2&&l>3&&l<114&&(!terraced||doorway)){
+     const [d]=nearWay((x+X)/2+nx*1.5,(z+Z)/2+nz*1.5,t.roads);
+     exposed=d>-.9&&d<13
+    }
+    const porch=doorway&&exposed
+    if(terraced&&!porch){
      const bottom=low+1.24,levels=max(1,Math.round((top-bottom)/3.35)),step=(top-bottom)/levels;
      const row=h>3&&id%3===1?1:kind;
      face(b,foundation,bottom,0xaa8e76);
@@ -1120,32 +1155,45 @@ export class City{
      }
      continue
     }
-    const shop=F(random()*8),main=id%count;
+    const shop=terraced?finish%8:F(random()*8),main=id%count;
+    let start=min(top,max(porch?-Infinity:base+3.45,(hi+lo)/2+3.12));
+    if(porch&&top-start<2.1)start=top;
     // Leave room for unlettered windows beside the entrance. A single
     // shop occupies several bays, especially outside the historic centre.
     const spacing=classic||seafront?2:beach?3:4;
-    let exposed=false;
-    if(q===2&&l>3&&l<114){
-     let [d]=nearWay((x+X)/2+nx*1.5,(z+Z)/2+nz*1.5,t.roads);
-     exposed=d>-.9&&d<13
-    }
     // Step down with the street instead of leaving shop doors floating
     // above an averaged building base on the hillsides.
-    const delta=hi-lo,w=l/count;
     const floor=u=>min(start-1.6,lo+u*delta-.2);
-    const sills=exposed&&(urban||industry)&&shopSills(Y,x,z,dx,dz,lo,hi,count,start-1.6)
+    const sills=exposed&&(urban||industry||porch)&&shopSills(Y,x,z,dx,dz,lo,hi,count,start-1.6)
     if(!sills)b.quad([x,foundation,z],[X,foundation,Z],[X,floor(1),Z],[x,floor(0),z],0x958779);
-    if(urban||industry){
+    if(urban||industry||porch){
      for(let j=0;j<count;j++){
       let u=j/count,v=(j+1)/count,x1=x+u*dx,z1=z+u*dz,x2=x+v*dx,z2=z+v*dz;
       const bay=j+(id%spacing)
-      const shopfront=commercial&&w>2.5&&j!==main&&bay%spacing===1;
+      const sign=commercial&&w>2.5&&j!==main&&bay%spacing===1?
+       shopIndex(block,(x1+x2)/2,(z1+z2)/2,(shop+3*F(bay/spacing))%8):-1;
       const window=classic||seafront||(id+j)%4!==2?14+((id+F(bay/spacing))%2):12+id%2
-      const n=civic?(j===main?9:civic[2]):industry?13:j===main?8+id%4:shopfront?(shop+3*F(bay/spacing))%8:window;
+      const n=civic?(j===main?9:civic[2]):industry?13:j===main?8+id%4:sign>=0?sign:window;
       const y1=sills?sills[j]:floor(u),y2=sills?sills[j+1]:floor(v)
       if(sills)b.quad([x1,foundation,z1],[x2,foundation,z2],[x2,y2,z2],[x1,y1,z1],0x958779)
+      if(porch&&j!==main&&!urban){
+       walls.quad([x1,y1,z1],[x2,y2,z2],[x2,start,z2],[x1,start,z1],col,-dir*.25,.123,((i+id+j)%4+(dir>0?1:0))*.25,.876-kind*.125)
+       continue
+      }
+      if(porch&&j===main&&start-max(y1,y2)>2.35){
+       const cx=(x1+x2)/2,cz=(z1+z2)/2
+       // A short projecting lintel and a brass lamp.
+       // Do not extend the threshold or landing onto the carriageway.
+       const tile=finish%3===0?0x365856:0xa65439
+       const span=w*.76,cap=start-.29
+       b.box(cx+nx*.15,cap-.12,cz+nz*.15,span,.09,.38,0x72523e,a)
+       b.box(cx+nx*.18,cap-.045,cz+nz*.18,span+.1,.085,.48,tile,a)
+       const u=(finish%2?1:-1)*.39
+       b.box(cx+(x2-x1)*u+nx*.09,cap-.56,cz+(z2-z1)*u+nz*.09,.18,.21,.19,0xffe7ac,a)
+       b.box(cx+(x2-x1)*u+nx*.09,cap-.35,cz+(z2-z1)*u+nz*.09,.25,.07,.27,0x293d43,a)
+      }
       doors.quad([x1,y1,z1],[x2,y2,z2],[x2,start,z2],[x1,start,z1],col,-dir*.248,.248,(n%4+(dir>0?1:0))*.25+dir*.001,.751-F(n/4)*.25);
-      if(exposed&&shopfront&&(j+id)%3!==0){
+      if(exposed&&sign>=0&&(j+id)%3!==0){
        const xc=(x1+x2)/2,zc=(z1+z2)/2,bot=min(start-.55,(y1+y2)*.5+2.95);
        const pt=(s,L,y)=>[xc+dx/l*s+nx*L,y,zc+dz/l*s+nz*L];
        for(let n=0;n<7;n++){
@@ -1166,7 +1214,7 @@ export class City{
     if(q===2&&l>2.65){
      b.box((x+X)/2,top-.25,(z+Z)/2,l+.25,.32,.6,0xfff0d7,a);
      if(urban)b.box((x+X)/2,start-.12,(z+Z)/2,l+.03,.17,.4,0xfff2d5,a);
-     if(!exposed||!urban)continue;
+     if(!exposed||!urban||top-start<2.1)continue;
      const classicBay=kind===2||kind===3,modern=kind===4||kind===5;
      const point=(u,y,v)=>[x+dx*u+nx*v,y,z+dz*u+nz*v];
      if(classicBay){
@@ -1206,7 +1254,7 @@ export class City{
      }
     }
    }
-   if(terraced&&p.length===8&&h<4&&tiledRoof(b,p,top,roof))continue;
+   if((terraced||dwelling&&!classic&&(valley||finish%3!==0))&&p.length===8&&h<4&&tiledRoof(b,p,top,roof))continue;
    for(let [i,j,k] of T.ShapeUtils.triangulateShape(poly,[])){
     let pt=i=>[p[2*i],top,p[2*i+1]];b.tri(pt(i),pt(j),pt(k),roof)
    }

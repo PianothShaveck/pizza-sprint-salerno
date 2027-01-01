@@ -143,6 +143,7 @@ export function objective(r){
  const ok=achieved(r,r.time);
  let state='active',text=j.label;
  if(j.kind==='time')text='Sprint '+Math.max(0,Math.ceil(j.deadline-((j.startTime??r.limit)-r.time)))+' s';
+ if(j.kind==='curve'&&!ok)text='Piega ≥18 km/h'
  if(j.kind==='turbo'&&j.progress>0&&!ok)text='Turbo '+Math.floor(j.progress)+'/45 m';
  if(j.kind==='precision'&&r.range<=STOP_RADIUS)text=ok?'Stop qui!':'Ancora '+Math.ceil(r.range-j.target)+' m';
  if(j.kind==='time'||j.kind==='clean'||j.kind==='express'){

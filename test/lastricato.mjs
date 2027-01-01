@@ -2,12 +2,24 @@ import assert from 'node:assert/strict'
 import {load} from './driver.mjs'
 import {roadSections,markingLimits} from '../dist/viabilita.js'
 import {roadSurface,squareSurface} from '../dist/lastricato.js'
-import {City,nearWay,shopSills,streetCorner,edgeJoin,paintRuns} from '../dist/citta.js'
+import {City,nearWay,shopSills,streetCorner,edgeJoin,paintRuns,shopIndex,plasterSeed} from '../dist/citta.js'
 import {schoolFrontage,limongelli,underpass} from '../dist/piazzali.js'
 import {metroRoute} from '../dist/metro.js'
 import {field,streets} from '../dist/corsa.js'
 import {roadField} from '../dist/pendenza.js'
 
+// Plaster must remain stable when neighbouring buildings stream in.
+const finishes=[1135083411,1135083417,1135083418].map(id=>plasterSeed(id)%8)
+assert.notEqual(finishes[0],finishes[1])
+assert.notEqual(finishes[1],finishes[2])
+assert.equal(plasterSeed(1135083411)%8,finishes[0])
+// Two corners off Via Roma used to show the same gelateria.
+const block=[]
+assert.equal(shopIndex(block,-534.56,-1023.14,2),2)
+assert.notEqual(shopIndex(block,-524.55,-1018.9,2),2)
+for(let i=0;i<6;i++)assert.ok(shopIndex(block,-530,-1020+i,2)>=0)
+assert.equal(shopIndex(block,-532,-1018,2),-1)
+assert.equal(shopIndex(block,-460,-999,2),2)
 const map=load('salerno'),{open,junctions}=roadSections(map)
 // Anchors refer to the current map. Recheck them when replacing OSM data.
 for(const [kind,ways,squares] of [['sett',75,4],['slab',34,39]]){

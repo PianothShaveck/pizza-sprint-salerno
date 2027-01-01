@@ -5,7 +5,9 @@ import {pointKey} from './viabilita.js'
 const {abs,min,max,cos,sin,hypot,sqrt}=Math
 const green=3.1,amber=1.5,half=5,period=half*2
 // Rider clocks pause at an earned red light. Traffic keeps its own time.
-export const trafficSeconds=r=>r.seconds+(r.signalWait||0)
+// The service surcharge affects deadlines but cannot skip a light phase
+// or move a pedestrian across the road in a single frame.
+export const trafficSeconds=r=>r.seconds+(r.signalWait||0)-(r.road?.repairPenalty||0)
 export function waitAtRed(r,dt,gas){
  const q=r.light,a=r.road?.waitFor
  if(r.cool||r.v>=1.4||gas)return 0
@@ -245,13 +247,27 @@ function walker(id){
   const sleeve=right.finish()
   sleeve.position.set(.178,1.244,0)
   b.skin(shirt,[[.767,.185,.134,0],[1.129,.187,.134,0],[1.281,.218,.14,0],[1.35,.082,.08,0]],1)
-  // Wrap the strap over the shoulder and hold the satchel in front
-  // of the hip, clear of the right arm as it swings past.
-  b.rod(white,[-.133,1.29,-.008],[-.134,1.268,.143],.016)
-  b.rod(white,[-.134,1.268,.143],[.117,.921,.157],.016)
-  b.panel(0x824228,.106,.855,.155,.184,.174,.098)
-  b.panel(0xb56339,.106,.904,.198,.189,.088,.034)
-  b.box(0xffc257,.109,.87,.217,.037,.023,.012)
+  if(key===1){
+   // Backpack fixed to the torso. Its loops follow the shoulders, leaving
+   // the front of the shirt clear when the pedestrian bends to check a knee.
+   const leather=0x663121
+   b.oval(leather,0,1.065,-.151,.179,.235,.113,null,8,6)
+   b.panel(0xb96c39,0,1.062,-.213,.296,.302,.107)
+   b.panel(0x86412a,0,1.111,-.266,.285,.118,.043)
+   b.box(0xf8c672,0,1.056,-.29,.041,.039,.012)
+   for(const side of [-1,1]){
+    const x=.119*side
+    b.rod(leather,[x,1.22,-.156],[x,1.33,-.033],.021)
+    b.rod(leather,[x,1.33,-.033],[x,1.294,.145],.021)
+    b.rod(leather,[x,1.294,.145],[x,1.172,.143],.021)
+    b.rod(leather,[x,1.172,.143],[side*.184,1.012,.085],.021)
+    b.rod(leather,[side*.184,1.012,.085],[side*.15,.986,-.136],.021)
+   }
+  }else if(key===0){
+   b.oval(0x4a2d24,0,.905,0,.195,.037,.147,null,10,4)
+   b.panel(0x824228,.052,.864,.155,.225,.134,.082)
+   b.box(0xffc257,.052,.883,.2,.047,.021,.012)
+  }
   b.rod(skin,[0,1.31,0],[0,1.463,0],.067)
   b.oval(skin,0,1.506,0,.134,.172,.138,null,8,6)
   b.oval(skin,0,1.479,.13,.017,.024,.022,null,6,4)
@@ -399,6 +415,48 @@ function animateWalker(item,r,Y,now){
  }
 }
 
+// When riding under an overhead light, its housing may pass between the
+// camera and the HUD. Fade only the near lamp, never its pedestrian or
+// the next crossing. Keep the unmodified materials for all farther lights.
+const lensPoint=new T.Vector3(),fades=new WeakMap(),opaque=new WeakMap()
+function dim(mesh,step){
+ if(!opaque.has(mesh))opaque.set(mesh,mesh.material)
+ const base=opaque.get(mesh)
+ if(step===10){mesh.material=base;return}
+ let bank=fades.get(base)
+ if(!bank){bank=[];fades.set(base,bank)}
+ if(!bank[step]){
+  const m=base.clone()
+  m.transparent=true;m.opacity=step/10
+  bank[step]=m
+ }
+ mesh.material=bank[step]
+}
+export function lampStep(distance,screenY){
+ const proximity=1-T.MathUtils.smoothstep(distance,7.6,11.5)
+ return Math.round(10*(1-proximity*T.MathUtils.smoothstep(screenY,.51,.84)))
+}
+function clearView(item,cam){
+ const m=item.lamp
+ let step=10
+ if(cam){
+  const {p,root}=item,{e}=p,lateral=e.lane||.34
+  lensPoint.set(p.x-e.dz*lateral+e.dx*1.25,root.position.y+5.59,p.z+e.dx*lateral+e.dz*1.25)
+  const distance=lensPoint.distanceTo(cam.position)
+  if(distance<11.5){
+   lensPoint.project(cam)
+   if(lensPoint.z<1)step=lampStep(distance,lensPoint.y)
+  }
+ }
+ if(step===(item.step??10))return
+ item.step=step
+ m.visible=step>0
+ if(step){
+  dim(m,step)
+  for(const lens of m.children)dim(lens,step)
+ }
+}
+
 export class Signals{
  constructor(scene,Y,lights){
   this.scene=scene
@@ -423,8 +481,9 @@ export class Signals{
   }
   this.scene.add(root)
  }
- update(r){
+ update(r,cam=null){
   let count=0
+  if(cam)cam.updateMatrixWorld()
   if(r.road&&!r.timeTrial&&(!r.free||r.tourPeople!==false))for(const item of r.road.walkers.values()){
    const p=item.p
    if(!p.plain||(r.x-p.x)**2+(r.z-p.z)**2>=48**2)continue
@@ -449,6 +508,7 @@ export class Signals{
    }
    if(!item.root)this.build(item)
    item.root.visible=true
+   if(item.step<10||d<22**2)clearView(item,cam)
    const state=color(phase(p,trafficSeconds(r)))
    if(item.state!==state){
     item.state=state

@@ -9,7 +9,7 @@ const count=kind=>events.filter(e=>e.k===kind).length
 let bonus=0,passes=0,crashes=0
 
 for(const manual of [true,false]){
-  let attended=0
+  let attended=0,walked=0
   for(let i=0;i<zones.length;i++){
     events.length=0
     r.reset(i)
@@ -22,10 +22,21 @@ for(const manual of [true,false]){
       assert.equal(ride.time,time)
       assert.equal(ride.money,money)
       assert.equal(ride.done,done)
-      assert(ride.resolveParking(manual))
-      assert(!ride.resolveParking(manual))
-      assert.equal(ride.bill.fee,manual?fee:0)
-      assert.equal(ride.time,manual?time:Math.max(0,time-wait))
+      // A roadside repair can leave less time than the walk requires.
+      // Pressing a disabled option must neither charge nor dismiss it.
+      const pay=manual||time<=wait
+      if(!manual&&pay){
+        assert.equal(ride.encounter.walk,null)
+        assert(!ride.resolveParking(false))
+        assert.equal(ride.time,time)
+        assert.equal(ride.money,money)
+        assert.equal(ride.done,done)
+      }
+      assert(ride.resolveParking(pay))
+      assert(!ride.resolveParking(pay))
+      assert.equal(ride.bill.fee,pay?fee:0)
+      assert.equal(ride.time,pay?time:time-wait)
+      if(!pay)walked++
     }})
     assert(completed,zones[i][0]+' consegne '+r.done+' di 3')
     assert.equal(count('drop'),3)
@@ -47,6 +58,7 @@ for(const manual of [true,false]){
     assert(r.money>0&&r.stars>0)
     bonus+=r.bonus;passes+=r.passes;crashes+=r.crashes
   }
+  if(!manual)assert(walked>0,'Almeno una consegna a piedi')
   assert(attended>0,manual?'Almeno un pagamento':'Almeno una consegna a piedi')
 }
 assert(bonus>0&&passes>0&&crashes>0)

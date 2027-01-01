@@ -1,14 +1,26 @@
 import assert from 'node:assert/strict'
-import {Ride,streets,field,rng,dist} from '../dist/corsa.js'
+import {Ride,streets,field,rng,dist,softCrossing} from '../dist/corsa.js'
 import {load,Driver} from './driver.mjs'
 import {roadField} from '../dist/pendenza.js'
 import {pinOn} from '../dist/giro.js'
 import {parking} from '../dist/ordini.js'
-import {Signals} from '../dist/incroci.js'
+import {Signals,lampStep} from '../dist/incroci.js'
 import {Scene,Vector3} from '../dist/three.module.js'
-import {PUMP_TIME,redLine,riskAtRed,riskAtDoor,streetRules,pedestrianLimit} from '../dist/strada.js'
+import {trafficSeconds} from '../dist/incroci.js'
+import {PUMP_TIME,REPAIR_SECONDS,redLine,riskAtRed,riskAtDoor,streetRules,pedestrianLimit} from '../dist/strada.js'
 import {restore} from '../dist/carriera.js'
 
+// Screen coordinates measured above the scooter on Tafuri and Carnale.
+// A light down the street or below the HUD remains fully visible.
+assert.equal(lampStep(5.2,1.12),0)
+assert.equal(lampStep(7.23,.87),0)
+assert.equal(lampStep(8,.4),10)
+assert.equal(lampStep(30,.99),10)
+assert(lampStep(9,.88)>0&&lampStep(9,.88)<10)
+for(const [level,speed] of [30,34,38,42].entries()){
+ assert(softCrossing((speed+.49)/3.6,level))
+ assert(!softCrossing((speed+.51)/3.6,level))
+}
 const net=streets(load('salerno')),ground=roadField(field(load('relief')),net)
 const events=[],r=new Ride(net,ground,(name,value)=>events.push({name,value}))
 const count=code=>events.filter(e=>e.name===code).length
@@ -72,9 +84,27 @@ r.step(1,{brake:true});r.step(.01,{});assert.equal(r.road.pump,0)
 for(let i=0;i<60*PUMP_TIME-1;i++)r.step(1/60,{brake:true})
 assert(r.road.flat)
 r.step(1/60,{brake:true});assert(!r.road.flat&&r.maxSpeed>11&&r.turboReady)
-assert(Math.abs(repairStart-r.time-1-PUMP_TIME)<1e-6)
+assert.equal(REPAIR_SECONDS,8)
+assert(Math.abs(repairStart-r.time-1-REPAIR_SECONDS)<1e-6)
+assert(Math.abs(r.seconds-1-REPAIR_SECONDS)<1e-6)
 assert.equal(r.move,false)
 assert.equal(count('wheel'),1);assert.equal(restore('{"flats":5}').flats,5)
+for(const hz of [30,60,90]){
+ start()
+ const budget=r.time
+ r.move=true
+ r.road.waitFor={moving:true,thanks:r.seconds}
+ r.step(1/hz,{brake:true})
+ assert.equal(r.time,budget)
+ assert.equal(r.road.pump,0)
+ r.road.waitFor=null
+ const redClock=trafficSeconds(r)
+ for(let i=0;i<hz*PUMP_TIME;i++)r.step(1/hz,{brake:true})
+ assert.equal(r.road.flat,false)
+ assert(Math.abs(budget-r.time-REPAIR_SECONDS)<1e-6)
+ assert(Math.abs(trafficSeconds(r)-redClock-PUMP_TIME)<1e-6)
+ assert.equal(count('wheel'),1)
+}
 flat=false
 
 // Unscripted motion on Piazza San Francesco d'Assisi. Only set the

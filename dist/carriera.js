@@ -7,6 +7,13 @@ export {skills};
 
 // Save v1 is kept so the original wallet, stars and upgrades survive.
 export const saveKey='pizza-sprint-v1';
+export const SERVICE_COST=150
+export function repairTyre(cfg,bike){
+ if(cfg.bike!==bike||!(cfg.flats&(1<<bike))||cfg.bank<SERVICE_COST)return false
+ cfg.flats&=~(1<<bike)
+ cfg.bank-=SERVICE_COST
+ return true
+}
 export const parts=[
  ['Motore','Accelerazione e velocità','engine',450],
  ['Freni','Riduce lo spazio di arresto','brake',350],

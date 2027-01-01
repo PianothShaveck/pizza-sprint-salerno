@@ -1,4 +1,4 @@
-import {streetRules,streetStep,hardHole,pump,heldByPatrol,damageWheel,pedestrianLimit} from './strada.js'
+import {streetRules,streetStep,hardHole,potholeLimit,pump,heldByPatrol,damageWheel,pedestrianLimit} from './strada.js'
 import {partialBoost,coast,bankBoost} from './centraline.js'
 import {humpSite,approachHump,rollHump} from './dossi.js'
 import {sideOrder,collectSideOrder} from './bivi.js'
@@ -15,9 +15,9 @@ import {twoDoors,doubleJob,bonusTime} from './doppia.js';
 import {parkingBay,inBay} from './sosta.js';
 import {Crossings,trafficSeconds,waitAtRed} from './incroci.js';
 export {HANDOFF,STOP_RADIUS};
-export const POTHOLE_KMH=30;
+export const POTHOLE_KMH=potholeLimit();
 // Compare displayed km/h so that a visible 30 never costs an impact.
-export const softCrossing=v=>Math.round(v*3.6)<=POTHOLE_KMH;
+export const softCrossing=(v,level)=>Math.round(v*3.6)<=potholeLimit(level);
 export const {min,max,sin,cos,hypot,abs,atan2,PI}=Math;
 export const clamp=(v,l,h)=>max(l,min(h,v)),mix=(a,b,t)=>a+(b-a)*t,wrap=a=>atan2(sin(a),cos(a)),dist=(a,b)=>hypot(a.x-b.x,a.z-b.z);
 export function rng(seed){return ()=>((seed=(Math.imul(seed,1664525)+1013904223)|0)>>>0)/4294967296}
@@ -1265,10 +1265,10 @@ export class Ride{
      // A rider boxed in by traffic can feather the brake and roll
      // through. Sample once at contact, including when leaving a stop.
      if(q.kind==='buca'){
-      q.soft=softCrossing(this.v)
+      q.soft=softCrossing(this.v,this.tune[2])
       if(q.soft){
        if(this.v>1.3)this.emit('suspension')
-      }else this.impact(clamp(Math.round((this.v*3.6-POTHOLE_KMH)*.42),2,9),q.kind)
+      }else this.impact(clamp(Math.round((this.v*3.6-potholeLimit(this.tune[2]))*.42),2,9),q.kind)
      }else this.impact(q.kind==='lavori'?14:22,q.kind)
     }
     if(q.kind!=='buca'||!q.soft&&this.v>5)this.deflect(q,side,w,dt)
@@ -1452,11 +1452,13 @@ export class Ride{
     this.bill=null;this.begin(this.goal);this.emit('next')}
    return
   }
-  const pumping=pump(this,dt,gas,brake);
+  // Holding the brake to yield is not consent to spend repair time.
+  const wait=this.move?waitAtRed(this,dt,gas):0;
+  const pumping=pump(this,dt,gas,brake&&!wait);
   if(gas)this.move=true;
-  const wait=this.move&&!pumping?waitAtRed(this,dt,gas):0,elapsed=dt-wait;
+  const elapsed=pumping||dt-wait;
   this.cool=max(0,this.cool-elapsed);this.stun=max(0,this.stun-elapsed);
-  // A pre-departure repair costs only the time spent pumping.
+  // Repairs count against both the stop deadline and the shift goal.
   if(this.move||pumping){
    this.signalWait+=wait;
    this.chainTime=max(0,this.chainTime-elapsed);

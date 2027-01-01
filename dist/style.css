@@ -275,7 +275,7 @@ h1{font:1.95rem/1.15 Race;letter-spacing:-.025em;margin:0}p{margin:8px 0 12px;li
 @media(min-width:950px) and (pointer:fine){
  .keyboard .key:not(.teach):not(.pressed){opacity:.42}
 }
-#gain{top:auto;bottom:calc(var(--bottom) + 80px);font-size:1.55rem}
+#gain{top:auto;bottom:calc(var(--bottom) + 60px);font-size:1.55rem}
 #gain span{font-size:.87rem}
 #parking{padding-bottom:4px}
 .choiceLabel{margin:0 0 7px;font-size:.78rem;color:#d4e5f1}
@@ -488,6 +488,7 @@ h1{font:1.95rem/1.15 Race;letter-spacing:-.025em;margin:0}p{margin:8px 0 12px;li
 
 /* One priority slot for the lesson or the traffic warning. */
 #hud:has(#coach:not([hidden])) #flash{display:none}
+#hud.drop #quality,#hud.drop #heat,#hud.drop #time:not(.race,.shared){display:none}
 #hud.drop #gain{display:block;cursor:pointer;pointer-events:auto}
 #hud.drop #gain:active{transform:translateX(-50%) scale(.97)}
 #hud.drop #gain{padding-inline:19px}
@@ -559,6 +560,7 @@ h1{font:1.95rem/1.15 Race;letter-spacing:-.025em;margin:0}p{margin:8px 0 12px;li
 .decide em{font-size:clamp(.83rem,3.8vw,1rem)}
 #hud.drop #gain{width:max-content;max-width:94vw;white-space:nowrap;line-height:1.13}
 #hud.drop #gain span{white-space:normal;text-wrap:balance;font-size:.94rem;line-height:1.21}
+#hud.drop #gain .goalUpdate{border-top:1px solid #142b4838;padding-top:4px;margin-top:4px}
 @media(min-aspect-ratio:117/100){
  #hud.drop #gain{left:23%;top:50%;bottom:auto;width:min(42vw,295px);transform:translate(-50%,-50%);animation:none;padding:9px 10px}
  #hud.drop #gain:active{transform:translate(-50%,-50%) scale(.97)}
@@ -866,3 +868,25 @@ body.styling #panel{background:linear-gradient(#071a3399,transparent 19%,transpa
 .resetButtons button{flex:1;min-height:48px;border-radius:16px;background:#355473;font-weight:850}
 .resetButtons [data-act=confirmReset]{background:#ab332f;color:#fff}
 #resetError:empty{display:none}
+
+@media (min-width:480px) and (max-height:480px){
+ #card.custodyCard{width:min(580px,100%)}
+ .custodyCard #body{display:grid;grid-template-columns:30% 1fr;gap:0 12px;align-items:center}
+ .custodyCard .custody{width:100%;margin:0;grid-row:1/3;height:95px}
+ .custodyCard .outcome{min-width:0}
+ .custodyCard .outcome p,.custodyCard .receipt{margin:2px 0}
+ .custodyCard .end{grid-column:2}
+}
+@media (max-width:479px) and (max-height:480px){
+ .custodyCard .custody{display:none}
+}
+
+#card [data-act=pumpTyre] small{display:block;color:#b9d1e5;line-height:1.15;font-size:.78rem}
+#card [data-act=pumpTyre] b{white-space:nowrap}
+@media (max-width:380px) and (orientation:portrait){
+ #hud:not(.oneHand):not(.bigKeys) #power{bottom:calc(var(--bottom) + 90px)}
+ #hud.bigKeys:not(.oneHand){--power-bottom:calc(var(--key-bottom) + var(--key-h) + 18px)}
+}
+@media (orientation:portrait){
+ [data-state=ride] #attrib{left:50%;transform:translateX(-50%);white-space:nowrap}
+}
