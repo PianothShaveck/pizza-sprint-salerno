@@ -116,8 +116,7 @@ body:not(.keyboard) #hud:not(.drop) #power.charged ~ #keys #gas:not(.kickReady):
 #hud.oneHand:not(.drop) #pedals #gas.pressed{background:#ffbf26}
 #hud.oneHand:not(.drop) #pedals #brake.pressed{background:#b62921;color:#fff}
 #hud.oneHand #pedals #brake.pressed svg{color:#fff3ec}
-#hud.oneHand:not(.drop) #pedals .key{transform:none}
-#hud.oneHand:not(.drop) #pedals .key.teach,#hud.oneHand:not(.drop) #pedals #brake.hint{outline-offset:0}
+#hud.oneHand:not(.drop) #pedals .key{transform:none;--hint-offset:-5px;outline-offset:-5px}
 #hud.oneHand:not(.drop) #power{bottom:calc(var(--bottom) + 10px)}
 @media(orientation:portrait){
  #hud.oneHand:not(.drop) #notice{

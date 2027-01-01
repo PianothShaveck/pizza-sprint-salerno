@@ -75,7 +75,7 @@ export function quartieri({walls,arch,gable,crest,door,label,campus}){
     }
     gable(s,f,0,h*.865,n===1?3.5:5.5,.75,marble)
    }
-   if(text)label(s,f,text,0,belt-.57,min(span*.62,6),.5,marble,wood,.24)
+   if(text)label(s,f,text,0,belt-.57,min(span*.62,5.2,max(2.6,text.length*.275)),.65,marble,wood,.24)
   })
  }
  function sails(s,main,text,accent,style){

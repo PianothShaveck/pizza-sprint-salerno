@@ -46,7 +46,7 @@ export class Stage{
   this.carCache=new Map;this.cars=new Map;this.obstacles=new Imprevisti(scene,Y,this.cpu);
   this.sign=target();scene.add(this.sign);
   this.customers=[];
-  this.man=creaParcheggiatore();scene.add(this.man);
+  this.men=[creaParcheggiatore()];this.man=this.men[0];scene.add(this.man);
   let pack=new Batch();
   pack.box(0,0,0,.42,.069,.42,0xffe6a8);pack.box(0,.067,0,.43,.012,.43,0xf05135);pack.box(0,.079,0,.392,.002,.392,0xffd469);
   pack.box(0,.082,0,.334,.002,.334,0xfff0cc);
@@ -285,7 +285,9 @@ export class Stage{
   r.patrol=null;
   if(r.encounter&&!home&&this.man.userData.id!==r.encounter.attendant){
    this.scene.remove(this.man);
-   this.man=creaParcheggiatore(r.encounter.attendant);this.scene.add(this.man);
+   const id=r.encounter.attendant;
+   this.man=this.men[id]??=creaParcheggiatore(id);
+   this.scene.add(this.man);
   }
   this.man.visible=!!(r.encounter&&!home);
   if(this.man.visible){

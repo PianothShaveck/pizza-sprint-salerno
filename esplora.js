@@ -40,6 +40,16 @@ const labels=[
  ...zones.map(([name,point])=>[name,point]),
  ['Mercatello',[3327,1169]],['Porto',[-648,-475]]
 ]
+// Use the nearest printed area label only within walking distance.
+// Outside those neighbourhoods avoid guessing a street or district.
+export function nearbyLabel({x,z}){
+ let name='Salerno',best=550*550
+ for(const [text,[px,pz]] of labels){
+  const d=(x-px)**2+(z-pz)**2
+  if(d<best){best=d;name=text}
+ }
+ return name
+}
 export class TourMap{
  constructor({data,ride,sights,config,choose,toggle}){
   this.data=data;this.ride=ride;this.sights=sights;this.config=config;this.choose=choose;this.toggle=toggle
