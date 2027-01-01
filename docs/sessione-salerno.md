@@ -1,10 +1,10 @@
 # Salerno, guida e ritorno in partita
 
-Partenza da `f46d585`. Sessione del 1 gennaio 2027. Le prime modifiche precedono i giudizi esterni. Per i 40 nuovi edifici e piazza Monsignor Grasso vedi [i luoghi](luoghi.md). I 159 riferimenti di strada rimangono separati dalle 14 foto dell’album.
+Partenza da `f46d585`. Sessione del 1 gennaio 2027. Le prime modifiche precedono i giudizi esterni. Per i 40 nuovi edifici e piazza Monsignor Grasso vedi [i luoghi](luoghi.md). Con Marina d’Arechi i riferimenti di strada salgono da 118 a 160, separati dalle 14 foto dell’album.
 
 ## Come leggere le prove
 
-Ogni giro usa due incarichi nuovi a Gemini Neon con Antigravity. Uno applica la scala concordata a passi di mezzo punto, l’altro cerca singoli problemi senza votare. Ogni incarico riceve una cartella anonima con le sole evidenze di quella versione, senza giudizi precedenti, suggerimenti di difetti, autovalutazioni o cronologia. L’isolamento è per istruzioni e per separazione delle cartelle. Non è un test con persone. Le immagini e i filmati sono di Chrome desktop con viewport e tocco emulati. La guida delle serie è automatizzata. I rilievi su comfort, divertimento e ritorno richiedono riscontri umani.
+Ogni giro prevede due incarichi nuovi a Gemini Neon con Antigravity. Uno applica la scala concordata a passi di mezzo punto, l’altro cerca singoli problemi senza votare. Ogni incarico riceve una cartella anonima con le sole evidenze di quella versione, senza giudizi precedenti, suggerimenti di difetti, autovalutazioni o cronologia. L’isolamento è per istruzioni e per separazione delle cartelle. Non è un test con persone. Le immagini e i filmati sono di Chrome desktop con viewport e tocco emulati. La guida delle serie è automatizzata. I rilievi su comfort, divertimento e ritorno richiedono riscontri umani.
 
 I confronti tra build comprendono anche itinerari e condizioni di traffico diverse. Un cambiamento di voto tra due giudici non dimostra da solo un miglioramento. NV indica prove insufficienti, senza sostituire il voto con zero o ricalcolare un totale parziale.
 
@@ -28,3 +28,36 @@ Su `b9a5f42` Neon assegna 6 a design, varietà e direzione artistica, 5,5 all’
 | Giro lungo per raggiungere un cliente visibile | Distanza stimata e punto di partenza aggiornati sulla mappa. I sensi unici possono ancora richiedere un giro. |
 
 Altri riscontri della scheda hanno portato a controllare traffico e ostacoli prima dell’invito al turbo e a intervenire sulla ripetizione delle partenze. Una verifica separata ha trovato il pulsante dell’officina sovrapposto in orizzontale. Ora il riepilogo ha due colonne e lo scontrino si può espandere.
+
+
+## Secondo esame
+
+La scheda di `7bbcea6` riporta design 7 (4, 3, 3, 4), varietà 6, direzione artistica 6 (3, 3, 3, 3), interfaccia 5,5 e identità geografica 6,5. Gli altri cinque parametri restano NV. La lettura delle situazioni e la possibilità di recuperare dopo un errore pesano nel giudizio di design. La prova indipendente dedicata ai difetti locali si è interrotta per esaurimento della quota di Antigravity. Non le attribuiamo conclusioni.
+
+| Aspetto esaminato dopo la scheda | Modifica e verifica interna |
+| --- | --- |
+| Sosta ripetuta 14 volte su 14 con lo stesso interprete | Tre interpreti, gesti e battute legati alla situazione. Una segnalazione alla pattuglia libera la sosta al ritorno. Quattro turni di prova in Chrome confermano che il beneficio sopravvive a due quartieri intermedi e si consuma tornando a completare il turno nel primo. |
+| Ricorrenza prevedibile di tre fermate | Tavolata propone due fermate per tre pizze in un turno di ritorno su quattro. Il doppio cartone pesa due volte sulla media e il secondo cliente appare dove il marciapiede lo consente. Su 84 confronti per parte, entrambe le versioni concludono tutte le prove. La Tavolata rende circa il 12% in più al minuto di guida. |
+| Ripetizione di vetrine e terreno spoglio | Insegne meno ripetute, piazzali e posti auto nella zona dello stadio, ormeggi a Marina d’Arechi. Sistemati gli accessi a San Michele e Torre Picentina, confrontando otto visuali. |
+| Comandi ridondanti e coperti durante un incontro | Pedale unico nella modalità a una mano. Trascinamento laterale, turbo in alto e frenata in basso provati in Chrome. Verificati dieci formati e il ritorno ai due pollici. Rimosso il pedale inattivo durante la scelta di una risposta. |
+| Opzioni poco distinte e azioni secondarie difficili da trovare | Icone specifiche, ripetizione del tutorial dalle opzioni e cronometro sulla mappa. La scheda Sfide separa le modalità speciali dai quartieri. Provate tre schede a cinque dimensioni da 320 × 568 a 768 × 1024, compreso 568 × 320. |
+| Rischio di confondere mance e bonus | Le mance restano al giocatore anche se scade il tempo alla consegna successiva. I premi di guida e per i ritiri extra si incassano completando il turno. |
+| Urti nel traffico | Negli accodamenti contano la velocità effettiva del veicolo e quella relativa. In due serie da 672 simulazioni ciascuna la qualità media passa da 78,09 a 78,39 in mezzeria e da 82,38 a 82,58 con sterzo preventivo. Il vantaggio medio è piccolo. |
+
+Nelle prove dei nuovi comandi l’emulazione verifica coordinate, azioni e assenza di sovrapposizioni fra i bersagli controllati. Per misurare la fatica del pollice serve una prova su telefono. Per chi vuole solo guidare, il giro libero rimane senza ordini e senza buche.
+
+## Strategie a parità di percorso
+
+`node test/confronto-guida.mjs` emette i dati JSON della prova su `6a782b9`. Si parte con 10 percorsi per quartiere, il mezzo iniziale, lo stesso seme e lo stesso meteo per ogni gruppo di cinque piloti. Ognuno paga quando incontra il parcheggiatore. La velocità modifica l’istante in cui il pilota incontra il traffico. I segnali sono letti dallo stato della simulazione con sette passi di ritardo a 30 Hz. Due esecuzioni hanno prodotto file identici.
+
+| Pilota, con le variazioni aggiunte alla riga precedente | Durata media | Urti medi | Incasso medio | Stelle medie |
+| --- | ---: | ---: | ---: | ---: |
+| Mezzeria, obiettivo 63 km/h | 75,66 s | 2,83 | 15,76 € | 1,76 |
+| Sterzo preventivo | 75,35 s | 1,76 | 19,51 € | 2,10 |
+| Rilascio e ripresa sui dossi | 75,54 s | 1,66 | 19,93 € | 2,16 |
+| Turbo in rettilineo | 74,62 s | 1,84 | 19,42 € | 2,00 |
+| Obiettivo 75,6 km/h | 67,64 s | 1,83 | 20,56 € | 2,14 |
+
+Completati 350 turni. Lo sterzo preventivo migliora l’incasso in 59 prove su 70. Il turbo rispetto alla sola ripresa sui dossi accorcia 58 prove, perde stelle in 15 e ne guadagna in 5. Con l’obiettivo più veloce il pilota guadagna di più in 41 confronti e di meno in 29. I dati servono a capire quando una strategia conviene. Non misurano il piacere di guidare.
+
+Con `node test/ripartenza.mjs --rete` nessun blocco nei 1.189 accessi a incroci a T controllati per cinque posizioni laterali. Il controllo misura lo spostamento dopo la partenza, non quale uscita preferisce un giocatore.
