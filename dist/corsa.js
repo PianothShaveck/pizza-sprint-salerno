@@ -147,13 +147,36 @@ function forwardLink(incoming,destination,paths){
  }
  return null
 }
+// Protect a fork even when OSM has split its approach into several
+// tiny segments. Count the two directions of one street only once.
+function blindEnd(node,from,metres,clearance){
+ for(let i=0;metres<clearance&&i<12;i++){
+  let link=null,next=null
+  for(const e of node.out){
+   if(e.b===from)continue
+   if(link)return true
+   link=e;next=e.b
+  }
+  for(const e of node.inc){
+   if(e.rev||e.a===from)continue
+   if(link)return true
+   link=e;next=e.a
+  }
+  if(!link)return true
+  const dx=node.x-from.x,dz=node.z-from.z
+  const dot=(dx*(next.x-node.x)+dz*(next.z-node.z))/(Math.hypot(dx,dz)*link.l)
+  if(dot<.86)return true
+  metres+=link.l;from=node;node=next
+ }
+ return false
+}
 export class Ride{
  constructor(net,ground,emit=()=>{}){
   this.net=net;this.ground=ground;this.emit=emit;this.assist=true;this.tune=[0,0,0,0];this.serial=0;this.reset(0)
  }
  reset(id,free=false,origin=null,order=null,bundle=null){
   this.lastPass=null;this.lastSteer=-Infinity;
-  this.offered=false;this.sideOrder=null;
+  this.offered=false;this.sideOrder=null;this.warned=null;
   this.clean=0;this.reserveUsed=false;this.pending=this.payout=this.stopsClose=this.maxiSafe=this.stopsHot=0;
   this.bundle=!free&&bundle?{...bundle,hot:0,grades:[]}:null;
   Object.assign(this,{finished:false,maxi:null,zone:id,free,done:0,money:0,pts:0,odometer:0,seconds:0,signalWait:0,move:false,cool:0,stun:0,park:0,hold:0,roll:0,v:0,steer:0,lean:0,cars:[],crashes:0,fares:0,tips:0,fees:0,encounter:null,bill:null,bonus:0,bag:0,chain:0,passes:0,charge:1,boost:0,events:[],cell:null,prevWorld:null,waypoint:null,trail:[],hint:null,expired:0,minorHits:0,drift:0});
@@ -631,6 +654,8 @@ export class Ride{
    if(d<nearest){nearest=d;this.trafficZone=i}
   }
   const profile=Ride.districts[this.trafficZone];
+  // Fixed races and the timed double have calibrated traffic and deadlines.
+  const ordinary=!this.offerDouble&&!this.bundle&&!this.cup&&!this.daily&&!this.stock&&!this.night;
   const links=this.net.nearby(this),start=this.intro!==false&&this.zone===0&&!this.done&&!this.free;
   if(first){
    this.lessonRoad=[];
@@ -690,6 +715,11 @@ export class Ride{
    const gap=car?14:kind==='dosso'?68:kind==='incidente'?42:20;
    if(this.goal&&dist(p,this.goal)<gap||this.duo?.alt&&dist(p,this.duo.alt)<gap)return;
    if(!start&&!car&&!cash(kind)&&this.net.lights?.reserved(p))return;
+
+   if(fixedLane===undefined&&!start&&ordinary&&size[kind]){
+    const safe=kind==='buca'?7:9
+    if(blindEnd(e.a,e.b,s,safe)||blindEnd(e.b,e.a,e.l-s,safe))return
+   }
    if(!first&&!car&&this.sideOrder&&!this.sideOrder.mark.hit&&dist(p,this.sideOrder.mark)<10)return;
    // Allow time to change lanes between successive hazards, especially
    // around the bends of Casa Manzo. Pickups can sit closer to the action.
@@ -718,7 +748,7 @@ export class Ride{
    let i=0,d=-(this.route[0]===this.e?this.s:this.e.l-this.s);
    // Later ordinary shifts alternate a local convoy, a quieter opening
    // and the usual mix. No extra random draw in lessons or ranked races.
-   const returning=this.roundIndex>=2&&!this.offerDouble&&!this.bundle&&this.intro===false&&!this.cup&&!this.daily&&!this.stock&&!this.night;
+   const returning=ordinary&&this.roundIndex>=2&&this.intro===false;
    const wave=returning?(this.roundIndex+this.done+this.trafficZone)%3:0;
    let next=start?13:wave===1?41:wave===2?54:32;
    const lesson=[[13,'bonus',0],[27,'auto',1.89],[51,'bonus',-1.42],[75,'buca',.55],[139,'lavori',-1.17],[166,'auto',-1.56],[200,'turbo',.75],[239,'bonus',2.45],[277,'portiera',-2.54]];
@@ -966,6 +996,7 @@ export class Ride{
  traffic(dt,brake=false,gas=false){
   rollHump(this,dt,gas,brake);
   if(dist(this.prevWorld,this)>33)this.populate();
+  const previous=this.warned;this.warned=null;
   let danger=58;this.hint=null;this.passSide=0;
   const sx=sin(this.heading),sz=-cos(this.heading);
   // Look along the physical continuation of the lane, never the GPS path.
@@ -1008,8 +1039,18 @@ export class Ride{
    if(!q.contact&&fwd>0&&fwd<danger){
     const projected=this.lookRoad.has(q.e)&&abs(align)>.75;
     const offset=projected?(cos(q.e.dir-this.e.dir)>0?lane:-lane)-q.lane:side;
-    const margin=projected?(this.lessonRoad.length?.04:.18):.28;
-    if((projected||abs(dz*sx-dx*sz)<6)&&abs(offset)<(q.kind==='portiera'?2.15:w)+margin){
+    // The local lane and the scooter's heading diverge coming out
+    // of a bend. Once visible, give the warning a wider exit margin
+    // so small corrections do not repeatedly hide and show it.
+    const width=q.kind==='portiera'?2.15:w
+    const cross=abs(dz*sx-dx*sz)
+    const margin=projected?(this.lessonRoad.length?.04:.18):.28
+    const onCourse=(projected||cross<3.5&&abs(align)>.63)&&abs(offset)<width+margin
+    const close=fwd<max(11,this.v*1.07)&&abs(align)>.72
+    const converging=close&&cross<width+.1&&abs(offset)<width+1
+    const retain=previous===q&&abs(offset)<width+.58&&(projected||cross<4)
+    if(onCourse||!this.lessonRoad.length&&(converging||retain)){
+     this.warned=q;
      danger=fwd;this.hint={kind:q.kind,m:fwd,side:align>0?-offset:offset}
     }
    }
