@@ -181,7 +181,7 @@ export class Ride{
   this.spare=false;this.offered=false;this.sideOrder=null;this.warned=null;
   this.turbos=this.clean=0;this.reserveUsed=false;this.pending=this.payout=this.stopsClose=this.maxiSafe=this.stopsHot=0;
   this.bundle=!free&&bundle?{...bundle,hot:0,grades:[]}:null;
-  Object.assign(this,{finished:false,maxi:null,zone:id,free,done:0,money:0,pts:0,odometer:0,seconds:0,signalWait:0,move:false,cool:0,stun:0,park:0,hold:0,roll:0,v:0,steer:0,lean:0,cars:[],crashes:0,fares:0,tips:0,fees:0,encounter:null,bill:null,bonus:0,bag:0,chain:0,passes:0,charge:1,boost:0,events:[],cell:null,prevWorld:null,waypoint:null,trail:[],hint:null,expired:0,minorHits:0,drift:0});
+  Object.assign(this,{finished:false,maxi:null,zone:id,free,done:0,money:0,pts:0,odometer:0,seconds:0,signalWait:0,move:false,cool:0,stun:0,park:0,hold:0,roll:0,v:0,steer:0,lean:0,cars:[],crashes:0,fares:0,tips:0,fees:0,encounter:null,bill:null,bonus:0,bag:0,chain:0,passes:0,charge:1,boost:0,events:[],gaps:[],cell:null,prevWorld:null,waypoint:null,trail:[],hint:null,expired:0,minorHits:0,drift:0});
   this.sinceWarp=0;
   this.trios=0;this.chainLimit=7;this.chainTime=this.bestChain=this.dodges=this.curves=0;
   this.draft=this.draftGap=this.draftSide=this.drafts=this.against=0;
@@ -673,6 +673,9 @@ export class Ride{
  populate(first=false){
   const random=this.random||Math.random;
   if(first){this.lastSteer=-Infinity;this.corner=null;this.passSide=0}
+  // A crossing takes up the same space in the distribution as a hazard.
+  // Leave the slot empty instead of rolling more traffic and roadworks nearby.
+  if(this.gaps.length)this.events.push(...this.gaps)
   this.prevWorld={x:this.x,z:this.z};this.events=this.events.filter(q=>{
    const d=dist(q,this);return (d<212||this.lessonRoad?.length&&this.odometer<98&&d<295)&&(!q.hit||!cash(q.kind)||d<20)
   });
@@ -743,7 +746,7 @@ export class Ride{
    let p=along(e,s,lane);
    const gap=car?14:kind==='dosso'?68:kind==='incidente'?42:20;
    if(this.goal&&dist(p,this.goal)<gap||this.duo?.alt&&dist(p,this.duo.alt)<gap)return;
-   if(!start&&!car&&!cash(kind)&&this.net.lights?.reserved(p))return;
+   if(!start&&!car&&!cash(kind)&&this.net.lights?.reserved(p,false))return;
 
    if(fixedLane===undefined&&!start&&ordinary&&size[kind]){
     const safe=kind==='buca'?7:9
@@ -822,6 +825,12 @@ export class Ride{
    if(this.cars.length<profile.cars&&random()<.23)kind='auto';
    place(e,s,(!e.r[2]&&kind==='auto')||random()<.5?1:-1,kind,5+random()*5)
   }
+  this.gaps=[]
+  if(this.net.lights?.onStripes)this.events=this.events.filter(q=>{
+   if(cash(q.kind)||!this.net.lights.onStripes(q))return true
+   this.gaps.push(q)
+   return false
+  })
   if(!this.free)prepareLine(this,ahead,first,start)
  }
  // Follow one object from approach to clearance. Being behind a vehicle on a

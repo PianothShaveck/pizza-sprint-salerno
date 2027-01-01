@@ -207,3 +207,27 @@ for(let seed=820;seed<850;seed++){
   for(const q of r.events)if(!['bonus','turbo'].includes(q.kind))assert(!lights.reserved(q))
 }
 console.log('32 lanterne, precedenze e coda, attesa facoltativa, 3 frequenze, nessun doppio bonus OK')
+
+
+// A cleared crossing still takes up a slot when the street is repopulated.
+// Check all districts on the actual map, also after subsequent refreshes.
+let slots=0
+for(let zone=0;zone<7;zone++)for(let seed=0;seed<8;seed++){
+ const rider=new Ride(net,ground)
+ rider.random=rng(3001+seed)
+ rider.intro=false
+ rider.reset(zone)
+ for(let i=0;i<3;i++){
+  for(const item of rider.events)if(['buca','lavori','portiera','incidente','dosso'].includes(item.kind))
+   assert(!lights.onStripes(item),item.kind+' sulle strisce')
+  for(const gap of rider.gaps){
+   slots++
+   assert(lights.onStripes(gap))
+   assert(!rider.events.includes(gap))
+  }
+  assert(rider.gaps.length+rider.events.length<=30)
+  rider.populate()
+ }
+}
+assert(slots>0)
+console.log('Attraversamenti liberi in 7 quartieri, 56 partenze e 112 aggiornamenti')

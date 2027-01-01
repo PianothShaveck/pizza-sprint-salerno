@@ -108,11 +108,15 @@ export class Crossings{
   }
  }
  // Keep braking space on the approach and the pedestrian markings clear.
- reserved(obj){
+ onStripes(obj){
   for(let i=Math.floor((obj.x-6)/16);i<=Math.floor((obj.x+6)/16);i++){
    const row=this.stripes.get(i)
    if(row)for(const p of row)if((p.x-obj.x)**2+(p.z-obj.z)**2<=36)return true
   }
+  return false
+ }
+ reserved(obj,includeStripes=true){
+  if(includeStripes&&this.onStripes(obj))return true
   for(const p of this.points){
    const x=p.x-obj.x,z=p.z-obj.z
    if(abs(x)>16||abs(z)>16)continue
