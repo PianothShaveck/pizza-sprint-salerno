@@ -244,7 +244,10 @@ export class Bench{
   const m=this.model,g=this.canvas.getContext('2d')
   g.setTransform(360,0,0,360,360,360)
   g.drawImage(this.base,-1,-1,2,2)
-  if(m.type==='dough')dough(g,m)
+  if(m.type==='dough'){
+   dough(g,m)
+   this.btn.disabled=m.score===null&&(this.pointer!=null||m.good<2)
+  }
   if(m.type==='slice'){g.drawImage(this.pizza,-1,-1,2,2);slice(g,m)}
   if(m.type==='fire')bake(g,m,this.pizza)
   if(m.score!==null){
@@ -257,7 +260,7 @@ export class Bench{
    }
   }else if(m.type==='slice')this.btn.hidden=true
   else{
-   const next=m.type==='fire'?m.active?'Gira · '+(m.rounds.length+1)+'/3':'Inforna':m.good===6?'In forno':'Conferma · '+m.good+'/6'
+   const next=m.type==='fire'?m.active?'Gira · '+(m.rounds.length+1)+'/3':'Inforna':m.good===6?'In forno':m.good<2?'Stendi · '+m.good+'/6':'Conferma · '+m.good+'/6'
    if(this.btn.textContent!==next)this.btn.textContent=next
   }
  }

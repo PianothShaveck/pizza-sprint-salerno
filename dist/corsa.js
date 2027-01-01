@@ -1227,11 +1227,12 @@ export class Ride{
     this.bill=null;this.begin(this.goal);this.emit('next')}
    return
   }
-  pump(this,dt,gas,brake);
+  const pumping=pump(this,dt,gas,brake);
   if(gas)this.move=true;
-  const wait=this.move?waitAtRed(this,dt,gas):0,elapsed=dt-wait;
+  const wait=this.move&&!pumping?waitAtRed(this,dt,gas):0,elapsed=dt-wait;
   this.cool=max(0,this.cool-elapsed);this.stun=max(0,this.stun-elapsed);
-  if(this.move){
+  // A pre-departure repair costs only the time spent pumping.
+  if(this.move||pumping){
    this.signalWait+=wait;
    this.chainTime=max(0,this.chainTime-elapsed);
    if(!this.chainTime)this.chain=0;

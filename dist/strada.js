@@ -47,6 +47,7 @@ export function pump(r,dt,gas,brake){
   if(s.pump+1e-8>=PUMP_TIME){
    s.flat=false;s.pump=0;r.emit('wheel',{flat:false})
   }
+  return true
  }else if(gas||r.v>1.5||!brake)s.pump=0
 }
 

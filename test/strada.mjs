@@ -67,10 +67,13 @@ start();r.tune[2]=3;assert.equal(riskAtDoor(r),10)
 for(let i=0;i<3;i++){r.v=17;r.cool=0;r.impact(5,'buca');assert.equal(r.road.flat,i===2)}
 assert.equal(r.maxSpeed,11);assert(!r.turboReady)
 flat=true;start();assert(r.road.flat)
+const repairStart=r.time
 r.step(1,{brake:true});r.step(.01,{});assert.equal(r.road.pump,0)
 for(let i=0;i<60*PUMP_TIME-1;i++)r.step(1/60,{brake:true})
 assert(r.road.flat)
 r.step(1/60,{brake:true});assert(!r.road.flat&&r.maxSpeed>11&&r.turboReady)
+assert(Math.abs(repairStart-r.time-1-PUMP_TIME)<1e-6)
+assert.equal(r.move,false)
 assert.equal(count('wheel'),1);assert.equal(restore('{"flats":5}').flats,5)
 flat=false
 

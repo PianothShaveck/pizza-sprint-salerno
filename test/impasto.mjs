@@ -24,6 +24,7 @@ for(const i of [2,6,10]){
  assert.equal(outside.score,0)
 }
 const g=game(4)
+g.finish();assert.equal(g.score,null)
 g.down({x:.4,y:0});g.move({x:.7,y:0});g.cancel()
 assert.equal(g.good,0)
 for(const {angle} of g.zones){

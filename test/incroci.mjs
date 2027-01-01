@@ -12,6 +12,10 @@ const paid=()=>events.filter(o=>o.name==='collect'&&o.value.kind==='yield')
 // 34 OSM signal records, including a duplicate and one off the usable graph.
 assert.equal(map.cross.filter(p=>p[2]).length,34)
 assert.equal(lights.points.length,32)
+for(const [x,z,signal] of map.cross)if(!signal){
+ assert(lights.reserved({x:x-3,z}))
+ assert(lights.reserved({x:x+3,z}))
+}
 assert.equal(new Set(lights.points.map(p=>p.e.b)).size,32)
 for(const p of lights.points){
   assert.equal(lights.approach.get(p.e).p,p)
