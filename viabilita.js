@@ -52,3 +52,45 @@ export function roadSections({points,edges,roads}){
  }
  return {open,closed,gates,junctions}
 }
+
+// Trim paint at the mouth of a junction. Use the opposing kerb, not
+// just the node radius: the two roads can merge at a shallow angle.
+// Distances refer to the full way, even when a tile shows only a slice.
+export function markingLimits(open,junctions){
+ const limits=new Map(),arms=new Map()
+ for(const road of open){
+  const p=road[4],w=road[1]*.5
+  for(let i=0;i<p.length;i+=2){
+   const key=pointKey(p[i],p[i+1])
+   if(!junctions.has(key))continue
+   if(!arms.has(key))arms.set(key,[])
+   if(!limits.has(road))limits.set(road,new Float32Array(p.length-2))
+   for(const step of [-2,2]){
+    if(i+step<0||i+step>=p.length)continue
+    const dx=p[i+step]-p[i],dz=p[i+step+1]-p[i+1],len=Math.hypot(dx,dz)
+    if(len>.01)arms.get(key).push({x:dx/len,z:dz/len,w,cuts:limits.get(road),slot:step>0?i:i-1})
+   }
+  }
+ }
+ for(const [key,branches] of arms)for(const a of branches){
+  let cut=junctions.get(key)
+  for(const b of branches){
+   if(a===b)continue
+   const dot=a.x*b.x+a.z*b.z
+   if(dot<=0)continue
+   const sine=Math.abs(a.x*b.z-a.z*b.x)
+   cut=Math.max(cut,Math.min(14,(b.w+.18+dot*(a.w-.34))/Math.max(.2,sine)))
+  }
+  a.cuts[a.slot]=cut
+ }
+ // Carry any unspent distance over short OSM shape segments.
+ for(const [road,cuts] of limits){
+  const p=road[4]
+  for(let i=0;i<cuts.length-2;i+=2){
+   const j=cuts.length-1-i
+   cuts[i+2]=Math.max(cuts[i+2],cuts[i]-Math.hypot(p[i+2]-p[i],p[i+3]-p[i+1]))
+   cuts[j-2]=Math.max(cuts[j-2],cuts[j]-Math.hypot(p[j+1]-p[j-1],p[j+2]-p[j]))
+  }
+ }
+ return limits
+}

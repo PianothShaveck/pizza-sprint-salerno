@@ -8,7 +8,7 @@ import {creaParcheggiatore} from './parcheggio.js'
 import {City} from './citta.js'
 import {Batch,sky,tela,texture} from './forme.js'
 import {mix,sin,cos,min,max,dist,PI,wrap,clamp,HANDOFF,STOP_RADIUS} from './corsa.js'
-import {StopZone,customer,frameExchange,meetingSpot,courierHands,handoff} from './consegna.js'
+import {StopZone,customer,frameExchange,meetingSpot,patrolSpot,companion,courierHands,handoff} from './consegna.js'
 import {Rain} from './pioggia.js'
 import {Signals} from './incroci.js'
 import {Gulls} from './golfo.js'
@@ -59,6 +59,8 @@ export class Stage{
   for(const [x,z] of [[-.028,.017],[.026,.028],[.004,-.026]])pack.box(x,.092,z,.024,.002,.024,0xef4830);
   this.hands=courierHands();scene.add(...this.hands);
   this.pizza=pack.mesh();scene.add(this.pizza);
+  this.secondBox=this.pizza.clone();this.secondBox.position.y=.097;
+  this.pizza.add(this.secondBox);
   // A low rack spans all six cases. The tied cartons move as one load.
   const tray=new Batch();
   tray.box(0,0,0,.62,.03,.58,0x263953);
@@ -126,7 +128,7 @@ export class Stage{
   this.framing=false;this.visit=null;this.orbit=this.rise=0
   if(!view||!r.free||this.effects.reduced)return
   this.framing=true
-  this.visit=view.eye?view:null
+  this.visit=view
   this.orbit=clamp(wrap(Math.atan2(view.x-r.x,r.z-view.z)-r.heading),-1.42,1.42)
   this.rise=view.rise??.134
  }
@@ -173,18 +175,30 @@ export class Stage{
   if(tight)pitch=mix(pitch,Math.atan((up-r.y-1.36)/distCam),tight);
   if(!this.framing)this.rise=mix(this.rise||0,home||r.encounter||r.hold?0:this.freePitch||0,1-Math.exp(-dt*12));
   pitch-=this.rise;
+  // A wall behind the rider can push the camera almost overhead.
+  // Keep the selected entrance in frame even on steep or narrow streets.
+  if(this.framing&&this.visit&&!this.visit.eye){
+   const {x,z}=this.visit
+   const range=Math.hypot(X-x,Z-z)
+   const target=Math.atan2(up-Y(x,z)-3.5,range)
+   const limit=target+(landscape?.14:.18)
+   if(pitch>limit){
+    this.rise+=pitch-limit;pitch=limit
+   }
+  }
   cam.rotation.order='YXZ';cam.rotation.set(-pitch,-yaw,-r.roll*.078,'YXZ');
-  // Two pedestrian alleys are hidden behind a block of houses. Show
+  // Some pedestrian alleys are hidden behind a block of houses. Show
   // the courtyard from its entrance only during the parked preview.
-  if(this.framing&&this.visit){
-   const {x,z,eye:[u,v]}=this.visit
-   cam.position.set(u,Y(u,v)+2.23,v)
+  if(this.framing&&this.visit?.eye){
+   const {x,z,eye:[u,v,h=2.23]}=this.visit
+   cam.position.set(u,Y(u,v)+h,v)
    cam.lookAt(x,Y(x,z)+6.65,z)
    cam.fov=landscape?74:88;cam.updateProjectionMatrix()
   }
   this.lookMode?.frame();
-  bike.position.set(r.x,r.y+.026+Math.sin(t*11)*r.v*.00045,r.z);
-  bike.rotation.set(this.pitch,-hd-r.steer*.075-r.slide*.137,-r.roll*.87,'YXZ');
+  const lift=this.effects.reduced?0:r.ridge||0;
+  bike.position.set(r.x,r.y+lift+.026+Math.sin(t*11)*r.v*.00045,r.z);
+  bike.rotation.set(this.pitch+(this.effects.reduced?0:r.nose||0),-hd-r.steer*.075-r.slide*.137,-r.roll*.87,'YXZ');
   bike.children[0].rotation.z=r.roll*.87;
   bike.userData.animate(dt,r.v,clamp(r.roll*1.7,-1,1),braking,t);
   this.tray.visible=!!r.maxi&&!home;
@@ -221,7 +235,9 @@ export class Stage{
   let g=r.goal;this.sign.visible=!!(g&&!home&&r.range<112&&r.hold<=0&&!r.encounter);
   this.zoneMark.update(r,this.sign.visible&&r.range<83,t);
   if(this.client)this.client.visible=false;
+  if(this.friend)this.friend.visible=false;
   this.pizza.visible=!!(g&&!home&&r.hold>0);
+  this.secondBox.visible=r.bill?.boxes===2;
   bike.visible=!this.pizza.visible&&(!this.lookMode||this.lookMode.bike);
   if(!this.pizza.visible)for(const h of this.hands)h.visible=false;
   const exchange=this.pizza.visible||r.encounter;
@@ -244,7 +260,17 @@ export class Stage{
    if(this.pizza.visible){
     const approach=(1-clamp(receive*2.25,0,1))**2;
     actor(client,approach,.041*sin(approach*PI*2));
-    handoff(cam,client,this.pizza,this.hands,receive,landscape)
+    const mark=this.secondBox.visible&&(this.spot.friend??=companion(client,this.city,Y));
+    if(mark){
+     const idx=(variant+7)%16
+     if(!this.customers[idx]){this.customers[idx]=customer(idx);this.scene.add(this.customers[idx])}
+     const friend=this.friend=this.customers[idx]
+     friend.visible=true
+     friend.position.set(mark.x,mark.y,mark.z)
+     friend.rotation.y=mark.yaw
+     friend.userData.animate(t+.46,0,r.bill.quality)
+    }
+    handoff(cam,client,this.pizza,this.hands,receive,landscape,mark?.side)
    }else{
     const e=r.route[r.route.length-1],s=e.w*.5+.67;
     const cx=g.x-e.dz*s-e.dx*2.2,cz=g.z+e.dx*s-e.dz*2.2;
@@ -257,6 +283,10 @@ export class Stage{
    this.sign.quaternion.copy(cam.quaternion);this.sign.scale.setScalar(sz);
   }
   r.patrol=null;
+  if(r.encounter&&!home&&this.man.userData.id!==r.encounter.attendant){
+   this.scene.remove(this.man);
+   this.man=creaParcheggiatore(r.encounter.attendant);this.scene.add(this.man);
+  }
   this.man.visible=!!(r.encounter&&!home);
   if(this.man.visible){
    const {age}=r.encounter,approach=1-clamp(age*1.7,0,1);
@@ -264,18 +294,18 @@ export class Stage{
    const m=this.man,call=r.encounter.called;
    this.man.userData.animate(t,call);
    if(r.encounter.report){
-    const p=m.position,side=this.spot.side,dx=sin(hd),dz=-cos(hd);
+    const p=m.position,side=this.spot.side;
+    const {car,path}=this.spot.patrol??=patrolSpot(r,this.city,this.spot)
+    const dx=sin(car.dir),dz=-cos(car.dir);
     // The agent faces the parking attendant from the rear of the car.
     // Both stay in the stopped scene, never in the collision simulation.
-    const d=call==null?7:7-1.6*clamp(call*1.25,0,1);
-    const off=side*Math.min(1.7,this.spot.shift-.12);
-    r.patrol={x:p.x+d*dx+off*dz,z:p.z+d*dz-off*dx,dir:hd,side};
+    const approach=call==null?0:1.6*clamp(call*1.25,0,1);
+    r.patrol={x:car.x-dx*approach,z:car.z-dz*approach,dir:car.dir,side};
     if(call!=null){
      const u=clamp((call-.12)/1.32,0,1),walk=this.effects.reduced?0:u*u;
      m.rotation.y+=side*2.7*clamp(call*2.4,0,1);
-     m.position.x+=dx*walk*2.3-dz*side*walk*1.65;
-     m.position.z+=dz*walk*2.3+dx*side*walk*1.65;
-     m.position.y+=Math.abs(sin(call*14))*.07;
+     p.x+=path.dx*walk;p.z+=path.dz*walk;
+     p.y=Y(p.x,p.z)+.02+(this.effects.reduced?0:Math.abs(sin(call*14))*.07);
      // Keep both faces in the same shot. The rider's helmet would
      // otherwise occlude the officer on tall phone displays.
      bike.visible=false;

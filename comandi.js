@@ -36,9 +36,10 @@ function throttleSteer(touch,x,y){
   // Reflect the distances, keeping the drag direction in screen space.
   // Eight pixels remain reachable beyond either pedal on a 320 px phone.
   const offset=(origin-left-width/2)*touch.outer;
-  // Limit both ramps by the nearer edge. A central touch keeps its
-  // fine steering range. Reserve the last 8 px outside the pedal.
-  const room=Math.min(Math.max(14,offset),width/2+8-offset);
+  // Bounds cover BOTH pedals, so a centre press on the throttle
+  // starts about a quarter of the pair away from the midpoint.
+  // Crossing onto the red pedal is safe while dragging horizontally.
+  const room=touch.bounds.single?width/2+8-offset:Math.min(Math.max(width*.26,offset),width/2+8-offset);
   travel=Math.max(8,Math.min(travel,room))
  }
  const dead=Math.min(14,Math.max(8,travel*.6),travel-2);
@@ -105,6 +106,8 @@ export class Controls{
    touch.steer=steer;
    if(steer)touch.key=steer<0?'left':'right';
    this.press(touch,steer,!touch.sliding)
+  }else if(touch.bounds?.single&&touch.key==='brake'&&over!=='gas'){
+   touch.steer=throttleSteer(touch,x,y)
   }else if(oneHand&&touch.key==='gas'&&y!=null&&touch.bounds?.width){
    // A thumb crossing the brake is still steering. Pull down to
    // brake in the same turn, or press the red pedal independently.
@@ -115,7 +118,7 @@ export class Controls{
    if(Math.abs(x-touch.x)<12&&Math.abs(down)<17)touch.turning=false
   }else if(pedal(over)&&over!==touch.key){
    touch.key=over;touch.x=x;touch.y=y??touch.y;touch.steer=0;touch.boosted=touch.turning=touch.braking=false;
-   if(over==='gas'&&touch.bounds?.width)touch.center=touch.bounds.left+touch.bounds.width*(.5+.25*touch.outer)
+   if(over==='gas'&&touch.bounds?.width)touch.center=touch.bounds.left+touch.bounds.width*(touch.bounds.single?.5:.5+.25*touch.outer)
   }else if(touch.key==='gas'){
    touch.steer=oneHand?throttleSteer(touch,x,y):0
   }
@@ -140,7 +143,7 @@ export class Controls{
     right=Math.max(right,touch.steer)
    }
    if(touch.key==='gas'){gas=true;if(touch.braking)brake=true;drag=drag||touch.steer}
-   if(touch.key==='brake')brake=true
+   if(touch.key==='brake'){brake=true;drag=drag||touch.steer}
   }
   const frame={left:left>0,right:right>0,gas:gas&&!brake,brake,drag:arrows?0:drag};
   if(arrows&&left<1&&right<1)frame.strength=Math.max(left,right);

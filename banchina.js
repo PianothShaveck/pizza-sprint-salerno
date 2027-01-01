@@ -1,3 +1,4 @@
+import {marinaServices} from './marina.js'
 import {Batch} from './forme.js'
 
 // Local axes along the western quay of Molo Tre Gennaio. The two
@@ -8,7 +9,7 @@ const x=(t,u)=>-1178.2+c*t+s*u,z=(t,u)=>-709.6+s*t-c*u
 const p=(t,u,h)=>[x(t,u),h,z(t,u)]
 const white=0xfffaeb,ink=0x203949,iron=0x526479,paint=0xf5a333
 const enamel=[0x287a8a,0xd4663a,0x29668e,0xd39737,0x368985,0x913b37,0xdfd5bd]
-export const sheds=new Set([173838343,173838347,173838349,173838351])
+export const sheds=new Set([...marinaServices,173838343,173838347,173838349,173838351])
 export function docks(Y,cpu){
  const b=new Batch()
  function box(t,u,h,w,d,H,col){

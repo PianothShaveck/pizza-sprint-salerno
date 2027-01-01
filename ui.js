@@ -14,11 +14,14 @@ const lines={
  music:'M9 18V5l12-2v13M9 10l12-2M9 18a3 3 0 1 1-3-3h3M21 16a3 3 0 1 1-3-3h3',
  spanner:'M20 5l-4 4-2-2 4-4a6 6 0 0 0-7.9 7.5L3 17.6a2.4 2.4 0 0 0 3.4 3.4l7.2-7.2A6 6 0 0 0 20 5Z',
  box:'M3 7l9-5 9 5v11l-9 4-9-4ZM3 7l9 5 9-5M12 12v10M8 5l9 5v4',
+ enlarge:'M4 10V4h6M4 4l5 5m5 11h6v-6m0 6-5-5M4 15v5h5m6-16h5v5',
+ gesture:'M4 10l-2 2 2 2M2 12h5m13-2 2 2-2 2m2-2h-5M10 15V4a2 2 0 0 1 4 0v9l3 2v3l-2 4H9l-3-4a2 2 0 0 1 3-2l1 1',
  wheel:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM9 3l2 2m4 14 2 1m3-13-2 2M5 15l-2 2',
  brake:'M18 5a9.5 9.5 0 1 0 1.8 12M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M12 6v.1M6 12v.1M12 18v.1M19 6h3v9h-3z',
  engine:'M3 18a10 10 0 1 1 18 0ZM12 14l5-6M5 13h1m1-5 1 1m4-4v1',
  bolt:'M14 2 4 14h7l-1 8 10-13h-7z',
  sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5M18.5 18.5 20 20M4 20l1.5-1.5m13-13L20 4',
+ sunset:'M2 16h20M6 20h12M6 16a6 6 0 0 1 12 0M12 2v3M2 7l2 2M22 7l-2 2',
  moon:'M20 15.5A9 9 0 0 1 8.5 4 9 9 0 1 0 20 15.5Z',
  
  map:'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16',
@@ -109,8 +112,25 @@ export function drawMap(canvas,d,r,opt={}){
  const dot=(p,radius,col)=>{
   ctx.beginPath();ctx.arc(p.x,p.z,radius*m,0,7);ctx.lineWidth=3*m;ctx.strokeStyle='#11233b';ctx.stroke();ctx.fillStyle=col;ctx.fill()
  }
+ if(!atlas&&r.sideOrder&&!r.sideOrder.missed&&!r.sideOrder.mark.hit&&!r.hold){
+  const {fork,mark,edges}=r.sideOrder
+  ctx.save()
+  if(!r.sideOrder.slow&&opt.gps!==false&&!r.waypoint){
+   ctx.beginPath();ctx.moveTo(fork.x,fork.z)
+   for(const e of edges){
+    if(e===mark.e){ctx.lineTo(mark.x,mark.z);break}
+    ctx.lineTo(e.b.x,e.b.z)
+   }
+   ctx.lineWidth=7*m;ctx.strokeStyle='#ffcb37';ctx.stroke()
+  }
+  dot(mark,mini?17:18,'#ffcb37')
+  ctx.translate(mark.x,mark.z);ctx.rotate(-angle);ctx.scale(m,m)
+  ctx.textAlign='center';ctx.textBaseline='middle'
+  ctx.font=(mini?27:29)+'px Bar';ctx.fillStyle='#102842';ctx.fillText('€',0,1)
+  ctx.restore()
+ }
  if(!atlas){
-  for(let q of r.events)if(!q.hit&&q.kind!=='bonus'&&q.kind!=='turbo')dot(q,mini?4.6:5,'#ff8154');
+  for(let q of r.events)if(!q.hit&&q.kind!=='dosso'&&q.kind!=='bonus'&&q.kind!=='turbo')dot(q,mini?4.6:5,'#ff8154');
   if(!mini)for(let c of r.cars)dot(c,4.2,'#eff3fc');
   if(r.waypoint)dot(r.waypoint,11,'#e9a1ff')
  }

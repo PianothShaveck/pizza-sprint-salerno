@@ -1,3 +1,5 @@
+import {marina} from './marina.js'
+import {crown} from './quartieri.js'
 // Large open sites and linear structures. Coordinates in local metres
 // from OSM ways 421676162/3, 692584938, 671087469 and relations 1114314,
 // 4024100. Deck elevations, small-scale sculpture and furniture are stylised.
@@ -6,6 +8,8 @@ const white=0xfff5dc,stone=0xc9b592,slate=0x30414d,glass=0x516e79,
  brass=0xb1a570,green=0x3e7561,red=0x942d41,tufo=0xb69871
 
 export const sites=[
+ marina,
+ {id:'grasso',x:3611.55,z:1361.1,radius:170,draw:grasso},
  {id:'vestuti',x:878,z:-1174,radius:430,draw:vestuti},
  {id:'archi',x:411,z:-1146,radius:380,draw:aqueduct},
  {id:'giustizia',x:1212,z:-922,radius:430,draw:courts},
@@ -192,5 +196,55 @@ function park({b,frame,gate,bench,Y,grove,fence}){
   f.box(0,h+1.7,0,2.55,.24,2.55,red)
   const [X,,Z]=f.xyz(0,0,0)
   b.pole(X,h+3.3,Z,2.1,1.62,[0xe9a532,red,0x397da0][i],.08,X,Z,8)
+ }
+}
+
+// Piazza Mons. Grasso, Mercatello. Slightly sloping annular planter.
+// Keep sight lines between the three arms of the fork open.
+function grasso({b,Y}){
+ const cx=3611.92,cz=1361.1
+ function point(i,r,h){
+  const a=i*PI/20,x=cx+cos(a)*r*.937,z=cz+sin(a)*r
+  return [x,Y(x,z)+h,z]
+ }
+ for(let i=0;i<40;i++){
+  const a=point(i,8.52,.29),d=point(i+1,8.52,.29)
+  b.quad(point(i,8.52,-.22),point(i+1,8.52,-.22),d,a,0xb6a288)
+  b.quad(a,d,point(i+1,8.14,.29),point(i,8.14,.29),i%2?0xf9e6bd:0xebd4ad)
+  b.quad(point(i,8.14,.29),point(i+1,8.14,.29),point(i+1,7.88,.18),point(i,7.88,.18),0x726445)
+  b.tri(point(i,7.88,.18),point(i+1,7.88,.18),point(0,0,.39),0x85924d)
+  const [x,y,z]=point(i,7.35,.27)
+  crown(b,x,y,z,.75,.41+sin(i*3)*.06,.73,[0x31552e,0x50723a,0x709448],i*127,5,2)
+ }
+ for(let i=0;i<25;i++){
+  const [x,y,z]=point(i*15.28,1.26*Math.sqrt(i),.3)
+  if(i%3===0){
+   b.ball(x,y+.21,z,1.1,.68,.94,0x346543)
+   for(let j=0;j<7;j++)b.ball(x+.72*cos(j*2.7),y+.69+.12*sin(j*4),z+.59*sin(j*2.7),.21,.17,.22,i%2?0xffbd8f:0xfdefc3,4)
+  }else{
+   // Silver tussocks. Overlapping folded blades instead of alpha cards.
+   for(let j=0;j<11;j++){
+    const a=2.4*j+i,dx=cos(a),dz=sin(a),h=.89+.36*cos(j*7+i)
+    const tip=[x+dx*.92,y+h,z+dz*.92],foot=[x,y,z]
+    const l=[x+dx*.37-.24*dz,y+.52*h,z+dz*.37+.24*dx]
+    const r=[x+dx*.37+.24*dz,y+.52*h,z+dz*.37-.24*dx]
+    b.tri(foot,l,r,0x648367);b.tri(l,tip,r,j%2?0xc1cf89:0x93b682)
+   }
+  }
+ }
+ // The splitter is passable to either side as approached from the south.
+ const [x,y,z]=point(10,6.65,.23)
+ b.pole(x,y,z,.043,2.14,0x68737a)
+ const q=(u,v,t=0)=>[x+u,y+2.14+v,z+t]
+ for(let i=0;i<20;i++){
+  const a=i*PI/10,c=(i+1)*PI/10
+  for(const [r,t,col] of [[.45,0,white],[.414,.012,0x1350a6]])
+   b.tri(q(0,0,t),q(r*cos(a),r*sin(a),t),q(r*cos(c),r*sin(c),t),col)
+  b.tri(q(0,0,-.015),q(.45*cos(a),.45*sin(a),-.015),q(.45*cos(c),.45*sin(c),-.015),0x73787b)
+ }
+ for(const s of [-1,1]){
+  const p=(u,v)=>q(s*u,v,.022)
+  b.quad(p(.014,.205),p(.08,.26),p(.245,-.09),p(.17,-.135),white)
+  b.tri(p(.29,-.225),p(.045,-.16),p(.294,.02),white)
  }
 }

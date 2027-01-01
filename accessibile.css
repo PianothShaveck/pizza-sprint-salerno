@@ -12,6 +12,8 @@
 }
 @media(orientation:landscape) and (min-width:810px){
  #hud.leftHand #notice{left:calc(50% + 51px)}
+ #hud.oneHand #notice.pedalTip{left:calc(50% + 51px);right:auto}
+ #hud.oneHand.leftHand #notice.pedalTip{right:calc(50% + 51px);left:auto}
 }
 
 /* Each half of the screen holds two keys, an 8px gap and at least 7px
@@ -83,7 +85,52 @@ body:not(.keyboard) #hud:not(.drop) #power.charged ~ #keys #gas:not(.kickReady):
  background:#5a3109;
  clip-path:polygon(0 26%,50% 0,100% 26%,100% 46%,50% 21%,0 46%,0 100%,50% 75%,100% 100%,100% 80%,50% 54%,0 80%)
 }
-body:not(.keyboard) #hud.oneHand:not(.drop) #gas:not(.kickReady)::after{
- content:"";position:absolute;pointer-events:none;inset:0;
- background:center/100% 100% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 46 84' preserveAspectRatio='none'%3E%3Cpath d='M9 37l-5 5 5 5M37 37l5 5-5 5' stroke='%235a3109' stroke-width='2.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M17 72l6 6 6-6' stroke='%23932116' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+
+
+
+/* One continuous pad. The red lower edge remains a direct brake
+   target so a coasting rider can slow down without touching the gas. */
+#hud.oneHand #steer{display:none}
+#hud.oneHand:not(.drop) #pedals{
+ --pad: min(clamp(104px,28vw,123px),calc(50vw - var(--edge) - 46px));
+ display:flex;flex-direction:column-reverse;gap:0;align-items:stretch;
+ border-radius:23px;box-shadow:0 4px #172841bf
+}
+#hud.oneHand.bigKeys:not(.drop) #pedals{--pad:min(140px,calc(50vw - var(--edge) - 42px))}
+#hud.oneHand:not(.drop) #pedals #gas{
+ border-radius:23px 23px 0 0;width:var(--pad);height:clamp(72px,11vh,98px);
+ border-bottom:0;box-shadow:none
+}
+#hud.oneHand.bigKeys:not(.drop) #pedals #gas{height:clamp(83px,12vh,111px)}
+#hud.oneHand:not(.drop) #pedals #brake{
+ border-radius:0 0 23px 23px;width:var(--pad);height:46px;
+ border-top:2px solid #883224;box-shadow:none
+}
+#hud.oneHand.bigKeys:not(.drop) #pedals #brake{height:52px}
+#hud.oneHand #pedals #brake svg{width:32px;height:32px}
+#hud.oneHand:not(.drop) #pedals #gas i{width:26px;height:45%}
+#hud.oneHand:not(.drop) #gas::after{
+ content:"";position:absolute;inset:0;pointer-events:none;
+ background:center/100% 100% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 110 86' preserveAspectRatio='none'%3E%3Cpath d='M21 34l-9 9 9 9M89 34l9 9-9 9' stroke='%235a3109' stroke-width='5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M48 72l7 6 7-6' stroke='%23932116' stroke-width='4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+}
+#hud.oneHand:not(.drop) #pedals #gas.pressed{background:#ffbf26}
+#hud.oneHand:not(.drop) #pedals #brake.pressed{background:#b62921;color:#fff}
+#hud.oneHand #pedals #brake.pressed svg{color:#fff3ec}
+#hud.oneHand:not(.drop) #pedals .key{transform:none}
+#hud.oneHand:not(.drop) #pedals .key.teach,#hud.oneHand:not(.drop) #pedals #brake.hint{outline-offset:0}
+#hud.oneHand:not(.drop) #power{bottom:calc(var(--bottom) + 10px)}
+@media(orientation:portrait){
+ #hud.oneHand:not(.drop) #notice{
+  bottom:calc(var(--bottom) + 83px);max-width:calc(50vw + 17px);
+  left:var(--edge);right:auto;transform:none
+ }
+ #hud.oneHand.leftHand:not(.drop) #notice{left:auto;right:var(--edge)}
+ #hud.oneHand:not(.drop) #combo{bottom:calc(var(--bottom) + 143px)}
+}
+@media(orientation:landscape) and (max-width:809px){
+ #hud.oneHand:not(.drop) #notice,#hud.oneHand:not(.drop) #notice.pedalTip{
+  bottom:calc(var(--bottom) + 70px);left:var(--edge);right:auto;max-width:34vw
+ }
+ #hud.oneHand.leftHand:not(.drop) #notice{right:var(--edge);left:auto}
+ #hud.oneHand:not(.drop) #combo{bottom:calc(var(--bottom) + 17px)}
 }

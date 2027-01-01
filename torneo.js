@@ -5,7 +5,6 @@ import {cupCount,hasPass,champion,admission,cupTotal} from './tessera.js'
 import {icon,euro} from './ui.js'
 
 export function entry(cfg){
- if(!zones.some((_,i)=>cfg.wins[i]))return ''
  return '<button class="row cup" data-act="cup">'+icon('trophy')+'<span>Coppa di Salerno</span><b>'+cupCount(cfg)+'/7</b>'+icon('right')+'</button>'
 }
 export function trophyShelf(cfg){

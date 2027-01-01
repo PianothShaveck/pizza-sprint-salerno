@@ -147,20 +147,20 @@ export class Crossings{
 }
 
 const bright={red:0xff3228,amber:0xffba0c,green:0x00ff93}
-const lensY={red:4.59,amber:4.04,green:3.49}
+const lensY={red:6.14,amber:5.59,green:5.04}
 const lamps=new Map(),locals=new Map()
 const glow=new T.MeshBasicMaterial({vertexColors:true})
 function lantern(e){
  const key=e.w+':'+e.lane
  if(!lamps.has(key)){
   const b=batch(),side=e.w*.5+.55,x=e.lane||.34,ink=0x192a34
-  b.rod(0x3a4e56,[side,-.41,0],[side,5.02,0],.115,.074)
+  b.rod(0x3a4e56,[side,-.41,0],[side,6.57,0],.115,.074)
   b.rod(ink,[side,-.38,0],[side,.44,0],.15,.149)
   b.rod(0xc8d4cb,[side,.37,0],[side,.46,0],.152)
-  b.rod(0x3a4e56,[side,4.97,0],[x-.1,4.97,0],.076)
-  b.rod(0x3a4e56,[side,4.28,0],[side-.68,4.97,0],.04)
-  b.box(0xf2e5bf,x,4.04,0,.92,1.83,.16)
-  b.box(ink,x,4.04,.086,.81,1.735,.23)
+  b.rod(0x3a4e56,[side,6.52,0],[x-.1,6.52,0],.076)
+  b.rod(0x3a4e56,[side,5.83,0],[side-.68,6.52,0],.04)
+  b.box(0xf2e5bf,x,5.59,0,.92,1.83,.16)
+  b.box(ink,x,5.59,.086,.81,1.735,.23)
   for(const y of Object.values(lensY)){
    b.rod(0x0b161f,[x,y,.18],[x,y,.238],.262,.262,12)
    b.box(ink,x,y+.243,.297,.498,.042,.26)

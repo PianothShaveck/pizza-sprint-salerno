@@ -39,16 +39,17 @@ function links(path){
 }
 
 const districts=new WeakMap()
-function district(net,zone){
+function district(net,zone,rotate){
+ const slot=rotate?zone+zones.length:zone
  let list=districts.get(net)
  if(!list){list=[];districts.set(net,list)}
- if(list[zone])return list[zone]
+ if(list[slot])return list[slot]
  const anchors=zones[zone].slice(1).map(net.near),familiar=new Set()
  for(let i=1;i<anchors.length;i++){
   const path=paths(anchors[i-1],760).get(anchors[i])
   for(const e of links(path))familiar.add(e)
  }
- return list[zone]={anchors,familiar}
+ return list[slot]={anchors,familiar}
 }
 
 const unsuitable=/^(?:rot(?:onda|atoria)|ponte|sottopasso|galleria|svincolo|rampa)\b/i
@@ -127,9 +128,11 @@ function orders(origin,random,index=0,area,previous){
  return extend(null)?{stops,used}:null
 }
 
-export function itinerary(net,zone,index=0){
+// A regular shift can begin near a previous customer. Fixed race
+// schedules, practice and order planning still use the original depot.
+export function itinerary(net,zone,index=0,rotate=false){
  if(!Number.isSafeInteger(index)||index<1)return zones[zone].slice(1).map(net.near)
- const area=district(net,zone)
+ const area=district(net,zone,rotate)
  // Reconstruct at most six turns from the saved win count, even after
  // hundreds of games. The result is independent of preview / replay order.
  const offset=(index-1)%6,first=index-offset
@@ -137,7 +140,8 @@ export function itinerary(net,zone,index=0){
  while(area.rounds.length<=offset){
   const lap=first+area.rounds.length
   const seed=Math.imul(lap,0x9e3779b9)^Math.imul(zone+1,0x45d9f3b)
-  const result=orders(area.anchors[0],rng(seed),lap,area,area.rounds.at(-1))
+  const start=rotate?area.anchors[lap%4]:area.anchors[0]
+  const result=orders(start,rng(seed),lap,area,area.rounds.at(-1))
   area.rounds.push(result)
  }
  return (area.rounds[offset]?.stops??area.anchors).slice()
@@ -155,4 +159,28 @@ export function dailyChallenge(net,places,date=new Date()){
  const shop=sorted[((day%sorted.length)+sorted.length)%sorted.length]
  const route=orders(places[shop][1],rng(seed))
  return route?{key,shop,orders:route.stops,roundIndex:seed%6,seed}:null
+}
+
+// Some regular replays end with two pizzas at the same address.
+// Keep the schedule stable on retry and in the map preview.
+export function service(zone,index){
+ if(index>0&&(index+zone)%4===1)return 'table'
+ return index%2===1||zone===5&&!index||zone===4&&index%3===2?'double':'classic'
+}
+
+// A zone marker shows this shift's origin. Quote the three base legs
+// without writing into the navigation graph. Optional second addresses,
+// errands and roads chosen by the player can all change the final length.
+export function previewShift(net,zone,index,rotate){
+ const area=district(net,zone,rotate)
+ if(area.preview?.index===index)return area.preview
+ const stops=itinerary(net,zone,index,rotate)
+ const table=rotate&&service(zone,index)==='table'
+ let length=0
+ for(let i=1;i<(table?3:stops.length);i++){
+  const leg=paths(stops[i],2600,stops[i-1]).get(stops[i-1])
+  if(!leg){length=0;break}
+  length+=leg.metres
+ }
+ return area.preview={index,table,origin:stops[0],length}
 }

@@ -37,7 +37,7 @@ function lamp(b,x,y,z,a,dual){
 }
 // Compact parked silhouettes. The body pitches with the street, leaving
 // the tyres on the ground even on the descent towards Capasso.
-function car(b,x,z,a,i,Y,close){
+export function parkedCar(b,x,z,a,i,Y,close){
  const c=cos(a),s=sin(a),body=enamel[i%enamel.length],glass=0x294254
  const y=Y(x,z),slope=(Y(x+1.5*c,z+1.5*s)-Y(x-1.5*c,z-1.5*s))/3
  const point=(u,h,v)=>[x+c*u-s*v,y+h+slope*u,z+s*u+c*v]
@@ -167,7 +167,7 @@ export function trincerone(b,t,Y,nearWay,tile,q){
      const [X,Z]=at(u,side*4.79)
      if(t.cross.some(([u,v])=>hypot(X-u,Z-v)<6.65))continue
      if(!owns(X,Z)||!clear(X,Z,1.05)||!clear(X+2*c,Z+2*s,1)||!clear(X-2*c,Z-2*s,1))continue
-     car(b,X,Z,a+(side<0?PI:0),j*7+side+3,Y,q===2)
+     parkedCar(b,X,Z,a+(side<0?PI:0),j*7+side+3,Y,q===2)
     }
    }
    start+=len

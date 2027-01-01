@@ -1,3 +1,6 @@
+import {partialBoost,coast,bankBoost} from './centraline.js'
+import {humpSite,approachHump,rollHump} from './dossi.js'
+import {sideOrder,collectSideOrder} from './bivi.js'
 import {nightClient,nightJob} from './notte.js';
 import {resetSoccorso,soccorso} from './soccorso.js';
 import {roadLimits,guideBack} from './rientro.js';
@@ -145,12 +148,36 @@ function forwardLink(incoming,destination,paths){
  }
  return null
 }
+// Protect a fork even when OSM has split its approach into several
+// tiny segments. Count the two directions of one street only once.
+function blindEnd(node,from,metres,clearance){
+ for(let i=0;metres<clearance&&i<12;i++){
+  let link=null,next=null
+  for(const e of node.out){
+   if(e.b===from)continue
+   if(link)return true
+   link=e;next=e.b
+  }
+  for(const e of node.inc){
+   if(e.rev||e.a===from)continue
+   if(link)return true
+   link=e;next=e.a
+  }
+  if(!link)return true
+  const dx=node.x-from.x,dz=node.z-from.z
+  const dot=(dx*(next.x-node.x)+dz*(next.z-node.z))/(Math.hypot(dx,dz)*link.l)
+  if(dot<.86)return true
+  metres+=link.l;from=node;node=next
+ }
+ return false
+}
 export class Ride{
  constructor(net,ground,emit=()=>{}){
   this.net=net;this.ground=ground;this.emit=emit;this.assist=true;this.tune=[0,0,0,0];this.serial=0;this.reset(0)
  }
  reset(id,free=false,origin=null,order=null,bundle=null){
   this.lastPass=null;this.lastSteer=-Infinity;
+  this.spare=false;this.offered=false;this.sideOrder=null;this.warned=null;
   this.clean=0;this.reserveUsed=false;this.pending=this.payout=this.stopsClose=this.maxiSafe=this.stopsHot=0;
   this.bundle=!free&&bundle?{...bundle,hot:0,grades:[]}:null;
   Object.assign(this,{finished:false,maxi:null,zone:id,free,done:0,money:0,pts:0,odometer:0,seconds:0,signalWait:0,move:false,cool:0,stun:0,park:0,hold:0,roll:0,v:0,steer:0,lean:0,cars:[],crashes:0,fares:0,tips:0,fees:0,encounter:null,bill:null,bonus:0,bag:0,chain:0,passes:0,charge:1,boost:0,events:[],cell:null,prevWorld:null,waypoint:null,trail:[],hint:null,expired:0,minorHits:0,drift:0});
@@ -164,7 +191,8 @@ export class Ride{
   this.roundIndex=id===0&&this.intro!==false?0:max(0,this.roundIndex|0);
   const lots=this.stops.slice(1).map(p=>p.parking);
   const first=id===0?0:lots.indexOf(min(...lots));
-  this.meet=free||this.exam?-1:this.night?0:this.intro===true&&id===0?1:(first+this.roundIndex)%3;
+  this.table=!!(this.tableOrder&&!free&&!this.daily&&!this.bundle&&!this.cup&&!this.exam&&!this.night&&this.intro===false)
+  this.meet=free||this.exam||this.table||this.secured?-1:this.night?0:this.intro===true&&id===0?1:(first+this.roundIndex)%3;
   this.patrol=null;
   let p=origin||this.stops[0];this.begin(p)
   resetSoccorso(this,!!this.cup||!!this.noSirens)
@@ -181,7 +209,7 @@ export class Ride{
  begin(p){
   this.boundary=null;
   this.tourPlan=null;
-  if(this.done===1&&this.offerDouble&&!this.free&&!this.bundle){
+  if(this.done===1&&!this.table&&this.offerDouble&&!this.free&&!this.bundle){
    this.duo=twoDoors(this.net,this.stops);
    if(this.duo)this.duo.start=this.seconds
   }else if(this.done===2&&this.duo)this.duo.alt=null;
@@ -202,6 +230,7 @@ export class Ride{
   // The top box takes the full hit. Each box below it is shielded by
   // the one above. Heat loss and the deadline apply to the entire stack.
   else this.damage*=.5
+  this.hump=null;this.humpCue='';this.ridge=this.nose=0;
   this.shellUsed=false;this.park=0;this.move=false;this.bag=0;
   if(this.maxi)loadStack(this);
   this.slide=this.kick=this.scrape=0;this.pulling=false;
@@ -211,6 +240,10 @@ export class Ride{
   this.populate(true);
   Object.assign(this,newOrder(this));
   if(this.duo)this.job=doubleJob(this);
+  if(this.table&&this.done===1){
+   this.customer.order='Tavolata'
+   this.job={kind:'express',label:'2 calde ≥85%',prize:150,help:'Porta entrambe le pizze allo stesso tavolo con almeno 85% di qualità.'}
+  }
   if(this.bundle){
    const b=this.bundle;
    if(!this.done&&b.order[0]===b.urgent){
@@ -229,6 +262,8 @@ export class Ride{
   if(this.cup)this.job=null;
   if(this.job)this.assigned.push(this.job.kind);
   this.bay=parkingBay(this);
+  this.sideOrder=sideOrder(this,forwardLink);
+  if(this.sideOrder)this.offered=true;
   // Pin both kerbside bays to the physical streets before any change
   // of target. Selecting another address must not move either bay.
   if(this.duo?.alt){
@@ -517,29 +552,46 @@ export class Ride{
  impact(value,kind){
   if(this.cool>0)return;
   const before=this.quality
-  if(kind==='buca'||kind==='curb')this.minorHits++
+  const graze=kind==='bump'&&value<=7;
+  if(kind==='buca'||kind==='curb'||graze)this.minorHits++
   this.kick=this.slide=0;this.pulling=false;
   this.chainTime=0;this.corner=null;this.lastPass=null;this.lastSteer=-Infinity;
   const absorption=this.shellUsed?0:(this.pro?.[3]||0)*.25;
   this.shellUsed=true;
   this.cool=1.05;this.damage+=value*(1-.2*this.tune[3])*(this.setup?.damage??1)*(1-absorption);this.crashes++;this.chain=0;this.boost=0;
-  const loss=kind==='incidente'||kind==='bump'?.62:kind==='curb'?.24:.4;
+  const loss=graze?.18+value*.03:kind==='incidente'||kind==='bump'?.62:kind==='curb'?.24:.4;
   const delay=impactDelay(this,value);this.impactSeconds+=delay;this.time=max(0,this.time-delay);
   if(this.duo)this.duo.penalty=(this.duo.penalty||0)+delay;
   if(this.maxi)strain(this,0,this.v<6?.52:value<=9?.72:1);
   this.v*=1-loss*impactScale(this);
   const lossCents=this.free?0:Math.ceil(this.looseBonus/20)*5;
   this.bag-=lossCents;
-  this.stun=.16*impactScale(this);this.emit(kind,{delay,lossCents,loss:Math.max(0,before-this.quality)})
+  this.stun=(graze?.055:.16)*impactScale(this);this.emit(kind,{delay,lossCents,graze,loss:Math.max(0,before-this.quality)})
+ }
+ get hasSpare(){return this.chip===3&&this.spare}
+ // A lesson invites a novice to commit to a straight burst. Even a
+ // barrier in the other lane and slower cars need to be out of view.
+ get clearForTurbo(){
+  if(!this.turboReady||this.v<5||this.light||this.hint||this.wrong||this.stun||this.ambulanza?.phase==='arrivo'||this.range<88)return false
+  const dx=sin(this.heading),dz=-cos(this.heading),reach=max(60,this.v*3.35)
+  const near=q=>{
+   const x=q.x-this.x,z=q.z-this.z,d=x*dx+z*dz
+   return d>-.7&&d<reach&&abs(z*dx-x*dz)<4.4
+  }
+  return !this.events.some(q=>!cash(q.kind)&&near(q))&&!this.cars.some(near)
  }
  get turboReady(){
-  return this.charge>=.99&&!this.boost&&!this.hold&&!this.encounter&&!this.finished
+  return (this.charge>=.99||partialBoost(this)||this.hasSpare)&&!this.boost&&!this.hold&&!this.encounter&&!this.finished
  }
  turbo(){
   if(!this.turboReady)return false;
+  const pulse=partialBoost(this),left=this.hasSpare?this.charge:pulse?this.charge-.5:0
+  this.spare=false
   this.move=true;this.charge=0;this.boost=turboSeconds(this);
+  if(pulse)this.boost*=.44
+  this.charge=min(1,this.charge+left)
   if(!this.reserveUsed&&this.reserveBoost){this.charge=min(1,this.charge+this.reserveBoost);this.reserveUsed=true}
-  this.emit('turbo');return true
+  this.emit('turbo',{pulse});return true
  }
  get looseBonus(){return Math.max(0,this.bag-(this.maxi&&!this.maxi.lost?PREMIUM:0))}
  stash(cents){
@@ -568,8 +620,8 @@ export class Ride{
   }
   this.charge=min(1,this.charge+charge);
   amount=this.stash(amount);
-  const skill=creditSkill(this,kind,drafted);
-  this.emit('collect',{kind,amount:this.free?0:amount,chain:this.chain,close,drafted,trail,skill})
+  const skill=creditSkill(this,kind,drafted),banked=bankBoost(this,kind);
+  this.emit('collect',{kind,amount:this.free?0:amount,chain:this.chain,close,drafted,trail,skill,banked})
  }
  // Each neighbourhood has a different pace, spacing and mix. Choose it from
  // the current position, also for custom starts and cross-district rides.
@@ -625,6 +677,8 @@ export class Ride{
    if(d<nearest){nearest=d;this.trafficZone=i}
   }
   const profile=Ride.districts[this.trafficZone];
+  // Fixed races and the timed double have calibrated traffic and deadlines.
+  const ordinary=!this.offerDouble&&!this.bundle&&!this.cup&&!this.daily&&!this.stock&&!this.night;
   const links=this.net.nearby(this),start=this.intro!==false&&this.zone===0&&!this.done&&!this.free;
   if(first){
    this.lessonRoad=[];
@@ -679,10 +733,17 @@ export class Ride{
    if(!start&&e.w>=5.4&&(kind==='buca'||kind==='lavori')&&random()<.38)lane*=.47;
    if(fixedLane!==undefined)lane=fixedLane;
    if(kind==='portiera')lane=sign*(e.w*.5-.86);
+   if(fixedLane===undefined&&humpSite(this,e,s,kind)){kind='dosso';lane=0}
    let p=along(e,s,lane);
-   const gap=car?14:kind==='incidente'?42:20;
+   const gap=car?14:kind==='dosso'?68:kind==='incidente'?42:20;
    if(this.goal&&dist(p,this.goal)<gap||this.duo?.alt&&dist(p,this.duo.alt)<gap)return;
    if(!start&&!car&&!cash(kind)&&this.net.lights?.reserved(p))return;
+
+   if(fixedLane===undefined&&!start&&ordinary&&size[kind]){
+    const safe=kind==='buca'?7:9
+    if(blindEnd(e.a,e.b,s,safe)||blindEnd(e.b,e.a,e.l-s,safe))return
+   }
+   if(!first&&!car&&this.sideOrder&&!this.sideOrder.mark.hit&&dist(p,this.sideOrder.mark)<(this.sideOrder.slow?23:10))return;
    // Allow time to change lanes between successive hazards, especially
    // around the bends of Casa Manzo. Pickups can sit closer to the action.
    if(this.events.some(q=>dist(p,q)<(car?10:cash(kind)||cash(q.kind)?21:profile.step))||
@@ -708,7 +769,11 @@ export class Ride{
     c.straight=true;this.planTraffic(c)
    }
    let i=0,d=-(this.route[0]===this.e?this.s:this.e.l-this.s);
-   let next=start?13:32;
+   // Later ordinary shifts alternate a local convoy, a quieter opening
+   // and the usual mix. No extra random draw in lessons or ranked races.
+   const returning=ordinary&&this.roundIndex>=2&&this.intro===false;
+   const wave=returning?(this.roundIndex+this.done+this.trafficZone)%3:0;
+   let next=start?13:wave===1?41:wave===2?54:32;
    const lesson=[[13,'bonus',0],[27,'auto',1.89],[51,'bonus',-1.42],[75,'buca',.55],[139,'lavori',-1.17],[166,'auto',-1.56],[200,'turbo',.75],[239,'bonus',2.45],[277,'portiera',-2.54]];
    let menu=profile.mix.slice();
    if(!start)for(let k=menu.length-1;k>0;k--){let j=random()*(k+1)|0;[menu[j],menu[k]]=[menu[k],menu[j]]}
@@ -720,10 +785,15 @@ export class Ride{
       next=lesson[i]?.[0]??Infinity;continue
      }
      let kind=menu[i%menu.length],sign=random()<.5?1:-1;
+     const convoy=wave===1&&i<2&&e.w>=5.4&&this.left>215;
+     if(convoy){kind='auto';sign=1}
      if(!e.r[2]&&kind==='auto')sign=1;
      if(kind==='auto'&&e.w<5.4)kind='bonus';
-     place(e,next-d,sign,kind,4+random()*2);
-     next+=profile.step+random()*16;i++
+     place(e,next-d,sign,kind,(convoy?5.5:4)+random()*2);
+     const space=random();
+     next+=convoy&&!i?25+space*6:wave===2?profile.step+14+space*29:
+      wave===1?profile.step+space*31:profile.step+space*16;
+     i++
     }
     d+=e.l;if(d>=(start?286:234))break
    }
@@ -800,7 +870,7 @@ export class Ride{
     // must also clear the whole gap *between* it and the player.
     if(hint){
      const blocked=q=>{
-      if(q===o||cash(q.kind))return false;
+      if(q===o||q.kind==='dosso'||cash(q.kind))return false;
       const x=q.x-this.x,z=q.z-this.z,m=x*e.dx+z*e.dz;
       const rear=q.kind?size[q.kind][1]+.3:q.length+.9;
       if(m< -rear||m>ahead+13)return false;
@@ -915,7 +985,7 @@ export class Ride{
    if(front> -10&&front<(cos(e.dir-f.dir)>.8?18:38)&&abs(z*e.dx-x*e.dz-offset)<f.width+.62)return 0
   }
   for(const q of this.events){
-   if(cash(q.kind))continue;
+   if(cash(q.kind)||q.kind==='dosso')continue;
    const x=q.x-c.x,z=q.z-c.z,front=x*e.dx+z*e.dz;
    if(front> -4&&front<21&&abs(z*e.dx-x*e.dz-offset)<size[q.kind][0]+.3)return 0
   }
@@ -946,8 +1016,10 @@ export class Ride{
   if(scooter)c.lean=mix(c.lean,clamp(yaw*speed*.039,-.36,.36),min(1,dt*8));
   c.x=e.a.x+e.dx*c.s+cos(c.dir)*c.lane;c.z=e.a.z+e.dz*c.s+sin(c.dir)*c.lane
  }
- traffic(dt,brake=false){
+ traffic(dt,brake=false,gas=false){
+  rollHump(this,dt,gas,brake);
   if(dist(this.prevWorld,this)>33)this.populate();
+  const previous=this.warned;this.warned=null;
   let danger=58;this.hint=null;this.passSide=0;
   const sx=sin(this.heading),sz=-cos(this.heading);
   // Look along the physical continuation of the lane, never the GPS path.
@@ -972,8 +1044,11 @@ export class Ride{
     continue
    }
    let side=dx*q.e.dz-dz*q.e.dx,gap=dx*q.e.dx+dz*q.e.dz;
-   let [w,l]=size[q.kind];
    let fwd=dx*sx+dz*sz,align=sx*q.e.dx+sz*q.e.dz;
+   if(q.kind==='dosso'){
+    approachHump(this,q,gap,side,align,gas,brake,dt);continue
+   }
+   let [w,l]=size[q.kind];
    if(q.kind==='portiera'){
     // Start the swing far enough in advance even at full boost. It
     // stays where it is near the rider and closes after they have left.
@@ -987,8 +1062,18 @@ export class Ride{
    if(!q.contact&&fwd>0&&fwd<danger){
     const projected=this.lookRoad.has(q.e)&&abs(align)>.75;
     const offset=projected?(cos(q.e.dir-this.e.dir)>0?lane:-lane)-q.lane:side;
-    const margin=projected?(this.lessonRoad.length?.04:.18):.28;
-    if((projected||abs(dz*sx-dx*sz)<6)&&abs(offset)<(q.kind==='portiera'?2.15:w)+margin){
+    // The local lane and the scooter's heading diverge coming out
+    // of a bend. Once visible, give the warning a wider exit margin
+    // so small corrections do not repeatedly hide and show it.
+    const width=q.kind==='portiera'?2.15:w
+    const cross=abs(dz*sx-dx*sz)
+    const margin=projected?(this.lessonRoad.length?.04:.18):.28
+    const onCourse=(projected||cross<3.5&&abs(align)>.63)&&abs(offset)<width+margin
+    const close=fwd<max(11,this.v*1.07)&&abs(align)>.72
+    const converging=close&&cross<width+.1&&abs(offset)<width+1
+    const retain=previous===q&&abs(offset)<width+.58&&(projected||cross<4)
+    if(onCourse||!this.lessonRoad.length&&(converging||retain)){
+     this.warned=q;
      danger=fwd;this.hint={kind:q.kind,m:fwd,side:align>0?-offset:offset}
     }
    }
@@ -1036,10 +1121,12 @@ export class Ride{
    const room=max(0,e.w*.5-width-.15),laneWidth=min(room,clamp(e.w*.23,1.33,1.7));
    let target=e.r[2]?c.homeLane*laneWidth:min(room,e.lane),blocked=Infinity;
    for(let q of this.events){
-    if(cash(q.kind)||q.kind==='buca')continue;
+    if(cash(q.kind)||q.kind==='buca'||q.kind==='dosso')continue;
     let dx=q.x-c.x,dz=q.z-c.z,gap=dx*e.dx+dz*e.dz;
     if(gap< -5||gap>25||gap>=blocked)continue;
-    let offset=dz*e.dx-dx*e.dz+c.lane;
+    // Use the road axis. The car starts yawing before a bend, so
+    // subtracting its lane from its pose can flip the passing side.
+    const offset=(q.z-e.a.z)*e.dx-(q.x-e.a.x)*e.dz;
     if(abs(offset)>=e.w/2)continue;
     if(e.rev&&gap>9&&this.yieldAtBlock(c,q,gap)){
      speed=min(speed,max(0,(gap-11-length)*1.35));continue
@@ -1077,7 +1164,10 @@ export class Ride{
     // A rider already behind the rear bumper leaves the lane clear.
     // Waiting for that rider to pass would pin both vehicles in the middle.
     const closing=same&&!c.follow?clamp((this.v-speed)*.65,0,9):0;
-    if((c.wait-=dt)>0||gap> -l-closing&&gap<l+1.6&&side*direction>0&&abs(side)<abs(switchSide)+w){
+    // After rear contact the scooter may still be inside the safety
+    // margin. It cannot clear a merge if its speed is capped by us.
+    const trailing=same&&c.follow&&gap< -length&&abs(side)<w;
+    if((c.wait-=dt)>0||!trailing&&gap> -l-closing&&gap<l+1.6&&side*direction>0&&abs(side)<abs(switchSide)+w){
      target=c.lane;
      if(blocked>0)speed=min(speed,max(0,(blocked-length-3.1)*1.35))
     }
@@ -1090,11 +1180,26 @@ export class Ride{
     if(restart)c.restartLimit=limit
    }else c.restartLimit=null;
    if(abs(gap)<l&&abs(side)<w){
-    if(!c.contact&&this.v>1.3&&(!same||this.v>speed+.2)){
-     this.impact(c.type==='scooter'?11:c.type==='van'?19:16,'bump');c.spent=true;c.follow=same&&gap<0
+    const pace=min(speed,c.speed)
+    if(!c.contact&&this.v>1.3&&(!same||this.v>pace+.2)){
+     // At a queue the boxes can meet as both riders ease off. Settle
+     // behind the vehicle instead of applying a full-speed crash.
+     const ahead=same&&gap<0
+     const closing=max(0,this.v-pace)
+     const settling=ahead&&align>.97&&gap< -length&&this.v<5&&closing<1.6
+     if(!settling){
+      const full=c.type==='scooter'?11:c.type==='van'?19:16
+      // Account for a small speed difference on a straight, but retain
+      // the risk of swerving at speed or meeting oncoming traffic.
+      const speedAtImpact=same?max(closing,this.v*.6):this.v
+      const value=max(3,Math.round(full*min(1,speedAtImpact/8)))
+      this.impact(value,'bump')
+     }
+     if(settling)c.restartLimit=pace
+     c.spent=true;c.follow=ahead
     }
     c.contact=true;
-    if(same&&gap< -length)this.v=min(this.v,speed);
+    if(same&&gap< -length)this.v=min(this.v,pace);
     else this.deflect(c,side,w,dt)
    }else if(abs(gap)>l+1.22||abs(side)>w+.74)c.contact=false;
    const kind=same&&this.v>speed+.3?'pass':align<-.78?'dodge':null;
@@ -1144,15 +1249,18 @@ export class Ride{
   // Match a stopped queue before integrating: otherwise repeated
   // taps of gas creep through the bumper one physics step at a time.
   for(const c of this.cars)if(c.restartLimit!=null)this.v=min(this.v,c.restartLimit);
+  const metres=this.odometer
   this.drive(dt,steer,brake,!brake&&(gas||this.boost>0),priorSpeed);
+  if(this.chip===2)coast(this,this.odometer-metres,gas,brake)
   if(this.maxi&&this.move)strain(this,dt);
   // Briefly crossing the mouth of a one-way street is harmless. Only
   // sustained riding against its direction suspends precision bonuses.
   this.against=this.wrong?this.against+(this.v>1?dt:0):0;
   this.blockedCredits=this.against>=2-1e-8;
   if(this.blockedCredits){this.chain=this.chainTime=0;this.corner=null}
-  if(this.move){this.traffic(dt,brake);rideLine(this);soccorso(this,dt,brake)}
+  if(this.move){this.traffic(dt,brake,gas);rideLine(this);soccorso(this,dt,brake)}
   if(this.time<=0){this.finished=true;this.emit('timeout');return}
+  if(this.move&&this.sideOrder)collectSideOrder(this);
   const j=this.job;
   if(j?.kind==='turbo'&&j.progress<j.target){
    j.progress=this.boost>0?j.progress+this.odometer-j.last:0;
@@ -1162,7 +1270,9 @@ export class Ride{
   const other=this.duo?.alt&&this.done===1&&dist(this,this.duo.alt)<=STOP_RADIUS;
   if((this.range<=STOP_RADIUS||other)&&this.v<1.6&&(!gas||brake)){
    this.park+=dt;
-   if(this.park>.27){
+   // The short hold distinguishes a stop from rolling through a
+   // junction. Never lose to that delay after coming to a full stop.
+   if(this.park>.27||this.v===0&&this.time<=.27){
     if(other)this.swapDoors(true);
     this.v=0;this.kick=this.slide=this.boost=0;this.pulling=false;
     if(this.done===this.meet&&!inBay(this)){
@@ -1203,7 +1313,7 @@ export class Ride{
   if(!this.damage)this.clean++;
   if(this.range<=6)this.stopsClose++;
   if(bill.maxi)this.maxiSafe++;
-  if(bill.hot)this.stopsHot++;
+  if(bill.hot)this.stopsHot+=bill.boxes;
   this.bill=bill;this.bonus+=bill.bonus;
   this.fares+=bill.fare;this.tips+=bill.tip;this.fees+=bill.fee;this.money+=bill.net;
   if(this.bundle){
@@ -1211,7 +1321,7 @@ export class Ride{
    if(bill.hot)this.bundle.hot++
   }
   if(bill.extra)this.jobsWon++;
-  this.pts+=bill.quality;this.done++;this.hold=HANDOFF;
+  this.pts+=bill.quality*bill.boxes;this.done+=bill.boxes;this.hold=HANDOFF;
   this.pending+=bill.net-bill.cash;
   this.payout=bill.cash;
   if(this.done===3){this.payout+=this.pending;this.pending=0}

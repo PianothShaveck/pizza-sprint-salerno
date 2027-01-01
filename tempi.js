@@ -121,9 +121,12 @@ export function impactDelay(r,value){
 export function cooling(r,time){
  const elapsed=100*(1-time/r.limit)
  if(lesson(r))return Math.max(0,elapsed-42)
- // Mild cooling starts on the way, then speeds up in the final third.
- // A quick, clean ride still qualifies for the 85% hot tip.
- return .24*Math.max(0,elapsed-32)+1.5*Math.max(0,elapsed-70)
+ // Keep the original curve for timed records and multi-box runs.
+ // A regular order crosses the hot-tip threshold at nearly the same
+ // point, but approaching it no longer multiplies the rate in one tick.
+ const warm=.24*Math.max(0,elapsed-32)
+ if(r.daily||r.cup||r.exam||r.bundle||r.stock)return warm+1.5*Math.max(0,elapsed-70)
+ return warm+.021*Math.max(0,elapsed-57)**2
 }
 
 export function walkingTime(metres){

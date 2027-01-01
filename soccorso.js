@@ -80,6 +80,9 @@ function request(r){
  if(!eligible(r)||r.duo?.alt||r.line?.next||r.wrong||r.light||r.hint||r.cool||r.boost||
     r.e.w<6.4||r.v<7||r.v>25||r.range<130||r.left<130||
     cos(r.heading-r.e.dir)<.98||abs(r.steer)>.2)return
+ const offer=r.sideOrder
+ if(offer&&!offer.missed&&!offer.mark.hit&&
+    Math.hypot(r.x-offer.mark.x,r.z-offer.mark.z)<175)return
  const path=corridor(r)
  if(!path||occupied(path.road,r.cars)||occupied(path.road,r.events))return
  const initial=lane(r),side=r.e.r[2]&&initial<-.2?-1:1
@@ -95,7 +98,7 @@ function request(r){
 function danger(q,list){
  const dx=sin(q.dir),dz=-cos(q.dir)
  for(const o of list){
-  if(o.kind==='turbo'||o.kind==='bonus')continue
+  if(o.kind==='turbo'||o.kind==='bonus'||o.kind==='dosso')continue
   const x=o.x-q.x,z=o.z-q.z,m=x*dx+z*dz
   if(m< -7||m>35)continue
   const side=abs(z*dx-x*dz)

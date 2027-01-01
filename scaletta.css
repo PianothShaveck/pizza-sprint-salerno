@@ -122,3 +122,6 @@
  #parking .decide button{padding:7px 3px;line-height:1.12;font-size:.81rem}
  #parking .decide em{font-size:.9rem}
 }
+
+/* Dialogue already has its own reply / continue buttons. */
+#hud.drop #cameo:not([hidden])~#keys{display:none}

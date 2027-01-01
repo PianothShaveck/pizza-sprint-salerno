@@ -38,7 +38,7 @@
 .tourInfo{display:grid;min-width:0;gap:7px;grid-template-columns:minmax(0,1fr)}
 .tourSearch,.tourLookup,.tourStreet,.tourScroll,.tourActions,.tourToggles{display:flex;align-items:center;gap:7px;min-width:0}
 #card .tourScroll,#card .tourScroll button{touch-action:pan-x}
-.tourScroll{overflow:auto;scrollbar-width:none;mask-image:linear-gradient(to left,transparent,#000 5%);padding-right:14px}
+.tourScroll{overflow:auto;scrollbar-width:none;mask-image:linear-gradient(to left,transparent,#000 29px);padding-right:30px}
 .tourScroll button{border:1px solid #7899ac59;border-radius:22px;background:#fff1;min-height:42px;padding:0 13px;white-space:nowrap;font-size:.89rem}
 .tourStreet{min-height:42px;padding-left:4px;line-height:1.12}
 .tourStreet span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}

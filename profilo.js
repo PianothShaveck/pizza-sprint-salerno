@@ -1,3 +1,4 @@
+import {chips,owned,reconcileChips} from './centraline.js'
 import {costs,fit} from './collaudi.js'
 import {register,hasPass,admission} from './tessera.js'
 import {restore,saveKey,buy,parts,tierPrices,skills} from './carriera.js'
@@ -8,6 +9,9 @@ function merge(base,local,next){
  for(const key of ['sound','music','oneHand','leftHand','bigKeys','dusk','rain','assist','far','guide','tourTraffic','tourPeople','tourGuide','ghost','school','bike']){
   if(local[key]!==base[key])next[key]=local[key]
  }
+ // Preserve changes in other neighbourhoods made by another tab.
+ const changed=local.patrolled^base.patrolled
+ next.patrolled=(next.patrolled&~changed)|(local.patrolled&changed)
  next.played ||= local.played
  next.bestChain=Math.max(next.bestChain,local.bestChain)
  Object.assign(next.found,local.found)
@@ -41,6 +45,7 @@ function merge(base,local,next){
   next.pro[i]=Math.max(base.pro[i],next.pro[i])
  }
  for(const {key,cost} of skills)if(local.kits[key]&&!base.kits[key])delta+=cost
+ for(let i=1;i<chips.length;i++)if(owned(local,i)&&!owned(base,i))delta+=chips[i].cost
  next.bank=Math.max(0,next.bank+delta)
  for(const [i,level] of local.tune.entries()){
   for(let n=next.tune[i];n<level;n++)if(!buy(next,i))break
@@ -60,6 +65,7 @@ function merge(base,local,next){
  for(const {key,cost} of skills){
   if(local.kits[key]&&!next.kits[key]&&next.bank>=cost){next.bank-=cost;next.kits[key]=true}
  }
+ reconcileChips(base,local,next)
 }
 
 export function profile(storage){
