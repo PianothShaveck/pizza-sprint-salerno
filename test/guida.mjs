@@ -65,3 +65,17 @@ for(const slope of [-.16,0,.16])for(const wet of [false,true])for(const level of
 }
 assert(error<.6)
 console.log('108 previsioni di frenata con pendenza costante, scarto massimo '+error.toFixed(2)+' m')
+
+// A nearby truck or a work site in the other lane must silence
+// the invitation to boost, even if it is not on a collision course.
+r.reset(0)
+Object.assign(r,{v:14,heading:0,range:155,cars:[],events:[],x:0,z:0})
+assert(r.clearForTurbo)
+r.cars.push({x:2,z:-35})
+assert(!r.clearForTurbo)
+r.cars.length=0
+r.events.push({kind:'lavori',x:-2,z:-15,hit:true})
+assert(!r.clearForTurbo)
+r.events[0].kind='turbo'
+assert(r.clearForTurbo)
+r.light={};assert(!r.clearForTurbo)

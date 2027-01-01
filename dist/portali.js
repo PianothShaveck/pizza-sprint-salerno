@@ -170,7 +170,7 @@ export function quartieri({walls,arch,gable,crest,door,label,campus}){
    crest(s,f,0,7.63,1.27)
    gable(s,f,0,s.height,w,1.61,marble)
    gable(s,f,0,s.height+.11,w*.82,1.19,0xc17a54,.19)
-   label(s,f,'MUSEO   SCUOLA MEDICA',0,4.87,w-.89,.74,0x843225,marble)
+   label(s,f,'MUSEO   SCUOLA MEDICA',0,4.87,w*.87-.83,.74,0x843225,marble)
   })
  }
  function office(s,main,text,accent,style){
@@ -285,6 +285,18 @@ export function quartieri({walls,arch,gable,crest,door,label,campus}){
   if(style==='terrace'){
    // Cut into the hillside with a stone plinth rather than a door
    // suspended on the downhill side of the site.
+   if(distance===6){
+    // Border the uphill side of the steps with a terraced planter.
+    for(let i=0;i<5;i++){
+     const v=1.2+i*1.65,h=max(.63,ground(3,v)+.6,ground(4.2,v+1)+.57)
+     f.box(3.47,-5,v,1.94,h+5,1.68,0x95836f)
+     f.box(3.47,h,v,2.06,.18,1.7,marble)
+     for(const u of [3.2,3.82]){
+      const [x,,z]=f.xyz(u,0,v-.4)
+      s.b.ball(x,h+.37,z,.71,.64,.85,i%2?0x487845:0x639355)
+     }
+    }
+   }
    for(let j=0;j<13;j++){
     const u=(j-6)*.64
     f.box(u,-6,1.34,.66,6.13,2.52,stone)

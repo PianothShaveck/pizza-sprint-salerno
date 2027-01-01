@@ -158,7 +158,7 @@ export function summary(cfg,ride,result){
  const win=ride.done===3;
  // 272/3 is still below the 91% requirement for a third star.
  const average=Math.floor(ride.pts/Math.max(1,ride.done));
- const stats='<div class="results"><span>Qualità <b>'+average+'%</b></span><span>Serie <b>×'+ride.bestChain+'</b></span><span>Urti <b>'+ride.crashes+'</b></span></div>';
+ const stats='<div class="results"><span>Qualità <b>'+average+'%</b></span><span>Serie <b>'+(ride.bestChain?'×'+ride.bestChain:'—')+'</b></span><span>Urti <b>'+ride.crashes+'</b></span></div>';
  if(!win)return stats;
  const unlock=result?.bike?'<button class="unlock" data-act="unlocked">'+scooter(result.bike)+'<span>Scooter sbloccato<b>'+result.bike.name+'</b></span>'+icon('right')+'</button>':'';
  let line=result?.newBest?'Nuovo record':'';

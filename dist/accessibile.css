@@ -12,6 +12,8 @@
 }
 @media(orientation:landscape) and (min-width:810px){
  #hud.leftHand #notice{left:calc(50% + 51px)}
+ #hud.oneHand #notice.pedalTip{left:calc(50% + 51px);right:auto}
+ #hud.oneHand.leftHand #notice.pedalTip{right:calc(50% + 51px);left:auto}
 }
 
 /* Each half of the screen holds two keys, an 8px gap and at least 7px

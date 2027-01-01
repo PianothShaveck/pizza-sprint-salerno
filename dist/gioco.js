@@ -407,11 +407,11 @@ function signal(k,value){
   $('#walkedQuality').textContent=parkingGrade(value.walk);
   const ceiling=choice=>ride.rating(ride.pts+choice.quality+100*(2-ride.done),ride.jobsWon||choice.extra||ride.done<2,ride.bundle?ride.bundle.hot+Number(!!choice.hot)+2-ride.done:undefined);
   const different=!sprint&&!cup&&value.walk&&ceiling(value.pay)!==ceiling(value.walk);
-  $('.choiceLabel').textContent=value.report?'Totale a fine turno · Qualità':different?'Totale a fine turno · ★ possibili':
+  $('.choiceLabel').textContent=different?'Questa pizza · ★ possibili':value.report?'Questa pizza · Qualità':
    value.walk&&value.pay.extra&&!value.walk.extra?'Al piano perdi il bonus':
    sprint&&value.walk?(value.pay.hot&&!value.walk.hot?'Al piano perdi il record':'Al piano · +'+value.wait+' s sul cronometro'):
    ride.bundle?'Un solo tempo per le tre pizze':
-   value.walk?.quality<91&&value.pay.quality>=91?'Per 3 ★ serve il 91% di media':'Totale a fine turno · Qualità';
+   value.walk?.quality<91&&value.pay.quality>=91?'Per 3 ★ serve il 91% di media':'Questa pizza · Qualità';
   for(const [el,option] of [['#paidQuality',value.pay],['#walkedQuality',value.walk]]){
    const text=$(el);
    if(different)text.textContent+=' · '+'★'.repeat(ceiling(option));
@@ -424,8 +424,8 @@ function signal(k,value){
   pace?.deliver(ride,value,obiettivo(ride)===ride.exam.target);
   if(sprint&&ride.done===3)sprint.medal=premia(sprint,sprint.targets);
   clearMeeting();resetReward();resetKeys();audio.fx('drop');$('#hud').classList.add('drop');
-  $('#gain').innerHTML='+'+euro(ride.payout)+'<span>'+ride.customer.name+' · '+value.quality+'%'+(value.extra?' · ★':'')+'</span>'+
-   (ride.pending?'<span>Se finisci il turno +'+euro(ride.pending)+'</span>':ride.done===3?'<span>Bonus inclusi</span>':'')+
+  $('#gain').innerHTML='+'+euro(ride.payout)+(ride.done<3?' ora':'')+'<span>'+ride.customer.name+' · '+value.quality+'%'+(value.extra?' · ★':'')+'</span>'+
+   (ride.pending?'<span>Totale bonus al 3° +'+euro(ride.pending)+'</span>':ride.done===3?'<span>Bonus inclusi</span>':'')+
    (value.reported?'<span>Posto liberato</span>':value.freeParking?'<span>Parcheggio gratis</span>':'')+
    (learned?'<span>Officina · '+learned+'</span>':value.maxi?'<span>Maxi +'+euro(PREMIUM)+'</span>':value.skill?'<span>'+value.skill+'</span>':'')+
    (pace?.delta!=null?'<span>Record'+splitTime(pace.delta)+'</span>':'')+
@@ -548,7 +548,7 @@ function settingsPanel(){
  return '<div class="settingGroup">'+
   toggle('leftHand','Gas a sinistra','swap',config.leftHand)+
   toggle('bigKeys','Tasti grandi','wheel',config.bigKeys)+
-  toggle('oneHand',config.oneHand?'Gas ↔ sterza · ↓ frena':'Sterza anche sul gas','left',config.oneHand)+
+  toggle('oneHand','Sul gas ↔ sterza · ↓ frena','left',config.oneHand)+
   toggle('assist','Stabilizza lo sterzo','wheel',config.assist)+
   row('help','Comandi','help',icon('right'))+'</div>'+
   '<div class="settingGroup">'+
@@ -653,7 +653,7 @@ function openPanel(mode){
    summary(config,ride,result)+note+'</div>'+
    '<div class="walletSide"><details class="receipt"'+(!won?' open':'')+'><summary>Scontrino'+(record?'<span>Record '+euro(record)+'</span>':'')+'</summary>'+
     account()+(regular&&ride.stars<3&&ride.ratedHits()<ride.crashes?'<p class="starTip">Richiesta riuscita · 1 urto perdonato</p>':'')+'</details>'+(suggest?batchEntry(config):'')+(ride.exam?'':action)+'</div>'+
-   '<div class="end">'+btn('home','Menu','home')+(cup?btn('restart','Riprova','restart')+(ride.exam?btn('tests','Collaudi','spanner','primary'):btn('cup','Coppa','trophy','primary')):ride.bundle?btn('restart','Riprova','restart')+btn('planAgain',won?'Altra zona':'Riorganizza','map','primary'):won?btn('restart','Riprova','restart')+(sprint?btn('opposite',sprint.open?'Di serie':'Open','swap','primary'):btn('next',shop>=0?'Nuovi ordini':'Avanti',nextSky()==='rain'?'rain':nextSky()==='dusk'?'moon':'play','primary')):btn('restart','Riprova','restart','primary'))+'</div>'
+   '<div class="end">'+btn('home','Menu','home')+(cup?btn('restart','Riprova','restart')+(ride.exam?btn('tests','Collaudi','spanner','primary'):btn('cup','Coppa','trophy','primary')):ride.bundle?btn('restart','Riprova','restart')+btn('planAgain',won?'Altra zona':'Riorganizza','map','primary'):won?btn('restart','Riprova','restart')+(sprint?btn('opposite',sprint.open?'Di serie':'Open','swap','primary'):btn('next',shop>=0?'Nuovi ordini':zones[(zone+1)%zones.length][0].replace(' storico','').replace('Stadio ',''),nextSky()==='rain'?'rain':nextSky()==='dusk'?'sunset':'play','primary')):btn('restart','Riprova','restart','primary'))+'</div>'
  }
  body.innerHTML=content;
  if(inSettings){
@@ -661,7 +661,7 @@ function openPanel(mode){
   if(focus)body.querySelector('[data-act="'+focus+'"]')?.focus({preventScroll:true})
  }
  if(mode==='pause'&&free)updateToggles(body,{...config,tourTraffic:ride.tourTraffic});
- if(mode==='finish'&&shop<0&&!ride.bundle&&!cup){
+ if(mode==='finish'&&shop<0&&!ride.bundle&&!cup&&!sprint){
   const weather=nextSky()==='rain'?', pioggia':nextSky()==='dusk'?', tramonto':'';
   $('[data-act=next]').setAttribute('aria-label','Avanti · '+zones[(zone+1)%zones.length][0]+weather)
  }
@@ -1119,6 +1119,7 @@ function lesson(id){
  if(coach===id)return;
  coach=id;for(let el of all('.teach'))el.classList.remove('teach');
  $('#coach').hidden=!id;
+ $('#notice').classList.toggle('pedalTip',id==='go'||id==='free');
  if(id){prompt='';setText($('#flash'),'')}
  if(!id)return;
  let [selector,touch,keys]=lessons[id];
@@ -1159,7 +1160,7 @@ function teach(r,stop,curve,turn){
   if((r.done>=2&&usedPower&&seenCurve||r.done>=3)&&!free&&!tutorialDone){config.school=9;save();tutorialDone=true;id=''}
  }
  // A gentle approach can still be followed by a sharp turn.
- if(id==='turbo'&&turn&&turn.m<=95&&abs(turn.angle)>.53)id='';
+ if(id==='turbo'&&(!r.clearForTurbo||turn&&turn.m<=95&&abs(turn.angle)>.53))id='';
  lesson(id);
 
 }
@@ -1261,8 +1262,9 @@ function hud(t,brakeHeld){
  $('#rush').classList.toggle('on',r.boost>0||r.pulling);
  $('#nav').classList.toggle('streetOnly',free&&!r.waypoint);
  let turn=r.instr,a=turn?.angle||0,gps=free?config.tourGuide&&r.waypoint:config.guide,notify=gps&&turn&&turn.m<112&&turn.m<r.left-10&&r.range>15;
- let curve=notify&&abs(a)>.53&&abs(a)<2.6;
- const safe=curve?clamp(Math.sqrt(21.8*r.grip*(turn.w*.6+1)/Math.tan(abs(a)*.5)),5.4,16):0;
+ // A GPS reversal in place has no junction width and uses the U-turn button.
+ let curve=notify&&abs(a)>.53&&turn.w>0;
+ const safe=curve?clamp(Math.sqrt(21.8*r.grip*(turn.w*.6+1)/Math.tan(min(3.1,abs(a))*.5)),5.4,16):0;
  const speedAdvice=Math.round(safe*3.6);
  let braking=curve&&turn.m<max(config.school<9&&!seenCurve?39:15,(r.v*r.v-safe*safe)/(2*r.brakes)+r.v*.83+6);
  let arrow=notify?abs(a)>2.58?'uturn':a>0?'turnR':'turnL':!gps?'gps':r.left<52?'pin':'straight';

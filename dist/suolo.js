@@ -58,6 +58,10 @@ export function terrain(x,z,q,Y){
   }
   if(X>=-644&&X<=-592&&Z>=-1348&&Z<=(X===-644?-1344:-1336+(X+640)*.43))
    p[i+1]=Math.min(p[i+1],90.4+(X+644)*.095)
+  // San Lorenzo's steps and terraced bed occupy the hollow between
+  // the hill and the church. The nearest street is at least 8 m away.
+  if(X>=-368&&X<=-356&&Z>=-1304&&Z<=-1296)
+   p[i+1]=Math.min(p[i+1],81.3-(X+368)*.2)
   if(X>=-532&&X<=-460&&Z<=-1304&&Z>=-1319-(X+529)*.37)
    p[i+1]=Math.min(p[i+1],80.3)
  }

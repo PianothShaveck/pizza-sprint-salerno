@@ -563,6 +563,17 @@ export class Ride{
   this.stun=.16*impactScale(this);this.emit(kind,{delay,lossCents,loss:Math.max(0,before-this.quality)})
  }
  get hasSpare(){return this.chip===3&&this.spare}
+ // A lesson invites a novice to commit to a straight burst. Even a
+ // barrier in the other lane and slower cars need to be out of view.
+ get clearForTurbo(){
+  if(!this.turboReady||this.v<5||this.light||this.hint||this.wrong||this.stun||this.ambulanza?.phase==='arrivo'||this.range<88)return false
+  const dx=sin(this.heading),dz=-cos(this.heading),reach=max(60,this.v*3.35)
+  const near=q=>{
+   const x=q.x-this.x,z=q.z-this.z,d=x*dx+z*dz
+   return d>-.7&&d<reach&&abs(z*dx-x*dz)<4.4
+  }
+  return !this.events.some(q=>!cash(q.kind)&&near(q))&&!this.cars.some(near)
+ }
  get turboReady(){
   return (this.charge>=.99||partialBoost(this)||this.hasSpare)&&!this.boost&&!this.hold&&!this.encounter&&!this.finished
  }

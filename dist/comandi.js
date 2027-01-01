@@ -36,9 +36,10 @@ function throttleSteer(touch,x,y){
   // Reflect the distances, keeping the drag direction in screen space.
   // Eight pixels remain reachable beyond either pedal on a 320 px phone.
   const offset=(origin-left-width/2)*touch.outer;
-  // Limit both ramps by the nearer edge. A central touch keeps its
-  // fine steering range. Reserve the last 8 px outside the pedal.
-  const room=Math.min(Math.max(14,offset),width/2+8-offset);
+  // Bounds cover BOTH pedals, so a centre press on the throttle
+  // starts about a quarter of the pair away from the midpoint.
+  // Crossing onto the red pedal is safe while dragging horizontally.
+  const room=Math.min(Math.max(width*.26,offset),width/2+8-offset);
   travel=Math.max(8,Math.min(travel,room))
  }
  const dead=Math.min(14,Math.max(8,travel*.6),travel-2);

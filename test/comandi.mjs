@@ -247,3 +247,21 @@ for(const mirror of [false,true]){
   }
  }
 }
+
+// Centre and inner half of the gas pedal. A single CSS pixel should
+// not jump more than 10% of the steering range, on either hand.
+for(const mirror of [false,true])for(const width of [94,115,137]){
+ const bounds={left:10,width},side=mirror?-1:1
+ for(const offset of [.08,.17,.26]){
+  const x=bounds.left+width*(.5+side*offset)
+  pad.clear();pad.down(1,'gas',x,490,bounds,mirror)
+  let last=0
+  for(let dx=0;dx<=Math.ceil(width*.27);dx++){
+   pad.move(1,null,x+side*dx,true,490)
+   const steer=turn()*side
+   assert(steer>=last&&steer-last<=.1)
+   last=steer
+  }
+  assert.equal(last,1)
+ }
+}

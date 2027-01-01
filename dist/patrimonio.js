@@ -4,7 +4,7 @@ const {sin,cos,min,max,floor,PI}=Math
 const marble=0xffeed1,stone=0xc6b49b,wood=0x613d2e,tile=0xa35036,
  slate=0x273b4d,sea=0x166c86,gold=0xf5c15d,glass=0x497380,white=0xf8f8ef
 export function patrimonio({walls,arch,gable,crest,door,label,church,palace,hospital,sport,campus}){
- function gallery(s,main,title,style){
+ function gallery(s,main,title,style,rose=false){
   const h=s.height,tufo=style==='tufo',portico=style==='portico'
   walls(s,(f,w,i)=>{
    f.panel(0,-6,.025,w,6.85,stone)
@@ -26,7 +26,9 @@ export function patrimonio({walls,arch,gable,crest,door,label,church,palace,hosp
     }
     for(let k=0;k<floors;k++){
      const y=5+k*step
-     if(tufo&&i===main&&k<2){
+     if(rose&&i===main&&k===2&&j===Math.floor(n/2)){
+      crest(s,f,u,y+1.18,1.07)
+     }else if(tufo&&i===main&&k<2){
       arch(s,f,u,y,3.53,3.49,stone)
       for(let t=-1;t<=1;t++)arch(s,f,u+t*.94,y+.15,.81,2.49-.34*Math.abs(t),slate,.14)
       for(let a=0;a<12;a++){
@@ -76,11 +78,11 @@ export function patrimonio({walls,arch,gable,crest,door,label,church,palace,hosp
   s.b.pole(X,h,Z,w*.79,3.61,tile,.08,X,Z,8)
  }
  function barone(s){
-  gallery(s,3,'','tufo')
+  gallery(s,3,'','tufo',true)
   const f=s.wall(3)
   belfry(s,f,4,-4,6.67,27,0xd18d56)
   for(let j=0;j<9;j++)f.box((j-4)*2.1,s.height,-.21,1,.85,.58,stone)
-  crest(s,f,-1.47,12.24,1.07)
+
  }
  function morte(s){
   const x=59.03,z=-1204.73,h=s.height
@@ -111,12 +113,16 @@ export function patrimonio({walls,arch,gable,crest,door,label,church,palace,hosp
     const u=(j-(n-1)/2)*w/n
     arch(s,f,u,h-4.21,1.19,3.17,slate)
     if(i===main&&style==='corte'){
+     if(j<n-1)f.box(u+w/n/2,-1,.052,.21,h-1,.16,stone)
+     f.panel(u,5.08,.06,1.11,1.92,wood)
      arch(s,f,u,0,w/n-.36,4.52,stone)
      arch(s,f,u,-.08,w/n-.86,4.34,wood,.12)
     }else if(i!==main)f.panel(u,1.4,.11,.54,1.94,0x755446)
    }
    if(i!==main)return
    if(style==='corte'){
+    f.panel(0,4.58,.08,w,.25,marble)
+    label(s,f,'SAN PIETRO A CORTE',.18,4.27,5.63,.65,0x75442f,marble)
     belfry(s,f,5.2,-7.7,3.71,22.94)
     for(let j=0;j<13;j++)f.box(-5+j*.47,-.37,1.34,.49,.63+j*.238,2.41,stone)
     return

@@ -188,8 +188,8 @@ export class Stage{
   // Some pedestrian alleys are hidden behind a block of houses. Show
   // the courtyard from its entrance only during the parked preview.
   if(this.framing&&this.visit?.eye){
-   const {x,z,eye:[u,v]}=this.visit
-   cam.position.set(u,Y(u,v)+2.23,v)
+   const {x,z,eye:[u,v,h=2.23]}=this.visit
+   cam.position.set(u,Y(u,v)+h,v)
    cam.lookAt(x,Y(x,z)+6.65,z)
    cam.fov=landscape?74:88;cam.updateProjectionMatrix()
   }
