@@ -1,10 +1,11 @@
+import {roadField} from '../dist/pendenza.js'
 import assert from 'node:assert/strict'
 import {Ride,streets,field,rng,zones,dist,wrap} from '../dist/corsa.js'
 import {dailyChallenge,itinerary} from '../dist/itinerari.js'
 import {drive,load} from './driver.mjs'
 
 const extended=process.argv.includes('--esteso')
-const data=load('salerno'),net=streets(data),ground=field(load('relief'))
+const data=load('salerno'),net=streets(data),ground=roadField(field(load('relief')),net)
 const shops=[...new Map(data.pizzerie.filter(p=>p[2]).map(p=>[p[2],net.near(p)])).entries()]
 const key=stops=>stops.map(p=>p.i).join(',')
 const rounds=[],dates=[],doors=new Set()

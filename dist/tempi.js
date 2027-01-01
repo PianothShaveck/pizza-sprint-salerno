@@ -111,7 +111,11 @@ export function deliveryLimit(r){
 // and a near-stationary contact already cost speed and pizza quality.
 export function impactDelay(r,value){
  if(r.free||lesson(r)||r.v<7||value<11)return 0
- return (value>=19?3:value>=14?2:1)+(r.v>=17?1:0)
+ const delay=(value>=19?3:value>=14?2:1)+(r.v>=17?1:0)
+ // A pile-up already costs speed, heat and money. Keep the extra
+ // seconds deducted from a running deadline within 10% of its budget.
+ const remaining=Math.floor(r.limit/10)-(r.impactSeconds||0)
+ return Math.min(delay,Math.max(0,remaining))
 }
 
 export function cooling(r,time){

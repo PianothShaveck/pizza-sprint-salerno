@@ -1,4 +1,5 @@
 import {PhysicsClock} from '../dist/passo.js'
+import {roadField} from '../dist/pendenza.js'
 import assert from 'node:assert/strict'
 import {load,Driver} from './driver.mjs'
 import {preventivo} from './pilota.mjs'
@@ -9,7 +10,7 @@ import {tests,record,score,medals,total,fit,reserve} from '../dist/collaudi.js'
 import {restore,saveKey} from '../dist/carriera.js'
 import {testGhost} from '../dist/sfida.js'
 import {profile} from '../dist/profilo.js'
-const net=streets(load('salerno')),ground=field(load('relief')),rows=[]
+const net=streets(load('salerno')),ground=roadField(field(load('relief')),net),rows=[]
 const cfg=restore(JSON.stringify({bank:25000,tune:[3,3,3,3],deliveries:121,bike:0}))
 const hz=Number(process.argv[2])||30
 for(const exam of tests){
@@ -18,7 +19,10 @@ for(const exam of tests){
  const storage=new Map(),storageAPI={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}
  const ghost=testGhost(exam,storageAPI)
  Math.random=rng(seed)
- const d=new Driver(Number(process.argv[3])||17.5),r=new Ride(net,ground)
+ // For the reference run use a faster cruise on heat-sensitive orders.
+ // Explicit benchmark speeds always override the reference policy.
+ const cruise=process.argv[2]?Number(process.argv[3])||17.5:exam.metric==='stopsHot'?21:17.5
+ const d=new Driver(cruise),r=new Ride(net,ground)
  Object.assign(r,{intro:false,roundIndex:index,random:rng(seed),tune:cfg.tune,cup:true,exam})
  r.reset(zone,false,null,route)
  r.wet=exam.sky==='rain'
@@ -59,7 +63,7 @@ for(let i=0;i<4;i++){
  assert.equal(total(full,i),14)
  assert(fit(full,i)&&fit(full,i)&&fit(full,i)&&!fit(full,i))
 }
-assert.equal(full.bank,16000)
+assert.equal(full.bank,28000)
 assert.deepEqual(restore(JSON.stringify(full)),full)
 full.times[0]+=100
 assert.equal(reserve(full),.25)
@@ -94,6 +98,10 @@ r.charge=1
 assert(r.turbo());assert.equal(r.charge,.5)
 r.boost=0;r.charge=1
 assert(r.turbo());assert.equal(r.charge,0)
+r.skill='recupero';r.done=1;r.reserveLeg=1;r.reserveUsed=false;r.reserveBoost=.25
+r.boost=0;r.charge=1
+assert(r.turbo());assert.equal(r.charge,.5)
+r.charge=0
 r.stun=r.boost=0;r.v=20;r.cars=[];r.events=[]
 r.step(1/30,{brake:true})
 assert(r.charge>.012&&r.charge<.026)

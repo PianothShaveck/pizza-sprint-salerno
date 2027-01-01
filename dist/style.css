@@ -675,7 +675,7 @@ h1{font:1.95rem/1.15 Race;letter-spacing:-.025em;margin:0}p{margin:8px 0 12px;li
  #home .homeTools button{flex-direction:column;border-radius:16px;gap:2px;min-width:clamp(54px,16vw,65px);padding:4px 5px;height:49px}
  #home .homeTools button b{font-size:.88rem}
 }
-.nextShift{display:flex;align-items:center;gap:6px;margin:6px 3px;color:#c5d6e8;font-size:clamp(.72rem,3vw,.87rem)}
+.nextShift{padding-inline-end:12px;display:flex;align-items:center;gap:6px;margin:6px 3px;color:#c5d6e8;font-size:clamp(.72rem,3vw,.87rem)}
 .nextShift svg{width:16px;height:16px;color:#ffd675}
 .nextShift b{margin-left:auto;white-space:nowrap}
 
@@ -716,7 +716,8 @@ h1{font:1.95rem/1.15 Race;letter-spacing:-.025em;margin:0}p{margin:8px 0 12px;li
 #time.roadTest #elapsed{font-size:.84rem;white-space:nowrap}
 @media(max-width:375px){#time.roadTest #raceClock svg{display:none}#time.roadTest #elapsed{font-size:.76rem}}
 @media(min-aspect-ratio:117/100) and (max-height:465px){
- #card.garage:has(.proTabs) .garageBar{display:none}
+ #card.garage:has(.proTabs) .garageBar{justify-content:flex-end;padding:0 6px 3px;font-size:1.04rem}
+ #card.garage:has(.proTabs) .garageBar>:not(:last-child){display:none}
  .garage:has(.proTabs) .switches{margin:0 0 3px}
  .garage .proTabs button{display:flex;align-items:center;justify-content:center;gap:4px;min-height:44px}
  .garage .proTabs svg{width:17px}

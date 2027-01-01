@@ -423,7 +423,7 @@ function signal(k,value){
   if(sprint&&ride.done===3)sprint.medal=premia(sprint,sprint.targets);
   clearMeeting();resetReward();resetKeys();audio.fx('drop');$('#hud').classList.add('drop');
   $('#gain').innerHTML='+'+euro(ride.payout)+'<span>'+ride.customer.name+' · '+value.quality+'%'+(value.extra?' · ★':'')+'</span>'+
-   (ride.pending?'<span>Al 3° cliente +'+euro(ride.pending)+'</span>':ride.done===3?'<span>Bonus inclusi</span>':'')+
+   (ride.pending?'<span>Se finisci il turno +'+euro(ride.pending)+'</span>':ride.done===3?'<span>Bonus inclusi</span>':'')+
    (value.reported?'<span>Posto liberato</span>':value.freeParking?'<span>Parcheggio gratis</span>':'')+
    (learned?'<span>Officina · '+learned+'</span>':value.maxi?'<span>Maxi +'+euro(PREMIUM)+'</span>':value.skill?'<span>'+value.skill+'</span>':'')+
    (pace?.delta!=null?'<span>Record'+splitTime(pace.delta)+'</span>':'')+
@@ -625,7 +625,7 @@ function openPanel(mode){
   title.textContent=won?ride.exam?grade===2?'Oro!':grade?'Superato!':'Riprova':cup?obiettivo(ride)===cup.target?'Coppa vinta!':'Prova conclusa':sprint?(sprint.hot===3?'Tre calde!':'Sprint finito'):ride.bundle?(ride.bundle.hot===3?'Tre calde!':'Tre al volo'):'Turno finito!':'Tempo scaduto';
   $('[data-act=close]').hidden=true;
   content=(won&&!sprint&&!cup?'<div class="star">'+stars(ride.stars)+'</div>':'')+'<div class="amount">'+euro(ride.money-ride.pending)+'</div><p class="center">'+safeRound()+' · '+ride.done+'/3 · '+metric(ride.odometer)+'</p>'+
-   summary(config,ride,result)+(ride.exam?testReport(config,ride,grade):cup?award(config,ride,firstCup,betterCup):sprint?'':ratingDetail(ride))+account()+(won&&!ride.bundle&&!sprint&&!cup?batchEntry(config):'')+row('garage','Officina','spanner','<b>'+euro(config.bank)+'</b>')+(cup?'':sprint?dayScore():!result?.newBest&&config.best[recordId()]?'<p class="center">Record '+euro(config.best[recordId()])+'</p>':'')+
+   summary(config,ride,result)+(ride.exam?testReport(config,ride,grade):cup?award(config,ride,firstCup,betterCup):sprint?'':ratingDetail(ride))+account()+(won&&!ride.bundle&&!sprint&&!cup?batchEntry(config):'')+(ride.exam?'':row('garage','Officina','spanner','<b>'+euro(config.bank)+'</b>'))+(cup?'':sprint?dayScore():!result?.newBest&&config.best[recordId()]?'<p class="center">Record '+euro(config.best[recordId()])+'</p>':'')+
    '<div class="end">'+btn('home','Menu','home')+(cup?btn('restart','Riprova','restart')+(ride.exam?btn('tests','Collaudi','spanner','primary'):btn('cup','Coppa','trophy','primary')):ride.bundle?btn('restart','Riprova','restart')+btn('planAgain',won?'Altra zona':'Riorganizza','map','primary'):won?btn('restart','Riprova','restart')+(sprint?btn('opposite',sprint.open?'Di serie':'Open','swap','primary'):btn('next',shop>=0?'Nuovi ordini':'Avanti',nextSky()==='rain'?'rain':nextSky()==='dusk'?'moon':'play','primary')):btn('restart','Riprova','restart','primary'))+'</div>'
  }
  body.innerHTML=content;
@@ -697,7 +697,7 @@ function close(){
  }
  if(modal==='sight'){openPanel('album');return}
  if(modal==='album'&&albumReturn){openPanel(albumReturn);return}
- if(modal==='garage'&&proTab&&ride.exam&&ride.finished&&state==='ride'){backHome();return}
+ if(modal==='garage'&&ride.exam&&ride.finished&&state==='ride'){backHome();return}
  if(modal==='garage'&&returnTo){openPanel(returnTo);return}
  if(modal==='zones'&&zoneSelection){
   ;({shop,zone,orders,free,origin}=zoneSelection)

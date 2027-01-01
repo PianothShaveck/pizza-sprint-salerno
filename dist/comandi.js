@@ -37,9 +37,9 @@ function throttleSteer(touch,x,y){
   // Eight pixels remain reachable beyond either pedal on a 320 px phone.
   const offset=(origin-left-width/2)*touch.outer;
   // Limit both ramps by the nearer edge. A central touch keeps its
-  // fine steering range. For an edge touch allow up to 12 px of margin.
-  const room=Math.min(offset,width/2+12-offset);
-  travel=Math.max(14,Math.min(travel,room))
+  // fine steering range. Reserve the last 8 px outside the pedal.
+  const room=Math.min(Math.max(14,offset),width/2+8-offset);
+  travel=Math.max(8,Math.min(travel,room))
  }
  const dead=Math.min(14,Math.max(8,travel*.6),travel-2);
  if(Math.abs(d)<=dead)return 0;

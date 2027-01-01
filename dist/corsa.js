@@ -198,7 +198,7 @@ export class Ride{
   if(this.duo?.alt){
    this.initial=this.duo.fareMetres
   }
-  if(!this.bundle||!this.done){this.time=this.limit;this.damage=0}
+  if(!this.bundle||!this.done){this.time=this.limit;this.damage=0;this.impactSeconds=0}
   // The top box takes the full hit. Each box below it is shielded by
   // the one above. Heat loss and the deadline apply to the entire stack.
   else this.damage*=.5
@@ -524,7 +524,7 @@ export class Ride{
   this.shellUsed=true;
   this.cool=1.05;this.damage+=value*(1-.2*this.tune[3])*(this.setup?.damage??1)*(1-absorption);this.crashes++;this.chain=0;this.boost=0;
   const loss=kind==='incidente'||kind==='bump'?.62:kind==='curb'?.24:.4;
-  const delay=impactDelay(this,value);this.time=max(0,this.time-delay);
+  const delay=impactDelay(this,value);this.impactSeconds+=delay;this.time=max(0,this.time-delay);
   if(this.duo)this.duo.penalty=(this.duo.penalty||0)+delay;
   if(this.maxi)strain(this,0,this.v<6?.52:value<=9?.72:1);
   this.v*=1-loss*impactScale(this);
@@ -538,7 +538,7 @@ export class Ride{
  turbo(){
   if(!this.turboReady)return false;
   this.move=true;this.charge=0;this.boost=turboSeconds(this);
-  if(!this.reserveUsed&&this.reserveBoost){this.charge=max(this.charge,this.reserveBoost);this.reserveUsed=true}
+  if(!this.reserveUsed&&this.reserveBoost){this.charge=min(1,this.charge+this.reserveBoost);this.reserveUsed=true}
   this.emit('turbo');return true
  }
  get looseBonus(){return Math.max(0,this.bag-(this.maxi&&!this.maxi.lost?PREMIUM:0))}

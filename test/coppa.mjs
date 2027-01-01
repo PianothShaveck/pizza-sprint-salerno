@@ -1,5 +1,7 @@
+import {roadField} from '../dist/pendenza.js'
 import assert from 'node:assert/strict'
 import {Ride,streets,field,rng,zones,dist,clamp,wrap} from '../dist/corsa.js'
+import {PhysicsClock} from '../dist/passo.js'
 import {prove,obiettivo} from '../dist/coppa.js'
 import {bikes,tierPrices} from '../dist/carriera.js'
 import {loadStack} from '../dist/maxi.js'
@@ -26,7 +28,7 @@ function play(r,pilot,active){
  return u
 }
 
-const net=streets(load('salerno')),ground=field(load('relief'))
+const net=streets(load('salerno')),ground=roadField(field(load('relief')),net)
 const ride=new Ride(net,ground),initial=[]
 assert.equal(prove.length,zones.length)
 assert.equal(new Set(prove.map(q=>q.label)).size,zones.length)
@@ -59,14 +61,18 @@ function run(zone,hz,active=true,tuned=false,assist=true){
  const layout=[r.stops.map(p=>p.i),r.events.map(point),r.cars.map(point),r.line?.marks.map(point)]
  initial[zone]??=layout
  assert.deepEqual(layout,initial[zone],label)
+ const clock=new PhysicsClock()
  let reached=false
  for(let frame=0;frame<300*hz&&!r.finished;frame++){
-  if(r.encounter)assert(r.resolveParking(true))
-  r.step(1/hz,play(r,pilot,active))
-  const value=obiettivo(r)
-  assert(Number.isInteger(value)&&value>=0&&value<=target,label)
-  if(reached)assert.equal(value,target,label)
-  reached||=value===target
+  const ticks=clock.advance(1/hz)
+  for(let i=0;i<ticks&&!r.finished;i++){
+   if(r.encounter)assert(r.resolveParking(true))
+   r.step(clock.step,play(r,pilot,active))
+   const value=obiettivo(r)
+   assert(Number.isInteger(value)&&value>=0&&value<=target,label)
+   if(reached)assert.equal(value,target,label)
+   reached||=value===target
+  }
  }
  assert(r.finished,label)
  assert.equal(drops.length,r.done,label)
@@ -97,6 +103,7 @@ for(let z=0;z<zones.length;z++){
  const control=run(z,30,false)
  assert(control<target,zones[z][0]+' · obiettivo raggiunto con sola guida centrale')
  const attempts=rates.map(hz=>run(z,hz))
+ assert.equal(new Set(attempts).size,1,zones[z][0]+' · esiti discordanti fra frequenze')
  if(extended)for(const hz of [30,60,120]){
   run(z,hz,true,false,false)
   run(z,hz,true,true,true)

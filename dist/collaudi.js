@@ -6,7 +6,7 @@ export const projects=[
  {name:'Mescola',icon:'wheel',effect:n=>'Tenuta in curva +'+n*4+'% · sul bagnato +'+n*7+'%'},
  {name:'Guscio',icon:'box',effect:n=>'Primo urto di ogni consegna · −'+n*25+'% danni'}
 ]
-export const thresholds=[2,6,10],costs=[3200,5900,9400]
+export const thresholds=[2,6,10],costs=[3200,4900,7400]
 const goals={
  passes:['Sorpassi','Supera le auto senza toccarle.'],
  bestChain:['Serie','Concatena sorpassi, pieghe e schivate.'],
@@ -20,10 +20,10 @@ const goals={
 // Each row is a department. Each column selects the route, objective,
 // target and gold time for that district. Wet and dusk runs are fixed.
 const courses=[
- [[7,'passes',2,90],[10,'passes',1,72],[11,'bestChain',3,65],[9,'passes',4,68],[7,'bestChain',2,72],[9,'bestChain',4,81],[11,'passes',3,73]],
- [[1,'stopsClose',1,67],[5,'stopsClose',2,72],[4,'curves',2,78],[0,'stopsClose',2,92],[9,'clean',2,93],[13,'stopsClose',2,76],[5,'stopsClose',3,68]],
- [[12,'dodges',2,70],[7,'dodges',3,83],[5,'curves',2,79],[3,'curves',3,107],[11,'curves',3,61],[15,'dodges',2,89],[12,'curves',2,67]],
- [[2,'maxiSafe',2,69],[6,'maxiSafe',2,69],[0,'stopsHot',3,81],[13,'clean',2,86],[14,'maxiSafe',3,60],[10,'maxiSafe',3,69],[0,'stopsHot',3,75]]
+ [[7,'passes',2,90],[10,'passes',1,70],[11,'bestChain',3,64],[9,'passes',4,67],[7,'bestChain',2,70],[9,'bestChain',4,79],[11,'passes',3,71]],
+ [[1,'stopsClose',1,67],[5,'stopsClose',2,71],[4,'curves',2,75],[0,'stopsClose',2,88],[9,'clean',2,92],[13,'stopsClose',2,74],[5,'stopsClose',3,65]],
+ [[12,'dodges',2,70],[7,'dodges',3,79],[5,'curves',2,78],[3,'curves',3,104],[11,'curves',3,60],[15,'dodges',2,86],[12,'curves',2,66]],
+ [[2,'maxiSafe',2,69],[6,'maxiSafe',2,68],[0,'stopsHot',3,79],[13,'clean',2,86],[14,'maxiSafe',3,59],[10,'maxiSafe',3,68],[0,'stopsHot',3,73]]
 ]
 export const tests=courses.flatMap((row,part)=>row.map(([n,metric,target,gold],zone)=>{
  const [unit,help]=goals[metric]

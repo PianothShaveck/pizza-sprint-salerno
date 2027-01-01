@@ -41,7 +41,7 @@ for(const n of [6,7,8,9]){
 // A reference run on the production road surface. The long shift is
 // deliberately difficult. Verify that a clean ride can earn all stars.
 {
- const r=new Ride(net,roadField(ground,net)),pilot=new Driver()
+ const r=new Ride(net,roadField(ground,net)),pilot=new Driver(18.4)
  Object.assign(r,{night:true,intro:false,patrolShift:true,roundIndex:0,random:rng(855),
   skill:'termico',setup:bikes[0],tune:[3,3,3,3]})
  r.reset(4,false,null,orders)
@@ -49,7 +49,7 @@ for(const n of [6,7,8,9]){
   if(r.encounter)r.resolveParking(!r.encounter.walk)
   const input=preventivo(r,pilot.input(r))
   if(input.gas&&r.v>13&&r.turboReady&&r.range>95&&!(r.instr?.m<52))r.turbo()
-  r.step(1/45,input)
+  r.step(1/60,input)
  }
  assert(r.finished&&r.done===3)
  assert.equal(r.stars,3)

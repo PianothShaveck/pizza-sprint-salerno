@@ -3,11 +3,11 @@ import {score} from './collaudi.js'
 // other doors. Keep the route and traffic seed fixed across retries.
 export const prove=[
  {label:'3 spicchi in fila',unit:'Spicchi',target:3,seed:829,index:15,sky:'',maxi:false,bundle:false},
- {label:'3 stop entro 6 m',unit:'Stop precisi',target:3,seed:829,index:14,sky:'dusk',maxi:false,bundle:false},
+ {label:'3 stop entro 6 m',unit:'Stop precisi',target:3,seed:829,index:33,sky:'dusk',maxi:false,bundle:false},
  {label:'3 schivate o curve pulite',unit:'Manovre',target:3,seed:829,index:6,sky:'',maxi:false,bundle:false},
  {label:'3 sorpassi',unit:'Sorpassi',target:3,seed:828,index:7,sky:'',maxi:false,bundle:false},
  {label:'Raggiungi la serie ×3',unit:'Serie',target:3,seed:829,index:8,sky:'dusk',maxi:false,bundle:false},
- {label:'2 consegne Maxi intatte',unit:'Maxi intatte',target:2,seed:829,index:5,sky:'',maxi:true,bundle:false},
+ {label:'2 consegne Maxi intatte',unit:'Maxi intatte',target:2,seed:843,index:5,sky:'',maxi:true,bundle:false},
  {label:'2 pizze calde sotto la pioggia',unit:'Calde',target:2,seed:834,index:17,sky:'rain',maxi:false,bundle:false}
 ]
 
