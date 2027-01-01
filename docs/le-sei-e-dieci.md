@@ -81,3 +81,17 @@ La revisione puntuale di Neon ha portato a questi interventi.
 - Il controllo della posizione degli ostacoli riserva sei metri intorno ai 935 attraversamenti privi di semaforo, inclusi quelli senza pedoni animati. Una posizione riservata resta vuota senza generare un ostacolo sostitutivo. Il test copre 56 partenze e 112 aggiornamenti in sette quartieri.
 
 La [lista per la prossima sessione](prossima-sessione.md) parte dalle osservazioni di Sonnet. Restano da verificare anche la posizione delle soste in aree poco edificate, la transizione fra giro libero e banco del forno e l’equilibrio dei due itinerari del sesto capitolo.
+
+## Revisione finale di Gemini Neon · 3a00d05
+
+Esame qualitativo di codice, schermate e prove raccolte in Chrome con dimensioni simulate. Neon ha distinto le catture dell’integrazione da quelle delle corse precedenti. Nessun voto complessivo e nessuna prova su telefono fisico.
+
+Nelle immagini dell’integrazione Neon conferma l’obiettivo visibile durante il tutorial, il pulsante «Stendi · 0/6» disabilitato all’apertura, la dicitura «Al piano» coerente e il tempo che continua a scorrere mentre il freno evidenziato guida la riparazione della gomma.
+
+### Rilievi aperti, in ordine di priorità operativa
+
+- **Alta · Giro libero.** Al Molo Manfredi, dopo l’acquisto del furgone, aprire «Al banco» e chiudere con × riporta alla Storia. Il codice conferma che `takeJob()` chiama `backHome()` prima della partenza e che la chiusura del banco apre la Storia. Si perde la posizione della corsa in corso. Verificare che l’annullamento ripristini posizione, inquadratura e destinazione e che solo «Parti» avvii il turno.
+- **Alta · Continuità della storia.** Il primo capitolo espone già il prezzo di 620 € e lo sconto prima della spiegazione di Mimì. Nel finale l’insegna anticipa la scelta del nome. Rivedere inoltre gli oggetti in primo piano, il fronte del biglietto e il furgone che scompare fra inquadrature. Provare sia la prima visione sia la replica con un nome diverso.
+- **Media · Regia.** Nel capitolo 7 il tavolo interseca il furgone. Nel 9 controllare fioriere e taglio dei volti in verticale. Riferimenti della revisione in `serie-03`, fotogrammi 35, 42, 44 e 45.
+- **Media · Mappa e visuale.** In «Salerno → Turni» il segnaposto 3 di Torrione appare in mare. Controllare separatamente il posizionamento grafico e le coordinate. Riprodurre anche l’ingombro davanti al Grand Hotel Salerno, il tachimetro sulla ruota in orizzontale e i comandi ancora visibili durante il soccorso.
+- **Da riprodurre sulla versione finale.** In catture precedenti si vedono veicoli sovrapposti agli ostacoli e una consegna «Al piano» in un prato a Fratte. Misurare su telefono anche la difficoltà della prima inversione al Molo Manfredi e delle curve in Centro storico, a Fratte e a Casa Manzo.

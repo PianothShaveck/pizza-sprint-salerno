@@ -19,3 +19,7 @@ Prima riprodurre le criticità ancora aperte di Sonnet. Il riferimento iniziale 
 - **6, 8 e 10** · Alternativa al recupero del finale esplicitata. Abbreviazioni per i toponimi. Pulsante di avanzamento con destinazione.
 
 Per i dettagli sulle prove e sui limiti del campione vedere il [registro della sessione](le-sei-e-dieci.md).
+
+## Dopo le priorità di Sonnet
+
+Riprodurre la perdita della posizione al Molo Manfredi aprendo «Al banco» e annullando con ×. Seguire poi le [verifiche della revisione finale di Neon](le-sei-e-dieci.md#revisione-finale-di-gemini-neon--3a00d05) sulla continuità dei capitoli, sulle inquadrature e sulla mappa dei turni.
