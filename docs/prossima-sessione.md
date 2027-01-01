@@ -18,6 +18,20 @@ Questa è una verifica interna delle modifiche successive ai due pareri. I voti 
 3. Verificare a testo coperto se si riconoscono i clienti, il cast e i diversi esiti. Controllare i 21 indirizzi distanti e la leggibilità delle consegne all’aperto.
 4. Confrontare la scelta spontanea fra ripetere il finale e fare il terzo turno. Le quattro campagne automatiche arrivano tutte all’acquisto. Restano da misurare la difficoltà e il desiderio di riprovare con persone reali.
 
+## Dove riprodurre i sei preavvisi brevi
+
+Versione pubblicata `5da981c`. In `test/diagnosi.mjs` filtrare gli urti con chiave `buca` o `lavori` e `lead < 1`. I metri sono quelli del contachilometri del turno. B e C percorrono lo stesso tratto ai Bastioni con due configurazioni diverse.
+
+| Via | Evento | Zona | Turno n | Seme | Pilota | Metri | Preavviso |
+|---|---|---|---|---|---|---:|---:|
+| Lungomare Cristoforo Colombo | Buca | 3 | 0 | 1960 | D | 730 | 0,73 s |
+| Via Sandro Pertini | Cantiere | 0 | 4 | 831 | E | 1124 | 0,75 s |
+| Via Casa Manzo | Buca | 6 | 3 | 830 | D | 259 | 0,83 s |
+| Via Bastioni | Buca | 0 | 3 | 830 | B e C | 942 | 0,87 s |
+| Via Fratelli Magnone | Cantiere | 5 | 4 | 831 | A | 837 | 0,90 s |
+
+La pubblicazione è stata controllata con `node tools/verifica-pages.mjs` (home e 119 file). In Chrome desktop sul sito pubblico sono stati provati il prologo da zero, la partenza alla Villa e una consegna a De Luca con 41 pizze pregresse. Dopo la risposta, il salvataggio segnava la 42ª pizza e il gioco è tornato alla guida.
+
 ## Archivio dei riscontri iniziali
 
 Prima riprodurre le criticità ancora aperte di Sonnet. Il riferimento iniziale è la versione `b858448` in Chrome a 390 × 760. Le immagini incluse sono catture del gioco. Le coordinate X e Z in metri si riferiscono al mondo di gioco e al campione telemetrico più vicino. La via mostrata dal navigatore può indicare la prossima svolta.
