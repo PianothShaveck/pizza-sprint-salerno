@@ -235,3 +235,15 @@ console.log('Lungomare, 12 schivate con sterzo modulato, tocco, tastiera o press
  listeners.click({...click,pointerId:undefined})
  assert.equal(stopped,2)
 }
+
+for(const mirror of [false,true]){
+ for(const offset of [2,10,19,30,42]){
+  pad.clear()
+  const x=mirror?15+offset:305-offset
+  pad.down(1,'gas',x,490,mirror?arrows:pedals,mirror)
+  for(const delta of [3,8,11,15,20,25]){
+   pad.move(1,null,x-delta,true,490);const left=turn()
+   pad.move(1,null,x+delta,true,490);assert.equal(left+turn(),0)
+  }
+ }
+}

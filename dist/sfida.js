@@ -62,7 +62,7 @@ export class Sprint{
   if(tick<leg[leg.length-stride]+2)return;
   leg.push(...pose(r,tick))
  }
- deliver(r,bill){
+ deliver(r,bill,qualified){
   if(r.done!==this.done+1||r.done>3)return;
   this.done=r.done;
   if(bill.quality>=HOT_QUALITY&&bill.quality<=100)this.hot++;
@@ -85,7 +85,7 @@ export class Sprint{
    }
    this.delta=(total-other)/10
   }
-  if(r.done===3&&this.hot===3&&(!this.best||this.time<this.best.time)){
+  if(r.done===3&&(qualified??(this.hot===3))&&(!this.best||this.time<this.best.time)){
    this.record=true;
    if(latest===undefined||latest?.day>this.day||duration(this.legs)!==this.time)return;
    try{
@@ -109,4 +109,14 @@ export class Sprint{
   return {x:lerp(1)/100,z:lerp(2)/100,roll:lerp(4)/1000,
    heading:leg[i+3]/1000+wrap((leg[j+3]-leg[i+3])/1000)*u}
  }
+}
+
+// One optional local trace per road test. Keep these records out of the
+// daily leaderboard, and allow time records even if a trace cannot be saved.
+export function testGhost(exam,storage){
+ const id='pizza-sprint-collaudo-v1-'+exam.id
+ return new Sprint(String(exam.seed)+'-'+exam.index,{
+  getItem:()=> (storage||localStorage).getItem(id),
+  setItem:(_,value)=> (storage||localStorage).setItem(id,value)
+ })
 }

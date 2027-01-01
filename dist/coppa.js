@@ -1,3 +1,4 @@
+import {score} from './collaudi.js'
 // Each Cup course starts at the regular district pickup but visits three
 // other doors. Keep the route and traffic seed fixed across retries.
 export const prove=[
@@ -13,6 +14,7 @@ export const prove=[
 // Show the current slice streak until a whole line has been collected.
 // Later missed lines cannot take away a completed challenge.
 export function obiettivo(r){
+ if(r.exam)return score(r)
  const t=prove[r.zone]?.target
  if(!t)return 0
  let count

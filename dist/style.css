@@ -678,3 +678,48 @@ h1{font:1.95rem/1.15 Race;letter-spacing:-.025em;margin:0}p{margin:8px 0 12px;li
 .nextShift{display:flex;align-items:center;gap:6px;margin:6px 3px;color:#c5d6e8;font-size:clamp(.72rem,3vw,.87rem)}
 .nextShift svg{width:16px;height:16px;color:#ffd675}
 .nextShift b{margin-left:auto;white-space:nowrap}
+
+.garage .switches{gap:5px;font-size:clamp(.8rem,3.8vw,1rem)}
+.garage .switches button{padding-inline:3px}
+.garage .switches [data-act=tests]:not(.selected){color:var(--yellow)}
+.proTabs,.project div{display:flex;align-items:center;gap:6px}
+.proTabs button{flex:1;display:grid;place-items:center;gap:2px;color:#c6d9e9;font-size:.81rem;min-height:50px;border-bottom:3px solid #ffffff1a}
+.proTabs button[aria-pressed=true]{color:var(--yellow);border-color:currentColor}
+.proTabs svg{width:24px;height:24px}
+.project{background:#071d34;border-radius:14px;padding:8px 11px 12px;margin:9px 0 7px}
+.project strong{font:1.26rem Bar;flex:1}
+.project b,.course .grade1{color:var(--aqua)}
+.project b{font-size:.84rem;white-space:nowrap}
+.project span,.proBonus{font-size:.86rem;color:#d9e5ee}
+.project button{display:flex;align-items:center;gap:4px;padding:6px 9px;min-height:44px;background:var(--yellow);color:#08223a;border-radius:11px}
+.project button:disabled{background:#253e55;color:#ccd5da;opacity:1}
+.project button svg{width:16px;height:16px}
+.row.course{padding:7px 10px;gap:9px;margin:4px 0}
+.course b{color:#92acc3;letter-spacing:1px}
+.course .grade2{color:var(--yellow)}
+.course svg:last-child{width:16px}
+.proBonus{text-align:center}
+@media(max-width:360px){.project{padding-inline:7px}.project strong{font-size:1.11rem}.project button{font-size:.82rem;padding-inline:5px}.proTabs{gap:2px}}
+
+.garage .course small{display:block;color:#a8c6df;font-size:.81rem}
+.garage .course span{line-height:1.16}
+.garage .course{margin:3px 0}
+.garage .project b{white-space:nowrap}
+@media(min-aspect-ratio:117/100) and (min-width:640px){
+ #card.garage .row.course{width:calc(50% - 5px);display:inline-flex;margin-inline-end:4px;vertical-align:middle}
+ .garage .project{display:flex;align-items:center;gap:12px}
+ .project div{flex:1}
+ .project span{width:47%}
+}
+#time #raceClock.overGold b,#time #raceClock.overGold svg{color:#ffcb6b}
+
+#time.roadTest #elapsed{font-size:.84rem;white-space:nowrap}
+@media(max-width:375px){#time.roadTest #raceClock svg{display:none}#time.roadTest #elapsed{font-size:.76rem}}
+@media(min-aspect-ratio:117/100) and (max-height:465px){
+ #card.garage:has(.proTabs) .garageBar{display:none}
+ .garage:has(.proTabs) .switches{margin:0 0 3px}
+ .garage .proTabs button{display:flex;align-items:center;justify-content:center;gap:4px;min-height:44px}
+ .garage .proTabs svg{width:17px}
+ .garage .project{padding:3px 8px;margin:4px 0}
+ .garage .project span{font-size:.76rem}
+}

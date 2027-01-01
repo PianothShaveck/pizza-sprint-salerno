@@ -151,7 +151,7 @@ export class Ride{
  }
  reset(id,free=false,origin=null,order=null,bundle=null){
   this.lastPass=null;this.lastSteer=-Infinity;
-  this.pending=this.payout=this.stopsClose=this.maxiSafe=this.stopsHot=0;
+  this.clean=0;this.reserveUsed=false;this.pending=this.payout=this.stopsClose=this.maxiSafe=this.stopsHot=0;
   this.bundle=!free&&bundle?{...bundle,hot:0,grades:[]}:null;
   Object.assign(this,{finished:false,maxi:null,zone:id,free,done:0,money:0,pts:0,odometer:0,seconds:0,signalWait:0,move:false,cool:0,stun:0,park:0,hold:0,roll:0,v:0,steer:0,lean:0,cars:[],crashes:0,fares:0,tips:0,fees:0,encounter:null,bill:null,bonus:0,bag:0,chain:0,passes:0,charge:1,boost:0,events:[],cell:null,prevWorld:null,waypoint:null,trail:[],hint:null,expired:0,minorHits:0,drift:0});
   this.sinceWarp=0;
@@ -164,7 +164,7 @@ export class Ride{
   this.roundIndex=id===0&&this.intro!==false?0:max(0,this.roundIndex|0);
   const lots=this.stops.slice(1).map(p=>p.parking);
   const first=id===0?0:lots.indexOf(min(...lots));
-  this.meet=free?-1:this.night?0:(first+this.roundIndex)%3;
+  this.meet=free||this.exam?-1:this.night?0:this.intro===true&&id===0?1:(first+this.roundIndex)%3;
   this.patrol=null;
   let p=origin||this.stops[0];this.begin(p)
   resetSoccorso(this,!!this.cup||!!this.noSirens)
@@ -177,7 +177,7 @@ export class Ride{
   const deceleration=this.brakes+this.slope*5;
   return Math.log1p(.003*this.v*this.v/deceleration)/.006
  }
- get grip(){return (1+this.tune[2]*.115)*(this.setup?.grip??1)*(this.wet?.91:1)}
+ get grip(){return (1+this.tune[2]*.115)*(this.setup?.grip??1)*(this.wet?.91:1)*(1+(this.pro?.[2]||0)*(this.wet?.07:.04))}
  begin(p){
   this.boundary=null;
   this.tourPlan=null;
@@ -202,7 +202,7 @@ export class Ride{
   // The top box takes the full hit. Each box below it is shielded by
   // the one above. Heat loss and the deadline apply to the entire stack.
   else this.damage*=.5
-  this.park=0;this.move=false;this.bag=0;
+  this.shellUsed=false;this.park=0;this.move=false;this.bag=0;
   if(this.maxi)loadStack(this);
   this.slide=this.kick=this.scrape=0;this.pulling=false;
   this.charge=min(1,this.charge+.48);this.boost=0;this.steer=0;this.hint=null;
@@ -520,7 +520,9 @@ export class Ride{
   if(kind==='buca'||kind==='curb')this.minorHits++
   this.kick=this.slide=0;this.pulling=false;
   this.chainTime=0;this.corner=null;this.lastPass=null;this.lastSteer=-Infinity;
-  this.cool=1.05;this.damage+=value*(1-.2*this.tune[3])*(this.setup?.damage??1);this.crashes++;this.chain=0;this.boost=0;
+  const absorption=this.shellUsed?0:(this.pro?.[3]||0)*.25;
+  this.shellUsed=true;
+  this.cool=1.05;this.damage+=value*(1-.2*this.tune[3])*(this.setup?.damage??1)*(1-absorption);this.crashes++;this.chain=0;this.boost=0;
   const loss=kind==='incidente'||kind==='bump'?.62:kind==='curb'?.24:.4;
   const delay=impactDelay(this,value);this.time=max(0,this.time-delay);
   if(this.duo)this.duo.penalty=(this.duo.penalty||0)+delay;
@@ -535,7 +537,9 @@ export class Ride{
  }
  turbo(){
   if(!this.turboReady)return false;
-  this.move=true;this.charge=0;this.boost=turboSeconds(this);this.emit('turbo');return true
+  this.move=true;this.charge=0;this.boost=turboSeconds(this);
+  if(!this.reserveUsed&&this.reserveBoost){this.charge=max(this.charge,this.reserveBoost);this.reserveUsed=true}
+  this.emit('turbo');return true
  }
  get looseBonus(){return Math.max(0,this.bag-(this.maxi&&!this.maxi.lost?PREMIUM:0))}
  stash(cents){
@@ -557,6 +561,7 @@ export class Ride{
    // A good exit opens a short acceleration window. It neither spends
    // turbo nor drives the scooter if the player lifts off the throttle.
    if(trail||drafted)this.kick=drafted?.8:.68;
+   if(kind==='pass'&&this.pro?.[0])this.kick=max(this.kick,.2+.3*this.pro[0]);
    const reward=drafted?90:trail?65:kind==='pass'?35:close?45:15;
    amount=reward+[0,5,15,25,40,55,70][streak];
    charge=.18+.035*min(4,streak)+(drafted?.36:close?.1:kind==='pass'?.06:0)
@@ -657,10 +662,16 @@ export class Ride{
    // beside the loading gate. Its swing stops short of the road centre.
    if(!start&&(kind==='lavori'||kind==='incidente')&&e.w>=6.35&&
       s>8&&s<e.l-8&&(e.a.i+Math.floor(s/7))%3===0)kind='portiera';
-   if(fixedLane===undefined&&(kind==='incidente'||kind==='lavori')){
+   if(fixedLane===undefined&&(kind==='incidente'||kind==='lavori'||kind==='buca')){
     const crossing=q=>abs(q.dx*e.dx+q.dz*e.dz)<.77;
-    if(s<7&&(e.a.out.some(crossing)||e.a.inc.some(crossing))||
-       e.l-s<7&&(e.b.out.some(crossing)||e.b.inc.some(crossing)))kind='bonus'
+    const from=e.a.out.some(crossing)||e.a.inc.some(crossing)?7:0;
+    const until=e.l-(e.b.out.some(crossing)||e.b.inc.some(crossing)?7:0);
+    if(s<from||s>until){
+     if(kind==='buca'){
+      if(until<from)return;
+      s=clamp(s,from,until)
+     }else kind='bonus'
+    }
    }
    let lane=sign*min(car?2:1.75,e.w*.224);
    // Not all hazards sit on the same pair of rails. Leave the narrow
@@ -1125,6 +1136,11 @@ export class Ride{
   if(this.v>top)accel=min(accel,-6.8);
   const priorSpeed=this.v;
   if(!this.stun||brake)this.v=clamp(this.v+dt*(accel-.003*this.v*this.v-this.slope*5),0,max(this.v,top));
+  // Only kinetic energy shed at the brake above 36 km/h. A collision
+  // or queue constraint applied elsewhere cannot recharge the gauge.
+  if(brake&&this.pro?.[1]&&priorSpeed>10){
+   this.charge=min(1,this.charge+.01*this.pro[1]*max(0,priorSpeed-max(10,this.v)))
+  }
   // Match a stopped queue before integrating: otherwise repeated
   // taps of gas creep through the bumper one physics step at a time.
   for(const c of this.cars)if(c.restartLimit!=null)this.v=min(this.v,c.restartLimit);
@@ -1184,6 +1200,7 @@ export class Ride{
   if(this.done===this.meet&&inBay(this))bill.freeParking=true;
   if(this.patrolShift&&delay)bill.reported=true;
   if(this.maxi)bill.maxi=!this.maxi.lost;
+  if(!this.damage)this.clean++;
   if(this.range<=6)this.stopsClose++;
   if(bill.maxi)this.maxiSafe++;
   if(bill.hot)this.stopsHot++;

@@ -6,7 +6,7 @@ import {readFileSync} from 'node:fs'
 
 export const load=name=>JSON.parse(readFileSync(new URL('../dist/'+name+'.json',import.meta.url)))
 export class Driver {
-  constructor(){this.goal=null}
+  constructor(cruise=17.5){this.goal=null;this.cruise=cruise}
   start(r,route=r.route) {
     this.goal=r.goal
     let pos=route[0]===r.e?-r.s:r.s-r.e.l
@@ -46,7 +46,7 @@ export class Driver {
     if(Math.abs(delta)>2.38&&r.v<=2){r.reverse();return {}}
     const steer=clamp(delta*(1.55+.094*r.v),-1,1)
     // Keep a margin for the braking distance, steering lag and hills.
-    let speed=Math.min(17.5,Math.sqrt(Math.max(0,19*(r.range-5))))
+    let speed=Math.min(this.cruise,Math.sqrt(Math.max(0,19*(r.range-5))))
     for(const turn of this.turns){
       const d=turn.at-at
       if(d< -1.6)continue

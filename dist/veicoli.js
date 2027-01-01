@@ -128,13 +128,16 @@ function badge(b,x,y,z,yaw,r,pitch=0){
   for(const [X,Y] of [[-.03,-.05],[-.29,.35],[.37,.23]])disc(0x208048,X,Y,.085,.063,6);
 }
 const cross=e(0,pi/2,0);
-function wheel(model,palette,champion){
+function wheel(model,palette,champion,level){
   const b=batch();
   const [paint,,light]=palette;
   const spokes=[6,9,3,5,8,4][model];
   const rim=champion?salerno[7]:[0x575766,shine,light,0x80606b,shine,0x53ffed][model];
   const trim=champion?light:[chrom,0xffe5a1,light,0xecc089,0xffc362,0xff65d9][model];
   b.torus(tire,0,0,0,.19,.055,cross,22,8);
+  if(level)for(const side of [-1,1]){
+    b.torus([0,0xe9f9ee,0x68f7f0,0xffbd3f][level],side*.055,0,0,.186,.004+level*.002,cross,20,4)
+  }
   if(model===3)for(let k=0;k<18;k++){
     const a=pi*k/9;
     b.box(rubber,0,.234*Math.cos(a),.234*Math.sin(a),.088,.014,.047,e(a,0,k%2?.06:-.06));
@@ -616,10 +619,46 @@ function fairing({champion,colors:[paint,dark,light]},model){
   return f;
 }
 
-function equipment(model,colors,count,champion){
+// Fit the same hardware to any body kit. Integrate the parts into the
+// existing buffers, including the auxiliary brake lights.
+function hardware({b,tail},[engine,regen,tyres,shell],reserve){
+  const alloy=reserve===.5?0xffbe30:reserve?0x57f9eb:0xc2d0d5
+  for(const s of [-1,1]){
+    if(engine){
+      const x=s*.175
+      b.rod(ink,[x,.224,.53],[x,.232,.914],.073,.076,10)
+      b.rod(alloy,[x,.233,.903],[x,.237,.95],.077,.079,10)
+      b.rod(0x162235,[x,.237,.951],[x,.237,.956],.053,.052,10)
+      for(let j=0;j<engine;j++)b.rod(0x4fc2c9,[x,.23,.875-j*.048],[x,.23,.888-j*.048],.077,.077,10)
+    }
+    if(regen){
+      b.panel(ink,s*.203,.455,.872,.161,.072,.062,.36)
+      for(let j=0;j<regen;j++){
+        const x=s*(.157+j*.046)
+        b.box(0x911637,x,.456,.907,.027,.049,.015)
+        tail.box(0xff3527,x,.456,.918,.029,.052,.014)
+      }
+    }
+    if(shell){
+      const x=s*.341
+      b.rod(ink,[s*.204,.73,.604],[x,.805,.63],.021,.02,6)
+      b.rod(alloy,[x,.804,.63],[x,.804,.986],.022,.022,6)
+      b.rod(alloy,[x,.804,.986],[s*.238,.803,1.017],.023,.022,6)
+      b.rod(ink,[s*.238,.803,1.017],[s*.205,.737,.871],.02,.022,6)
+      for(let j=0;j<shell;j++)b.box(0xffab30,x,.806,.928-.072*j,.049,.049,.035)
+    }
+    if(reserve){
+      b.rod(ink,[s*.275,.49,.49],[s*.31,.515,.698],.032,.037,6)
+      b.rod(alloy,[s*.311,.515,.701],[s*.286,.536,.831],.036,.025,6)
+    }
+  }
+}
+
+function equipment(model,colors,count,champion,parts,reserve){
   const kit={b:batch(),tail:batch(),h:batch(),colors,champion};
   const design=[pomodoro,limone,golfo,granata,maiolica,luci][model];
   design(kit);
+  hardware(kit,parts,reserve);
   if(count)cupPlate(kit.b,count,champion);
   if(champion)sunset(kit.b);
   helmetDetails(kit,model);
@@ -816,10 +855,12 @@ export function creaScooter(){
     current=model;enamel=palette.slice();
     repaint();
   };
-  group.userData.cup=(count,enabled=false)=>{
+  let parts=[0,0,0,0],reserve=0
+  group.userData.cup=(count,enabled=false,levels=null,boost=0)=>{
     const won=Number.isInteger(count)?THREE.MathUtils.clamp(count,0,7):0;
     const wear=won===7&&enabled===true;
-    if(won===districts&&wear===champion)return;
+    if(won===districts&&wear===champion&&boost===reserve&&parts.every((v,i)=>v===(levels?.[i]||0)))return;
+    parts=levels?levels.slice():[0,0,0,0];reserve=boost;
     districts=won;champion=wear;
     repaint();
   };
@@ -833,7 +874,7 @@ export function creaScooter(){
       }
       col.needsUpdate=true
     }
-    const kit=equipment(model,palette,districts,champion);
+    const kit=equipment(model,palette,districts,champion,parts,reserve);
     if(body.geometry!==frame)body.geometry.dispose();
     if(helmetMesh.geometry!==shell)helmetMesh.geometry.dispose();
     if(steering.geometry!==column)steering.geometry.dispose();
@@ -843,7 +884,7 @@ export function creaScooter(){
     lamp.geometry.dispose();
     lamp.geometry=kit.tail.geometry();
     rear.geometry.dispose();
-    rear.geometry=front.geometry=wheel(model,palette,champion);
+    rear.geometry=front.geometry=wheel(model,palette,champion,parts[2]);
     if(garland){
       group.remove(garland);
       garland.geometry.dispose();garland.material.dispose();
