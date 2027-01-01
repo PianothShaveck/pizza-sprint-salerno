@@ -737,7 +737,7 @@ export class Ride{
     const safe=kind==='buca'?7:9
     if(blindEnd(e.a,e.b,s,safe)||blindEnd(e.b,e.a,e.l-s,safe))return
    }
-   if(!first&&!car&&this.sideOrder&&!this.sideOrder.mark.hit&&dist(p,this.sideOrder.mark)<10)return;
+   if(!first&&!car&&this.sideOrder&&!this.sideOrder.mark.hit&&dist(p,this.sideOrder.mark)<(this.sideOrder.slow?23:10))return;
    // Allow time to change lanes between successive hazards, especially
    // around the bends of Casa Manzo. Pickups can sit closer to the action.
    if(this.events.some(q=>dist(p,q)<(car?10:cash(kind)||cash(q.kind)?21:profile.step))||

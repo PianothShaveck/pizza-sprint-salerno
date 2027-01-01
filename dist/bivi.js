@@ -32,6 +32,25 @@ function counter(r,edges,length){
   if(walked>92)break
  }
 }
+// Long hillside streets rarely have a legal loop. Alternate the parts
+// of a shift with a rolling pickup. Slow on a straight, with a clear
+// approach, and trade a few seconds for the item and a full charge.
+function rollingPickup(r,path,at,seed){
+ if(r.zone!==6||r.roundIndex%3===2||r.done<r.roundIndex%2||r.left<255)return
+ const options=[]
+ for(let i=1;i<path.length-1;i++){
+  const e=path[i],s=e.l*.5,d=at.get(e.b).d-s
+  if(e.w<5||s<8||d<110||d>r.left-97||d>310)continue
+  if(cos(e.dir-path[i-1].dir)<.93||cos(e.dir-path[i+1].dir)<.91)continue
+  const x=e.a.x+e.dx*s-e.dz*e.lane,z=e.a.z+e.dz*s+e.dx*e.lane
+  const mark={x,z,e,s,dir:e.dir,kind:'extra',hit:false}
+  if(r.net.lights?.reserved(mark)||r.events.some(q=>distance(q,mark)<23)||
+     r.cars.some(q=>distance(q,mark)<17))continue
+  options.push({fork:e.a,edges:[e],extra:0,mark,price:200,slow:25})
+ }
+ return options[seed%options.length]
+}
+
 export function sideOrder(r,forwardLink){
  if(r.free||r.stock||r.daily||r.cup||r.exam||r.night||r.bundle||r.duo?.alt||
     r.intro!==false||r.waypoint||r.left<185||r.route.length<3||r.offered)return null
@@ -68,14 +87,16 @@ export function sideOrder(r,forwardLink){
    if(!join||join.i<=i||bends>3||len>294)continue
    const extra=round(len-join.d+d)
    if(extra<3||extra>106||len<49||extra/13+bends*1.35>10)continue
+   const seconds=Math.ceil(extra/12+bends*1.35+1.6)
+   if(r.time<r.left/17+seconds+3)continue
    const mark=counter(r,edges,len)
    if(!mark)continue
-   choices.push({fork,edges,extra,mark,price:extra>=52||bends>=2?300:200})
+   choices.push({fork,edges,extra,mark,seconds,price:extra>=52||bends>=2?300:200})
   }
  }
- if(!choices.length)return null
  const seed=(r.roundIndex*73+r.done*17+r.goal.i)>>>0
- const order=choices[seed%choices.length]
+ const order=choices.length?choices[seed%choices.length]:rollingPickup(r,path,at,seed)
+ if(!order)return null
  const menu=menus[r.zone]||menus[seed%menus.length]
  order.label=menu[(r.roundIndex+r.done+r.zone)%menu.length]
  order.mark.id=++r.serial
@@ -86,7 +107,13 @@ export function collectSideOrder(r){
  const order=r.sideOrder
  if(!order||order.mark.hit||r.free||r.blockedCredits||r.wrong)return
  const p=order.mark
- if(r.e!==p.e&&r.e!==p.e.rev||distance(p,r)>2.5)return
+ if(order.missed||r.e!==p.e&&r.e!==p.e.rev)return
+ if(order.slow){
+  if(r.e!==p.e)return
+  if(r.s-p.s>2.5)order.missed=true
+  if(r.v*3.6>order.slow||order.missed)return
+ }
+ if(distance(p,r)>2.5)return
  p.hit=true
  r.charge=1
  r.emit('collect',{kind:'extra',label:order.label,amount:order.price})
@@ -98,6 +125,17 @@ export function offerAhead(r){
  const order=r.sideOrder
  if(!order||order.mark.hit||r.wrong||r.hold||r.encounter||r.waypoint)return null
  const {fork,edges,mark}=order
+ if(order.missed)return null
+ if(order.slow){
+  if(distance(mark,r)>105)return null
+  let d=-r.s
+  for(const e of r.route){
+   if(e===mark.e)return d+mark.s<=105?'Ritiro ≤ '+order.slow+' km/h':null
+   d+=e.l
+   if(d>105)break
+  }
+  return null
+ }
  if(edges.includes(r.e)){
   const a=edges.indexOf(r.e),b=edges.indexOf(mark.e)
   return a<b||a===b&&r.s<=mark.s?order.label:null
@@ -110,7 +148,7 @@ export function offerAhead(r){
   if(e.b===fork&&length>7){
    const f=edges[0]
    const direction=cos(f.dir-e.dir)>.9?'↑':e.dx*f.dz-e.dz*f.dx>0?'↱':'↰'
-   return 'Extra '+direction+' +'+order.extra+' m'
+   return 'Extra '+direction+' ≈'+order.seconds+' s'
   }
  }
  return null

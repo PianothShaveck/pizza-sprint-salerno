@@ -24,7 +24,7 @@ for(let zone=0;zone<7;zone++)for(let n=0;n<5;n++)for(const seed of n?[827+n]:[82
     lead:key==='bump'||key==='curb'?null:warned&&r.seconds-warned.last<.25?+(r.seconds-warned.start).toFixed(2):0})
   })
   Object.assign(r,{intro:false,roundIndex:n,random:rng(seed),tune})
-  r.reset(zone,false,null,itinerary(net,zone,n))
+  r.reset(zone,false,null,itinerary(net,zone,n,true))
   for(let j=0;j<36000&&!r.finished;j++){
    if(r.encounter)r.resolveParking(true)
    const q=r.hint

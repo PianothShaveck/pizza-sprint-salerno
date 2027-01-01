@@ -110,10 +110,10 @@ export function drawMap(canvas,d,r,opt={}){
  const dot=(p,radius,col)=>{
   ctx.beginPath();ctx.arc(p.x,p.z,radius*m,0,7);ctx.lineWidth=3*m;ctx.strokeStyle='#11233b';ctx.stroke();ctx.fillStyle=col;ctx.fill()
  }
- if(!atlas&&r.sideOrder&&!r.sideOrder.mark.hit&&!r.hold){
+ if(!atlas&&r.sideOrder&&!r.sideOrder.missed&&!r.sideOrder.mark.hit&&!r.hold){
   const {fork,mark,edges}=r.sideOrder
   ctx.save()
-  if(opt.gps!==false&&!r.waypoint){
+  if(!r.sideOrder.slow&&opt.gps!==false&&!r.waypoint){
    ctx.beginPath();ctx.moveTo(fork.x,fork.z)
    for(const e of edges){
     if(e===mark.e){ctx.lineTo(mark.x,mark.z);break}

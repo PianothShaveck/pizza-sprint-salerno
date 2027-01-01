@@ -63,3 +63,34 @@ r.reset(0,true)
 assert.equal(r.sideOrder,null)
 for(const mode of ['cup','daily','intro','stock','night'])assert.equal(pastena({[mode]:true}).sideOrder,null)
 console.log('Pastena, due itinerari per lo stesso cliente, extra e rientro OK')
+
+
+// A hillside pickup needs a deliberate slowdown, with no route edits.
+// Check an actual approach at different rates and an ignored one.
+for(const hz of [30,60,90])for(const slow of [true,false]){
+ const r=new Ride(net,ground)
+ Object.assign(r,{intro:false,roundIndex:0,random:rng(827)})
+ r.reset(6,false,null,itinerary(net,6,0,true))
+ const p=r.sideOrder.mark,pilot=new Driver(17.5)
+ assert.equal(r.sideOrder.slow,25)
+ let marks=0,prompt=0,conflict=0
+ r.emit=(event,data)=>{if(event==='collect'&&data.kind==='extra')marks++}
+ for(let i=0;i<60*hz&&!r.done;i++){
+  if(r.encounter){r.resolveParking(true);break}
+  const cmd=pilot.input(r)
+  if(offerAhead(r)){
+   prompt++
+   if(r.ambulanza?.phase==='arrivo')conflict++
+  }
+  if(slow&&!p.hit&&Math.hypot(r.x-p.x,r.z-p.z)<10+Math.max(0,(r.v*r.v-35)/(2*r.brakes))){
+   cmd.brake=r.v>6.25;cmd.gas=r.v<5.7
+  }
+  r.step(1/hz,cmd)
+ }
+ assert(prompt>hz)
+ assert.equal(conflict,0)
+ assert.equal(marks,+slow,hz+' Hz')
+ assert.equal(r.bill.bonus,r.bag+(slow?200:0))
+ assert(r.done)
+}
+console.log('Ritiro a Casa Manzo a 30, 60 e 90 Hz, senza sovrapposizioni con la sirena')

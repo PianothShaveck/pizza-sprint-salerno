@@ -489,7 +489,7 @@ export class Imprevisti {
     const frame=++this.frame
     const cameraX=-sin(r.heading)*3.5,cameraZ=cos(r.heading)*3.5
     const marks=items===r.events?r.line?.marks:null
-    const extra=items===r.events&&!r.hold?r.sideOrder?.mark:null
+    const extra=items===r.events&&!r.hold&&!r.sideOrder?.missed?r.sideOrder?.mark:null
     const base=items.length+(marks?.length||0)
     for(let i=0;i<base+(extra?1:0);i++) {
       const item=i===base?extra:i<items.length?items[i]:marks[i-items.length]

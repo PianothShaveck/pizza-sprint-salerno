@@ -522,6 +522,7 @@ function controlsHelp(touch){
    ['slice','Tre spicchi','Raccoglili in fila per caricare il turbo e incassare 1 € durante le consegne.'],
    ['brake','Staccata','Frena mentre entri in curva. Raddrizza e dai gas per una spinta in uscita.'],
    ['box','Manovre','Il premio arriva a 4 € per tratta. Un urto te ne costa un quarto.'],
+   ['bolt','Ritiri','Scegli se deviare per l’extra. Il tempo è una stima del costo. In collina rallenta a 25 km/h sul sacchetto.'],
    ['bolt','Serie','Concatena schivate, pieghe e sorpassi per ricaricare il turbo. Due secondi contromano interrompono la serie.'],
    ['brake','Semaforo rosso','Fermati in coda o 3–10 m prima delle strisce. Incassi il bonus e il tempo si ferma fino al verde.']
   ]]
@@ -1177,7 +1178,7 @@ function reward(title,cents,learned){
  if(learned)mastered=learned;
  rewardAmount+=cents;lastReward=now;
  kick.textContent=mastered?'Officina · '+mastered:rewardTitle+
-  (rewardAmount?(rewardTitle?' +':'+')+euro(rewardAmount):'');
+  (rewardAmount?(rewardTitle?' +':'+')+(rewardAmount%100?euro(rewardAmount).replace(' ','\u00a0'):rewardAmount/100+'\u00a0€'):'');
  if(merge&&popAnimation?.playState==='running')return;
  popAnimation?.cancel();
  popAnimation=kick.animate([{opacity:0,transform:'translateY(6px) scale(.8)'},{opacity:1,transform:'translateY(-2px)',offset:.15},{opacity:1,offset:.7},{opacity:0,transform:'translateY(-28px)'}],{duration:940,easing:'ease-out'})
@@ -1193,7 +1194,7 @@ function orderHud(r,focus){
   orderShown=r.job;orderResult=objective?.state;resultSince=r.seconds
  }
  const resolved=orderResult==='won'||orderResult==='lost';
- const offer=!focus&&r.sideOrder&&config.guide&&offerAhead(r);
+ const offer=!focus&&r.sideOrder&&(config.guide||r.sideOrder.slow)&&offerAhead(r);
  request.hidden=!offer&&(!objective||(focus&&!r.duo?.alt)||!!r.hold||!!r.encounter||
   (resolved&&!r.duo?.alt&&r.seconds-resultSince>2.2));
  if(offer){
