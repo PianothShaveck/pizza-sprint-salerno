@@ -2,6 +2,7 @@
    polygon. Make the characteristic profile legible before adding lettering. */
 import {martucci,ebris} from './martucci.js'
 import {patrimonio} from './patrimonio.js'
+import {quartieri} from './portali.js'
 import {locale} from './locali.js'
 const cream=0xffefd0,stone=0xd6c6ad,slate=0x263e50,glass=0x44708a,blue=0x235594,
  brick=0xa94e36,gold=0xf5b541,coal=0x202935,white=0xf9fcf6
@@ -10,6 +11,16 @@ const {min,max,cos,sin,PI,floor}=Math
 // The street strips are wider than the surveyed kerbs on some corners.
 // Recess the render mesh only, keeping camera and map footprints intact.
 const setbacks=new Map([
+ [317551741,[[1,-.04,-.48],[2,-.04,-.48]]],
+ [274816317,[[1,.03,-.53],[2,.03,-.53]]],
+ [274916410,[[4,0,-0.04]]],
+ [275150200,[[6,0.01,-0.06],[7,0.02,-0.07],[8,0.05,-0.05]]],
+ [279709884,[[3,0,0.05],[4,0,0.05]]],
+ [280437570,[[22,-0.04,-0.01],[23,-0.12,-0.02],[24,-0.05,0]]],
+ [326534047,[[2,0.03,-0.08],[3,0.03,-0.09]]],
+ [670930053,[[5,-0.06,0],[6,-0.12,-0.01],[7,0,.69],[8,-.01,.71],[9,0,.64]]],
+ [672021412,[[4,0.07,-0.07]]],
+ [1497708694,[[9,0.07,-0.03],[10,0.09,-0.04]]],
  [109261324,[[11,.08,-.57],[12,.08,-.57]]],
  [103494312,[[12,-0.14,0.42],[13,-0.11,0.4],[14,-0.11,0.44]]],
  [109261164,[[0,-0.22,0.32],[1,-0.28,0.4],[2,0.27,0.35],[3,0.4,-0.04],[4,0.45,-0.06],[5,0.46,0.06]]],
@@ -51,7 +62,9 @@ export function recess(id,p){
  return q
 }
 // Follow the entrance grade on sloping plots.
+const neighbourhoods=quartieri({walls,arch,gable,crest,door,label,campus})
 export const entranceWall=new Map([
+ ...neighbourhoods.map(([id,design])=>[id,design[3]]),
  [93532950,9],
  [103494312,13],
  [109260649,3],
@@ -101,6 +114,7 @@ export const entranceWall=new Map([
  [195208566,3],[195154617,6],[109373058,7],[109259984,3],[109372946,2]])
 
 export const architecture=new Map([
+ ...neighbourhoods,
  ...patrimonio({walls,arch,gable,crest,door,label,church,palace,hospital,sport,campus}),
  [238164427,[11.2,0xf6efde,santaMaria]],
  [240370379,[8.6,0xfffaeb,cappella]],

@@ -70,15 +70,15 @@ function normal(s){
 // Keep landmarks off the road HUD. The catalogue is ordered around the
 // centre of the map, so panning works before a rider has chosen a start.
 const themes=[
- ['Storia',/^(Palazzo|Acquedotto|Torre |San Pietro|Complesso|Ave Gratia|Villa Carrara|Fornace|Trincerone)/],
+ ['Storia',/^(Piazza Monsignor|Palazzo|Acquedotto|Torre |San Pietro|Complesso|Ave Gratia|Villa Carrara|Fornace|Trincerone)/],
  ['Parchi',/^(Parco |Giardino )/],
  ['Locali',/^(Bar |Pasticceria|Vicolo|McDonald|Burger King|Grand Hotel|Novotel)/],
- ['Cultura',/^(Museo|Archivio|Teatro|Sala Pasolini|Fondazione|Biblioteca|Conservatorio|Auditorium|The Space)/],
+ ['Cultura',/^(Centro Musicale|Museo|Archivio|Teatro|Sala Pasolini|Fondazione|Biblioteca|Conservatorio|Auditorium|The Space)/],
  ['Sport',/^(Stadio |Pala(Silvestri|Tulimieri)|Piscina)/],
- ['Scuole',/^(Liceo|Istituto|Scuola|Alberghiero)/],
- ['Chiese',/^(Chiesa|Santa Maria|Cuore Immacolato)/],
+ ['Scuole',/^(Convitto|Università|Liceo|Istituto|Scuola|Alberghiero)/],
+ ['Chiese',/^(Convento|Chiesa|Santa Maria|Cuore Immacolato)/],
  ['Stazioni',/^(Metro |Stazione )/],
- ['Commercio',/^(La Fabbrica|Galleria |Lidl|Le Cotoniere|Leroy|Siniscalchi|Pastificio|Irno Center)/]
+ ['Commercio',/^(Conad|Euronics|Bricocenter|La Fabbrica|Galleria |Lidl|Le Cotoniere|Leroy|Siniscalchi|Pastificio|Irno Center)/]
 ]
 export const categories=[...themes.map(([label])=>label),'Servizi']
 const scenery=addresses.map(([,name,x,z,reverse,aliases,tx,tz,rise,eye])=>({

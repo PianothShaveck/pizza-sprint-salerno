@@ -1221,7 +1221,7 @@ function hud(t,brakeHeld){
  if(prevKey!==arrow){$('#routeArrow').innerHTML=icon(arrow);prevKey=arrow}
  setText($('#meters'),metric(notify?max(0,turn.m):gps?r.left:free?r.odometer:r.range));
  let road=(!gps?r.e.r[0]:notify?turn.name||r.e.r[0]:r.waypoint?r.waypoint.name||r.waypoint.out[0]?.r[0]:r.address)||'Salerno';
- if(road.length>(innerWidth<=375?12:18))road=road.replace(/^Piazzale /,'P.le ').replace(/^Lungomare /,'L.mare ').replace(/^Piazza /,'P.za ').replace(/^Corso /,'C.so ').replace(/^(Via|Viale|C.so|L.mare|P.le) ([A-Z])[a-z]+ /,'$1 $2. ');
+ if(road.length>(innerWidth<=375?12:18))road=road.replace(/^Piazza Monsignor Gregorio Maria Grasso$/,'P.za Mons. Grasso').replace(/^Piazzale /,'P.le ').replace(/^Lungomare /,'L.mare ').replace(/^Piazza /,'P.za ').replace(/^Corso /,'C.so ').replace(/^(Via|Viale|C.so|L.mare|P.le) ([A-Z])[a-z]+ /,'$1 $2. ');
 
  const tooFast=!!braking&&r.v>safe+1;
  if(t-minimapAt>(stage.cpu?150:86)){

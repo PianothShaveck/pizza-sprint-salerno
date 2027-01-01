@@ -11,7 +11,7 @@ import {Metro} from './metro.js'
 import {express,paintExpress,expressDetails} from './arterie.js'
 import {rampBoundary} from './martucci.js'
 import {monumenti} from './monumenti.js'
-import {roadSections,pointKey} from './viabilita.js'
+import {roadSections,markingLimits} from './viabilita.js'
 import {Illuminations} from './luci.js'
 import {Pedestrians} from './passeggio.js'
 import {water,mainland,panoramaPlan,planUV} from './golfo.js'
@@ -140,7 +140,7 @@ export class City{
   };
   // Short portions of a long way are drawn only on the cells it crosses.
   // Keep the original available in map.roads for routing and minimap display.
-  const indexLine=(kind,r,slot,margin)=>{
+  const indexLine=(kind,r,slot,margin,cuts)=>{
    let p=r[slot],last=new Map(),length=0;
    for(let i=2;i<p.length;i+=2){
     let x0=p[i-2],z0=p[i-1],x1=p[i],z1=p[i+1];
@@ -151,7 +151,7 @@ export class City{
      let entry=last.get(cell);
      if(!entry||entry.end!==i-2){
       let branch=r.slice();branch[slot]=[x0,z0];
-      branch.startS=length;branch.firstIndex=i-2;
+      branch.cuts=cuts;branch.startS=length;branch.firstIndex=i-2;
       cell[kind].push(branch);entry={p:branch[slot],end:i};last.set(cell,entry)
      }
      entry.p.push(x1,z1);entry.end=i
@@ -160,14 +160,14 @@ export class City{
    }
   };
   const {open,closed,gates,junctions}=roadSections(map);
-  this.junctions=junctions;
+  for(const r of open)if(r[3]&&r[0].startsWith('Lungomare'))r[1]=max(r[1],6.8);
+  const cuts=markingLimits(open,junctions);
   this.markings=new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true,transparent:true,
    depthWrite:false,opacity:.76,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,forceSinglePass:true});
   this.illuminations=new Illuminations(open,(x,z)=>this.cell(F(x/tile),F(z/tile)),Y);
   for(let r of closed)indexLine('closed',r,4,14);
   for(let r of open){
-   if(r[3]&&r[0].startsWith('Lungomare'))r[1]=max(r[1],6.8);
-   indexLine('roads',r,4,14)
+   indexLine('roads',r,4,14,cuts.get(r))
   }
   this.metro=new Metro(map.paths,Y,cpu)
   for(const [i,p] of map.paths.entries())if(!this.metro.replaces(i))indexLine('paths',p,1,6);
@@ -674,17 +674,11 @@ export class City{
     let lungo=name.startsWith('Lungomare'),roma=name==='Via Roma',centred=!one||w>7.5;
     const divided=centred||lungo&&w>=6.8;
     let distance=road.startS;
-    if(divided){
-     if(paint)c.globalAlpha=.38;
-     c.lineDashOffset=distance;
-     c.setLineDash(centred?[2.9,3.8]:[1.9,4.1]);stroke(p,.14,centred?'#ebe2d3':'#d7d4caac');c.setLineDash([])
-     c.globalAlpha=1;c.lineDashOffset=0
-    }
     for(let i=2;i<p.length;i+=2){
      let dx=p[i]-p[i-2],dz=p[i+1]-p[i-1],len=hypot(dx,dz);
      if(len<.1)continue;
      const x0=p[i-2],z0=p[i-1],ux=dx/len,uz=dz/len;
-     const from=this.junctions.get(pointKey(x0,z0))||0,to=len-(this.junctions.get(pointKey(p[i],p[i+1]))||0);
+     const k=road.firstIndex+i-2,from=road.cuts?.[k]||0,to=len-(road.cuts?.[k+1]||0);
      const owned=u=>F((x0+ux*u)/tile)===t.i&&F((z0+uz*u)/tile)===t.j;
      const pt=(u,v)=>{
       const X=x0+ux*u-uz*v,Z=z0+uz*u+ux*v;
@@ -699,8 +693,15 @@ export class City{
       const on=centred?2.9:1.9,period=centred?6.7:6;
       for(let u=-(distance%period);u<len;u+=period)stripe(max(from,u),min(to,u+on),0,.136,0xe9e0ca)
      }
+     c.save();c.translate(x0,z0);c.rotate(atan2(dz,dx));
+     if(divided&&to>from){
+      c.save();c.lineDashOffset=distance+from;c.lineWidth=.14;
+      c.strokeStyle=centred?'#ebe2d3':'#d7d4caac';
+      if(paint)c.globalAlpha=.38;
+      c.setLineDash(centred?[2.9,3.8]:[1.9,4.1]);
+      c.beginPath();c.moveTo(from,0);c.lineTo(to,0);c.stroke();c.restore()
+     }
      distance+=len;
-     c.save();c.translate(p[i-2],p[i-1]);c.rotate(atan2(dz,dx));
      for(let dir of [-1,1]){
       const edge=(w*.5-.34)*dir;
       if(to<=from)continue;
@@ -717,7 +718,7 @@ export class City{
       if(((i+road.firstIndex)%8===0||len>38)&&!roma&&to-from>7){
        c.fillStyle=paint?'#eee6d44a':'#eee6d4';
        const u=max(3,from+.5);
-       for(let d of [-1,1]){
+       for(let d of divided?[-1,1]:[0]){
         const y=d*w*.25;
         c.fillRect(u,y-.10,1.58,.2);c.beginPath();c.moveTo(u+1.5,y-.48);c.lineTo(u+2.74,y);c.lineTo(u+1.5,y+.48);c.fill();
         if(paint&&owned(u+1.35)){

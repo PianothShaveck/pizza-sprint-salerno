@@ -13,7 +13,7 @@ import {Metro,service,stops} from '../dist/metro.js'
 import {tree} from '../dist/quartieri.js'
 import {roadField} from '../dist/pendenza.js'
 import {Batch,TileBatch} from '../dist/forme.js'
-import {roadSections} from '../dist/viabilita.js'
+import {roadSections,markingLimits,pointKey} from '../dist/viabilita.js'
 import {monumenti} from '../dist/monumenti.js'
 
 const map=JSON.parse(readFileSync(new URL('../dist/salerno.json',import.meta.url)));
@@ -24,6 +24,22 @@ const net=streets(map),network=new Map();
 for(const node of net.nodes)for(const e of node.out){
  const k=key([e.a.x,e.a.z],[e.b.x,e.b.z]);
  network.set(k,e.w)
+}
+// Paint must stop before an acute fork, including small intermediate
+// vertices on either side of a tile boundary. Reversal exchanges the ends.
+{
+ const stem=['A',6,1,1,[104,0,126,0,127,0,129,0,148,0]]
+ const branch=['B',6,1,1,[127,0,146,7]]
+ const normal=['C',6,1,1,[127,0,127,40]]
+ const fork=new Map([[pointKey(127,0),3.23]])
+ const cut=markingLimits([stem,branch],fork).get(stem)
+ assert.equal(cut[4],14)
+ assert.equal(cut[6],12)
+ assert(Math.abs(cut[1]-2.23)<1e-5)
+ const reversed=['D',6,1,1,[148,0,129,0,127,0,126,0,104,0]]
+ assert.deepEqual(markingLimits([reversed,branch],fork).get(reversed),cut.slice().reverse())
+ assert(Math.abs(markingLimits([stem,normal],fork).get(stem)[4]-3.23)<1e-5)
+ assert.equal(markingLimits([stem],new Map()).size,0)
 }
 const {open,closed}=roadSections(map),drawn=new Set();
 let scenery=0,metres=0;
@@ -155,7 +171,7 @@ for(const p of bridges){
  assert.equal(City.prototype.highView.call(viewCity,x,z),0)
 }
 assert.equal(City.prototype.highView.call(viewCity,3732,1292),1)
-assert.equal(new Set(addresses.map(a=>a[1])).size,118)
+assert.equal(new Set(addresses.map(a=>a[1])).size,159)
 const centre={x:3732,z:1293}
 const ordered=nearbyPlaces(centre)
 assert.equal(ordered.length,addresses.length)
@@ -192,6 +208,8 @@ assert.equal(addressMatches(net,'parco mercatello')[0].name,'Parco del Mercatell
 assert.equal(addressMatches(net,'cinema')[0].name,'The Space Cinema')
 for(const [query,name] of [['de sanctis','Liceo Francesco De Sanctis'],['alfano','Liceo Alfano I'],
  ['monterisi','Scuola Nicola Monterisi'],['bar marconi','Bar Marconi'],['minore','Santa Maria a Mare Minore'],
+ ['cemusa','Centro Musicale Salernitano'],['grasso','Piazza Monsignor Grasso'],
+ ['san gregorio','Museo virtuale della Scuola Medica Salernitana'],['smaldone','Istituto Filippo Smaldone'],
  ['nettuno','Bar Gelateria Nettuno'],['conservatorio','Conservatorio Giuseppe Martucci']]){
  assert.equal(addressMatches(net,query)[0].name,name)
 }

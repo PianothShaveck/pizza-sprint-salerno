@@ -11,7 +11,7 @@ const profiles=[
  [[-.76,.66],[-.34,1],[.21,.84],[.65,.44]],
  [[-.4,.92],[.39,.76]]
 ];
-function crown(b,x,y,z,w,h,d,shade,seed,n,profile){
+export function crown(b,x,y,z,w,h,d,shade,seed,n,profile){
  const top=[x+w*.1,y+h,z-d*.08],base=[x-w*.1,y-h,z+d*.08];
  const step=2*PI/n;
  let previous;

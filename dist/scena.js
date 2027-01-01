@@ -126,7 +126,7 @@ export class Stage{
   this.framing=false;this.visit=null;this.orbit=this.rise=0
   if(!view||!r.free||this.effects.reduced)return
   this.framing=true
-  this.visit=view.eye?view:null
+  this.visit=view
   this.orbit=clamp(wrap(Math.atan2(view.x-r.x,r.z-view.z)-r.heading),-1.42,1.42)
   this.rise=view.rise??.134
  }
@@ -173,10 +173,21 @@ export class Stage{
   if(tight)pitch=mix(pitch,Math.atan((up-r.y-1.36)/distCam),tight);
   if(!this.framing)this.rise=mix(this.rise||0,home||r.encounter||r.hold?0:this.freePitch||0,1-Math.exp(-dt*12));
   pitch-=this.rise;
+  // A wall behind the rider can push the camera almost overhead.
+  // Keep the selected entrance in frame even on steep or narrow streets.
+  if(this.framing&&this.visit&&!this.visit.eye){
+   const {x,z}=this.visit
+   const range=Math.hypot(X-x,Z-z)
+   const target=Math.atan2(up-Y(x,z)-3.5,range)
+   const limit=target+(landscape?.14:.18)
+   if(pitch>limit){
+    this.rise+=pitch-limit;pitch=limit
+   }
+  }
   cam.rotation.order='YXZ';cam.rotation.set(-pitch,-yaw,-r.roll*.078,'YXZ');
-  // Two pedestrian alleys are hidden behind a block of houses. Show
+  // Some pedestrian alleys are hidden behind a block of houses. Show
   // the courtyard from its entrance only during the parked preview.
-  if(this.framing&&this.visit){
+  if(this.framing&&this.visit?.eye){
    const {x,z,eye:[u,v]}=this.visit
    cam.position.set(u,Y(u,v)+2.23,v)
    cam.lookAt(x,Y(x,z)+6.65,z)
