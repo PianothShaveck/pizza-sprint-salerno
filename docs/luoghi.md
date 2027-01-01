@@ -8,6 +8,8 @@ Schermate di Chrome con schermo simulato da 390 × 760 pixel, oppure 390 × 684 
 
 ## Piazza Monsignor Grasso e altri 40 indirizzi
 
+<img src="piazza-grasso.png" width="230" alt="L’aiuola spartitraffico in Piazza Monsignor Grasso"> <img src="cemusa.png" width="230" alt="La facciata con i tasti del Centro Musicale Salernitano"> <img src="marina-arechi.png" width="230" alt="Il varco con le bandiere a Marina d’Arechi">
+
 Cerca **Grasso** per iniziare sull’anello di Mercatello. L’isola con il cordolo e le aiuole separa gli imbocchi delle strade. Da lì prova **Cemusa** per vedere il Centro Musicale Salernitano da via Palinuro. Per un giro nel centro storico cerca **San Gregorio**, poi **San Giorgio** e **San Michele**. Nei vicoli pedonali l’anteprima può sporgersi verso il portone, mentre la partenza rimane sulla rete dello scooter.
 
 | Tema | Nomi da cercare |
