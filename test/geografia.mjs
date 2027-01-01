@@ -188,7 +188,12 @@ for(const place of ordered){
 assert.equal(addressMatches(net,'metro').length,7)
 assert.equal(addressMatches(net,'metropolitana').length,7)
 assert.equal(addressMatches(net,'mariconda')[0].name,'Metro Mercatello')
-for(const [id,name,x,z,,,tx,tz] of addresses){
+for(const [id,name,x,z,,,tx,tz,rise,eye] of addresses){
+ assert(rise===undefined||Number.isFinite(rise),name+' · inclinazione')
+ if(eye!==undefined){
+  assert(Array.isArray(eye)&&[2,3].includes(eye.length)&&eye.every(Number.isFinite),name+' · camera')
+  assert(Math.hypot(tx-eye[0],tz-eye[1])>1,name+' · distanza camera')
+ }
  const result=addressMatches(net,name).find(p=>p.name===name)
  assert(result&&validPin(net,result.pin),name)
  const {pin}=result

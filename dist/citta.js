@@ -21,7 +21,9 @@ import {detailDistrict,beachHut,forecourt,footing,tiledRoof,tree,hillside,crown}
 import {terrain} from './suolo.js'
 const tile=128,F=Math.floor,K=(i,j)=>i+j*400;
 // The roof of Auditorium Umberto I is the conservatory terrace.
-const skip=new Set([93219444,104213919,398179921,670934102,274364814,274913998,1483059609,672183803,124048428,51014450,619260920,619260921,619260922,382577434,671117435]);
+// The 1.5 m deep strip against Palazzo Ruggi is part of its facade.
+// Retain it for clearance but avoid a separate seven-storey shop.
+const skip=new Set([1473349939,93219444,104213919,398179921,670934102,274364814,274913998,1483059609,672183803,124048428,51014450,619260920,619260921,619260922,382577434,671117435]);
 // Keep the cathedral's surveyed walls for camera clearance, but replace
 // the two generic apartment blocks with the nave and the cloister.
 const cathedral=new Set([1572255916,1572255917]);
@@ -137,6 +139,8 @@ function hillsideGroves(t,Y){
  const valley=t.i<15&&t.j< -14
  function vacant(X,Z,gap=nearWay(X,Z,t.roads)[0]){
   if(Y(X,Z)<29||gap<5.5)return false
+  // Leave the steps and entrance to San Giuseppe Lavoratore clear.
+  if(X>1633&&X<1644&&Z> -539&&Z< -515)return false
   if(t.closed.some(a=>atLine(X,Z,a[4])[0]<a[1]*.5+5)||t.paths.some(a=>atLine(X,Z,a[1])[0]<4.5))return false
   if(t.shadows.some(o=>inPolygon(X,Z,o[2])||atLine(X,Z,o[2])[0]<5))return false
   if(t.areas.some(([kind,p])=>kind!==1&&inPolygon(X,Z,p))||t.rail.some(a=>inPolygon(X,Z,a.polygon)))return false
