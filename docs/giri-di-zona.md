@@ -113,3 +113,15 @@ Il pilota di questo confronto segue il centro della carreggiata. Con lo sterzo p
 ### Scuola Gennaro Barra
 
 Il modello del Lungomare Trieste usa il perimetro di OpenStreetMap. Per il piano chiaro, le cornici, le finestre, il balcone e le bandiere è stata usata come riferimento visivo la [fotografia pubblicata da Irno24](https://www.irno24.it/salerno-davanti-scuola-barra-una-targa-per-i-morti-di-covid). Le geometrie sono originali e semplificate. Il numero e la disposizione di alcuni elementi sono adattati alle dimensioni della mappa. La foto non è inclusa nel gioco.
+
+### Partire con una gomma sgonfia
+
+Con `node tools/gomme.mjs`, 6 itinerari per ognuna delle sette zone. Stessi semi e stesso pilota con sterzo preventivo, scooter di serie, pagamento al parcheggiatore se presente. Si osserva solo la prima tratta di ogni turno. I tentativi non sono sessioni umane.
+
+| Strategia | Consegnate su 42 | Calde all’arrivo |
+|---|---:|---:|
+| Si prosegue con il danno | 33 | 8 |
+| Freno da fermi alla partenza, −8 s | 41 | 11 |
+| Officina prima della partenza, −1,50 € | 42 | 28 |
+
+La gomma resta utilizzabile a velocità ridotta. La sosta in strada dà una possibilità di completare il turno anche a chi è senza credito. L’officina protegge il tempo disponibile per tenere calda la pizza. Le diverse velocità cambiano anche il traffico incontrato.

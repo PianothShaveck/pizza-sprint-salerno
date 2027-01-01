@@ -6,7 +6,7 @@ import {readFileSync} from 'node:fs'
 
 export const load=name=>JSON.parse(readFileSync(new URL('../dist/'+name+'.json',import.meta.url)))
 export class Driver {
-  constructor(cruise=17.5){this.goal=null;this.cruise=cruise}
+  constructor(cruise=17.5){this.goal=null;this.cruise=cruise;this.autoRepair=true}
   start(r,route=r.route) {
     this.goal=r.goal
     let pos=route[0]===r.e?-r.s:r.s-r.e.l
@@ -27,7 +27,7 @@ export class Driver {
     if(r.hold>0||r.encounter||r.finished)return {}
     if(r.goal!==this.goal)this.start(r)
     // React to the same crossing warning and repair prompt as the player.
-    if(r.road?.chase?.phase==='aid'||r.road?.flat&&r.range>45)return {brake:true}
+    if(r.road?.chase?.phase==='aid'||this.autoRepair&&r.road?.flat&&r.range>45)return {brake:true}
     if(r.range<=8)return {brake:true}
     // Project on the nearest segment within the next few metres. Ignore
     // crossings further along this route, even when they are physically close.
