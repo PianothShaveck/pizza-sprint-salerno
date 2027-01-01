@@ -6,6 +6,19 @@ In **Giro libero** sposta la mappa e tocca **Luoghi**. Le distanze in linea d’
 
 Schermate di Chrome con schermo simulato da 390 × 760 pixel, oppure 390 × 684 per il viale.
 
+## Piazza Monsignor Grasso e altri 40 indirizzi
+
+Cerca **Grasso** per iniziare sull’anello di Mercatello. L’isola con il cordolo e le aiuole separa gli imbocchi delle strade. Da lì prova **Cemusa** per vedere il Centro Musicale Salernitano da via Palinuro. Per un giro nel centro storico cerca **San Gregorio**, poi **San Giorgio** e **San Michele**. Nei vicoli pedonali l’anteprima può sporgersi verso il portone, mentre la partenza rimane sulla rete dello scooter.
+
+| Tema | Nomi da cercare |
+|---|---|
+| Musica, cultura e palazzi | Centro Musicale Salernitano, Museo virtuale della Scuola Medica Salernitana, Palazzo d’Avossa, Palazzo Pedace, Palazzo Giannattasio, Convento San Michele |
+| Scuole e università | Istituto Gallotta, Santa Caterina – Amendola, primaria Arbostella, Convitto Nazionale Torquato Tasso, Suor Orsola Benincasa, Lanzalone Posidonia, Pirro, Giacomo Costa, Francesco Trani, Filippo Smaldone |
+| Servizi e commercio | Misericordia Salerno, Agenzia delle Entrate, Confindustria Salerno, TAR Campania, Euronics, Bricocenter, Conad Superstore |
+| Chiese | Consolazione, San Vincenzo de Paoli, Rosario di Pompei, Sant’Andrea de Lavina, San Filippo Neri, San Giorgio, San Lorenzo Martire, Santa Maria delle Grazie, San Demetrio, San Domenico, San Pietro in Vinculis, Sant’Apollonia, Medaglia Miracolosa, Santa Lucia de Judaica, Cimitero, Sant’Eustachio Martire, San Giuseppe Lavoratore |
+
+Le [sagome e i nomi](../dist/indirizzi.js) si basano sui dati © [OpenStreetMap e collaboratori](https://www.openstreetmap.org/copyright). Le [facciate](../dist/portali.js), le altezze e la vegetazione sono interpretazioni stilizzate. Fra i riscontri locali ci sono la [scheda comunale dell’incrocio](https://www.comune.salerno.it/sites/default/files/documento_pubblico/29800.pdf#page=188), il [Museo virtuale](https://www.comune.salerno.it/luogo/museo-virtuale-scuola-medica-salernitana), i [palazzi storici](https://cultura.comune.salerno.it/luoghi/palazzi-storici/) e il [Centro Musicale](https://cemusa.it/).
+
 ## Altri 44 luoghi da cercare
 
 Puoi partire da **Acquedotto** (anche «Ponti del Diavolo»), passare davanti al **Vestuti** e puntare al **Parco Pinocchio**. Per un giro tra il centro e i quartieri alti, cerca «Pinacoteca», poi «Fruscione» e infine «Ogliara». Per Palazzo Fruscione e San Pietro a Corte l’anteprima da fermo guarda dal vicolo pedonale. Lo scooter resta sulla strada.

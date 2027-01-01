@@ -6,6 +6,11 @@ Tre consegne per turno su 419,6 km di strade di Salerno. Puoi cambiare strada, m
 
 [![Pizza Sprint Salerno sul Lungomare](docs/copertina.png)](https://pianothshaveck.github.io/pizza-sprint-salerno/)
 
+## Due scelte mentre guidi
+
+- **Extra**. Dopo il tutorial, qualche bivio offre una seconda strada in oro. La distanza con il + indica i metri in più. Svolta e passa sulla busta per ricaricare il turbo e incassare 2 o 3 € alla consegna. L’orologio continua a scorrere. Se preferisci arrivare prima, prosegui sul percorso normale.
+- **Dossi**. Sulle bande gialle e nere puoi tenere il gas e proseguire. Per ottenere lo slancio, rilascialo quando compare l’invito e ridai gas al segnale. La manovra ricarica anche parte del turbo.
+
 ## Hai già tutti i ricambi al massimo?
 
 Apri **Officina → Collaudi** e scegli Motore, Freni, Gomme o Box. Ogni reparto si apre quando il relativo ricambio raggiunge il livello 3. Con un vecchio salvataggio al massimo le 28 prove sono già accessibili.
@@ -16,7 +21,7 @@ In ogni prova completa le tre consegne e l’obiettivo per un punto ◆. Batti a
 
 Tocca **Giro libero**. Sposta la mappa e tocca **Luoghi** per sfogliare i dintorni per categoria. Oppure cerca una strada o scegli un punto, regola Traffico e Persone e premi **Parti**. Nessuna scadenza, nessuna buca. Puoi parlare con i gruppi, scattare foto e trovare cartoline. In corsa riapri la mappa e scegli fra **Tappa GPS** e **Teletrasporto**. Per sfidare il tuo fantasma tocca il cronometro accanto a una destinazione distante almeno 80 m.
 
-Nella ricerca di **Giro libero** scrivi «metro» per trovare la stazione Duomo Via Vernieri e le sei fermate da Centrale a Stadio Arechi. Cerca «Trincerone» per partire sul viale sopra la stazione, oppure «Nettuno», «Martucci», «Vestuti», «Pinocchio» o «Acquedotto». [Vedi i 118 riferimenti urbani e le schermate](docs/luoghi.md). Li trovi anche durante le consegne. L'album resta di 14 cartoline.
+Nella ricerca di **Giro libero** scrivi «metro» per trovare la stazione Duomo Via Vernieri e le sei fermate da Centrale a Stadio Arechi. Cerca «Trincerone» per partire sul viale sopra la stazione, oppure «Grasso», «Cemusa», «Nettuno», «Martucci», «Vestuti», «Pinocchio» o «Acquedotto». [Vedi i 159 riferimenti urbani e le schermate](docs/luoghi.md). Li trovi anche durante le consegne. L'album resta di 14 cartoline.
 
 In **Giro libero** puoi salutare i gruppi, giocare una mano di scopa, provare tre palleggi o scegliere un colore per la pittrice. A ogni caricamento 11 dei 15 gruppi possono cambiare posto. Se ti fermi al rosso, osserva i pedoni sulle strisce. Partono solo quando prevedono di avere spazio.
 
