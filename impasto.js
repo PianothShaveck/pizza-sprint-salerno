@@ -57,8 +57,9 @@ export function counterGame(job){
   drag=null
  }
  function finish(){
-  if(type==='dough'&&score===null){
+  if(type==='dough'&&score===null&&!drag){
    const valid=zones.filter(q=>q.extent>=.693&&q.extent<=.86).length
+   if(valid<2)return
    score=Math.floor(valid/2)
   }
  }

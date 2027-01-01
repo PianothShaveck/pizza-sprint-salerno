@@ -570,7 +570,7 @@ function signal(k,value){
   $('#walkedQuality').textContent=parkingGrade(value.walk);
   const ceiling=choice=>ride.rating(ride.pts+choice.quality+100*(2-ride.done),ride.jobsWon||choice.extra||ride.done<2,ride.bundle?ride.bundle.hot+Number(!!choice.hot)+2-ride.done:undefined);
   const different=!sprint&&!cup&&value.walk&&ceiling(value.pay)!==ceiling(value.walk);
-  $('.choiceLabel').textContent=value.risk&&value.walk?'A piedi · '+value.risk+'% gomma sgonfia':value.report&&ride.reportZone&&value.walk?'Segnala · Prossima sosta qui gratis':different?'Questa pizza · ★ possibili':value.report?'Questa pizza · Qualità':
+  $('.choiceLabel').textContent=value.risk&&value.walk?'Al piano · '+value.risk+'% gomma sgonfia':value.report&&ride.reportZone&&value.walk?'Segnala · Prossima sosta qui gratis':different?'Questa pizza · ★ possibili':value.report?'Questa pizza · Qualità':
    value.walk&&value.pay.extra&&!value.walk.extra?'Al piano perdi il bonus':
    sprint&&value.walk?(value.pay.hot&&!value.walk.hot?'Al piano perdi il record':'Al piano · +'+value.wait+' s sul cronometro'):
    ride.bundle?'Un solo tempo per le tre pizze':
@@ -1530,7 +1530,7 @@ const request=$('#request'),objectiveName=request.querySelector('span'),rewardVa
 const combo=$('#combo'),chainText=combo.querySelector('b'),chainBar=combo.querySelector('i');
 const condition=$('#quality'),heat=$('#heat');
 function setText(el,copy){if(el.textContent!==String(copy))el.textContent=copy}
-let orderShown,orderResult,resultSince;
+let orderShown,orderResult,resultSince,taskUntil=0,taskJob;
 function orderHud(r,focus){
  const objective=cup?null:r.objective;
  if(orderShown!==r.job||orderResult!==objective?.state){
@@ -1552,8 +1552,13 @@ function orderHud(r,focus){
   if(request.dataset.result!==state)request.dataset.result=state;
   setText(objectiveName,text);setText(rewardValue,state==='won'?'✓':state==='lost'?'×':'+'+euro(r.job.prize))
  }
- const showTask=mission&&!mission.own&&!offer&&!focus&&!r.duo?.alt&&!r.hold&&!r.encounter&&
-  (request.hidden||!r.move&&mission.stat!=='jobsWon'||mission.stat==='seconds'||mission.stat==='gentle')
+ // Brief mission reminder in the existing request slot at departure.
+ if(mission&&(!r.move||taskJob!==mission)){
+  taskJob=mission;taskUntil=r.seconds+2.25
+ }
+ const introTask=mission&&r.seconds<taskUntil&&mission.stat!=='jobsWon'&&!resolved&&(!r.move||r.range>70)
+ const showTask=mission&&!mission.own&&!offer&&(!focus||!r.move&&!!coach)&&!r.duo?.alt&&!r.hold&&!r.encounter&&
+  (request.hidden||introTask||mission.stat==='seconds'||mission.stat==='gentle')
  request.classList.toggle('cupGoal',!!cup||!!showTask)
  if(showTask){
   const task=taskStatus(mission,r)
@@ -1666,10 +1671,11 @@ function hud(t,brakeHeld){
  const overtake=r.draftSide||r.passSide;
  $('#left').classList.toggle('passing',overtake===-1&&!coach&&!braking&&!stop);
  $('#rightKey').classList.toggle('passing',overtake===1&&!coach&&!braking&&!stop);
- $('#gas').classList.toggle('hint',!r.move&&!r.hold);
+ const repair=road?.flat&&!r.hold&&!r.encounter&&r.v<5
+ $('#gas').classList.toggle('hint',!r.move&&!r.hold&&!repair&&!chase);
  $('#gas').classList.toggle('kickReady',(r.hump?.ready||r.kick>0&&!r.pulling)&&!r.boost&&!r.hold);
  $('#brake').classList.toggle('loaded',Math.abs(r.corner?.loaded||0)>=.082&&!r.hold);
- $('#brake').classList.toggle('hint',stop||tooFast);
+ $('#brake').classList.toggle('hint',stop||tooFast||!!repair);
  $('#speed').classList.toggle('warn',tooFast||slowing||stop);
  missed=!free&&!approaching&&r.range<41;
  teach(r,stop&&!brakeHeld&&r.v>1.6,curve&&(tooFast||turn.m<=8),turn);

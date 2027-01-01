@@ -122,3 +122,5 @@ body.cinema #panel{background:linear-gradient(#04122bba,transparent 23%,transpar
  #card.epilogue .bill{padding:4px 0}
  #card.epilogue .end button{min-height:44px}
 }
+
+.recipe .primary:disabled{background:#1b4058;color:#afd1e3;box-shadow:none;border:1px solid #ffffff36;cursor:default}
