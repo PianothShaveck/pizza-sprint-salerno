@@ -15,7 +15,7 @@ import {roadSections,markingLimits} from './viabilita.js'
 import {Illuminations} from './luci.js'
 import {Pedestrians} from './passeggio.js'
 import {water,mainland,panoramaPlan,planUV} from './golfo.js'
-import {detailDistrict,beachHut,forecourt,footing,tiledRoof,tree,hillside} from './quartieri.js'
+import {detailDistrict,beachHut,forecourt,footing,tiledRoof,tree,hillside,crown} from './quartieri.js'
 import {terrain} from './suolo.js'
 const tile=128,F=Math.floor,K=(i,j)=>i+j*400;
 // The roof of Auditorium Umberto I is the conservatory terrace.
@@ -76,9 +76,21 @@ function distantWall(){
 }
 const hillHaze=[0x91aaa8,0x93afad,0x96afa4,0xa7bab3],coastHaze=[0xa6c0cb,0xc0d2cf,0xc2cac3,0xd7d5c8];
 const skylineColour=(y,i)=>(y>36?hillHaze:coastHaze)[i%4];
+const oliveFar=[0x47654c,0x658856,0x89a670],leafFar=[0x305b50,0x497a5c,0x6a985f]
 function distantTrees(b,t,Y){
  const ridgeline=b.length||t.i>=-5&&t.i<=-3&&t.j>=-15&&t.j<=-13;
  for(const [x,z,,type,,seed] of t.deco){
+  if(t.grove&&(type===1||type===8||type===17)){
+   const h=Y(x,z),slim=type===8&&seed%2===1,low=type===17
+   const radius=slim?1.56:3.27,y=h+(low?3.25:slim?4.7:5.86)
+   // Root simplified trunks below the decimated terrain. Keep the
+   // crown close to the size and silhouette of its near counterpart.
+   b.tri([x-.25,h-2,z],[x+.25,h-2,z],[x,y,z],0x72594c)
+   b.tri([x,h-2,z-.25],[x,h-2,z+.25],[x,y,z],0x735f50)
+   crown(b,x,y,z,radius,low?2:slim?4.56:3.3,radius,
+    low?oliveFar:leafFar,seed,4,2)
+   continue
+  }
   if(type===1||type===8){
    if(ridgeline&&(Y.raw||Y)(x,z)>80){
     const h=Y(x,z);
@@ -105,11 +117,64 @@ export function nearWay(x,z,roads){
  for(let w of roads){let [d,a]=atLine(x,z,w[4]);if(d-w[1]*.5<best){r=w;best=d-w[1]*.5;angle=a}}
  return [best,angle,r]
 }
+// A belt of sheltered orchards and rough vegetation on the slopes.
+// Only use clear ground. Planting belongs to the cell, never to the
+// current detail level, so the same trees survive a quality change.
+function inPolygon(x,z,p){
+ let inside=false
+ for(let i=0,k=p.length-2;i<p.length;k=i,i+=2){
+  if((p[i+1]>z)!==(p[k+1]>z)&&x<p[i]+(z-p[i+1])*(p[k]-p[i])/(p[k+1]-p[i+1]))inside=!inside
+ }
+ return inside
+}
+function hillsideGroves(t,Y){
+ if(t.i<7||t.i>30||t.j> -4||t.j< -27||t.shadows.length>33||t.plants.length>50)return
+ const x=t.i*tile,z=t.j*tile,r=rng(K(t.i,t.j)*53+91)
+ if(Y(x+64,z+64)<30)return
+ t.grove=true
+ const valley=t.i<15&&t.j< -14
+ function vacant(X,Z,gap=nearWay(X,Z,t.roads)[0]){
+  if(Y(X,Z)<29||gap<5.5)return false
+  if(t.closed.some(a=>atLine(X,Z,a[4])[0]<a[1]*.5+5)||t.paths.some(a=>atLine(X,Z,a[1])[0]<4.5))return false
+  if(t.shadows.some(o=>inPolygon(X,Z,o[2])||atLine(X,Z,o[2])[0]<5))return false
+  if(t.areas.some(([kind,p])=>kind!==1&&inPolygon(X,Z,p))||t.rail.some(a=>inPolygon(X,Z,a.polygon)))return false
+  return !t.plants.some(p=>(X-p[0])**2+(Z-p[1])**2<18)
+ }
+ // Bias the groups toward lines of constant elevation. A few dark
+ // cypresses break the wider, silvery crowns on the valley floor.
+ for(let g=0;g<4;g++){
+  const u=x+18+92*r(),v=z+18+92*r()
+  const a=Math.atan2(Y(u+7,v)-Y(u-7,v),Y(u,v-7)-Y(u,v+7))+(r()-.5)*.51
+  const olive=valley||r()<.36
+  for(let n=-2;n<=2;n++){
+   const X=u+n*7*cos(a)+(r()-.5)*4,Z=v+n*7*sin(a)+(r()-.5)*4
+   if(!vacant(X,Z))continue
+   const type=r()<.2?16:n===-2?8:olive?17:1
+   add(X,Z,type)
+  }
+ }
+ function add(X,Z,type){
+  const item=[X,Z,0,type,1,r()*4e5|0]
+  t.deco.push(item);t.plants.push(item)
+ }
+ const initial=t.plants.length
+ for(let j=0;j<7&&t.plants.length-initial<13;j++)for(let i=0;i<7;i++){
+  const X=x+3+(i+r())*17.4,Z=z+3+(j+r())*17.4
+  const gap=nearWay(X,Z,t.roads)[0]
+  if(gap>25||!vacant(X,Z,gap))continue
+  add(X,Z,r()>.62?8:17)
+  if(r()<.7){
+   const u=X+(r()-.5)*8,v=Z+(r()-.5)*8
+   if(u>x+1&&u<x+127&&v>z+1&&v<z+127&&vacant(u,v))add(u,v,16)
+  }
+ }
+}
 // In the uplands the OSM data contains sparse woodland outlines but
 // few individual trees. Keep new clumps clear of paths and built areas.
 function upland(t,Y){
  if(t.planted)return;
  t.planted=true;
+ hillsideGroves(t,Y);
  if(t.deco.length>21||t.shadows.length>3)return;
  const x=t.i*tile,z=t.j*tile;
  if(Y(x+64,z+64)<89)return;
@@ -936,7 +1001,7 @@ export class City{
     if(q===2||!this.cpu)palm(b,x,y,z,4.35+r()*3.05,r,q===2);
     else{let h=4.35+r()*3.05;b.pole(x,y-.2,z,.2,h,0x966746,.14);b.ball(x,y+h,z,2.4,1.3,2.6,0x419046)}
    }
-   if(type===1||type===8||type===16){
+   if(type===1||type===8||type===16||type===17){
     tree(b,x,y,z,type,seed,q===2,Y.raw||Y);continue
    }
    if(type===3&&x<770&&x>-650&&z>-1090&&z<-430)type=10;

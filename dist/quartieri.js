@@ -32,6 +32,16 @@ export function crown(b,x,y,z,w,h,d,shade,seed,n,profile){
 }
 export function tree(b,x,y,z,type,seed,detail,raw){
  const r=rng(seed);
+ if(type===17){
+  const w=2.26+r()*.62,h=3.14+r()*.62
+  const side=seed%2?1:-1
+  b.pole(x,y-.8,z,.32,3.18,0x765d46,.18,x+side*.36,z,5)
+  b.pole(x+side*.21,y+1.23,z,.18,1.63,0x725947,.07,x-side*.87,z+.36,4)
+  crown(b,x+side*.72,y+h,z,w,1.95,w,olive,seed,6,0)
+  crown(b,x-side*1.1,y+h-.38,z+.5,w*.8,1.43,w*.75,olive,seed+7,5,2)
+  if(detail)crown(b,x-.1,y+h+.6,z-.67,w*.72,1.68,w*.69,olive,seed+13,5,0)
+  return
+ }
  if(type===16){
   const size=.68+.48*r(),tone=seed%2?scrub:olive;
   crown(b,x,y+.3,z,1.42*size,1.22*size,1.42*size,tone,seed,5,2);
@@ -80,9 +90,13 @@ export function hillside(c,x,z,Y){
   const k=i+j*19,h=heights[k];
   const light=heights[k+1]-heights[k-1]+heights[k-19]-heights[k+19];
   const shade=Math.max(-27,min(27,light*2.7+6*sin(h*.325)+4*sin((x+i*8)*.127-(z+j*8)*.08)));
-  image.data[pos++]=132+shade;
-  image.data[pos++]=165+shade;
-  image.data[pos++]=95+shade*.68;
+  // Warm rock on exposed cuts, softer olive green on sheltered slopes.
+  // Use world coordinates so neighbouring cells meet at the same shade.
+  const rock=Math.max(0,min(1,(Math.abs(heights[k+1]-heights[k-1])+Math.abs(heights[k+19]-heights[k-19])-4.7)*.18))
+  const dry=sin((x+i*8)*.063+(z+j*8)*.051)+sin(.27*h+(z+j*8)*.186)
+  image.data[pos++]=121+shade+rock*45+dry*10;
+  image.data[pos++]=156+shade-rock*9+dry*4;
+  image.data[pos++]=90+shade*.68+rock*24+dry*2;
   image.data[pos++]=(h-23)*8
  }
  ctx.putImageData(image,0,0);
