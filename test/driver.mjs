@@ -26,6 +26,8 @@ export class Driver {
   input(r) {
     if(r.hold>0||r.encounter||r.finished)return {}
     if(r.goal!==this.goal)this.start(r)
+    // React to the same crossing warning and repair prompt as the player.
+    if(r.road?.chase?.phase==='aid'||r.road?.flat&&r.range>45)return {brake:true}
     if(r.range<=8)return {brake:true}
     // Project on the nearest segment within the next few metres. Ignore
     // crossings further along this route, even when they are physically close.
@@ -53,6 +55,8 @@ export class Driver {
       if(d>22)break
       speed=Math.min(speed,Math.sqrt(turn.speed**2+19*Math.max(0,d-2.7)))
     }
+    const crossing=r.road?.warning
+    if(crossing?.conflict&&crossing.m<3+r.v*.17+r.v*r.v/(2*r.brakes))return {steer,brake:true}
     if(Math.abs(delta)>1.1)speed=0
     else if(Math.abs(delta)>.57)speed=Math.min(speed,4.2)
     return {steer,gas:r.v<speed,brake:r.v>speed+.55}

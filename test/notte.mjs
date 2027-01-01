@@ -42,7 +42,7 @@ for(const n of [6,7,8,9]){
 // deliberately difficult. Verify that a clean ride can earn all stars.
 {
  const r=new Ride(net,roadField(ground,net)),pilot=new Driver(18.4)
- Object.assign(r,{night:true,intro:false,patrolShift:true,roundIndex:0,random:rng(855),
+ Object.assign(r,{night:true,intro:false,patrolShift:true,roundIndex:0,random:rng(855),streetSeed:0x5ace951a,
   skill:'termico',setup:bikes[0],tune:[3,3,3,3]})
  r.reset(4,false,null,orders)
  for(let tick=0;tick<16000&&!r.finished;tick++){

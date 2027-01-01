@@ -44,7 +44,7 @@ for(let zone=0;zone<zones.length;zone++)for(const alternate of [false,true]){
  assert.deepEqual(order.map(p=>p.i),original)
  if(seen){
   assert.equal(bills[1].extra,0)
-  assert.equal(bills[2].extra,bonusTime(r)>=0?r.duo.current.prize:0)
+  assert.equal(bills[2].extra,bills[2].quality>=50&&bonusTime(r)>=0?r.duo.current.prize:0)
   if(bills[2].extra)paid++
  }
 }

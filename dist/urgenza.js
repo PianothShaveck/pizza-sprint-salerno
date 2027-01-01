@@ -294,6 +294,7 @@ function pose(model,p,ground,t,reduced){
  light(model.right,reduced?.72:.5-.5*wave,alpha)
  if(agent){
   const s=p.side<0?-1:1,dx=-s*.12,dz=2.478
+  agent.root.visible=!p.moving
   agent.root.position.set(dx,ground(x+dx*v-dz*u,z+dx*u+dz*v)-y,dz)
   agent.root.scale.x=s
   agent.root.rotation.y=s*.31
@@ -306,7 +307,7 @@ export class Urgenza{
  constructor(scene){this.scene=scene}
  update(r,t=0,home=false,reduced=false){
   this.show('ambulanza',home||r.finished||r.hold||r.encounter?null:r.ambulanza,r.ground,t,reduced)
-  this.show('patrol',home?null:r.patrol,r.ground,t,reduced)
+  this.show('patrol',home?null:r.road?.chase?.car||r.patrol,r.ground,t,reduced)
  }
  show(id,p,ground,t,reduced){
   if(!p||!Number.isFinite(p.x+p.z+p.dir+(p.alpha??1))||(p.alpha??1)<=0){

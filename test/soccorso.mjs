@@ -11,7 +11,7 @@ function start(zone,seed,flags={}){
  const ride=new Ride(net,ground,(event,data)=>{
   if(event==='sirena'||event==='collect'&&data.kind==='soccorso')log.push({event,data})
  })
- Object.assign(ride,{random:rng(seed),intro:false,roundIndex:0},flags)
+ Object.assign(ride,{random:rng(seed),streetSeed:0x5ace951a,intro:false,roundIndex:0},flags)
  ride.reset(zone,!!flags.free)
  return {ride,log}
 }

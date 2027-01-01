@@ -112,6 +112,16 @@ export function drawMap(canvas,d,r,opt={}){
  const dot=(p,radius,col)=>{
   ctx.beginPath();ctx.arc(p.x,p.z,radius*m,0,7);ctx.lineWidth=3*m;ctx.strokeStyle='#11233b';ctx.stroke();ctx.fillStyle=col;ctx.fill()
  }
+ if(!atlas&&r.road){
+  const patrol=r.road.chase?.car
+  // Keep nearby hazards just outside the rider arrow on the small dial.
+  const alertPoint=p=>{
+   const dx=p.x-r.x,dz=p.z-r.z,scale=mini?Math.max(1,38*m/(Math.hypot(dx,dz)||1)):1
+   return {x:r.x+dx*scale,z:r.z+dz*scale}
+  }
+  if(patrol){const p=alertPoint(patrol);dot(p,mini?15:9,'#fff');dot(p,mini?10:6,'#287eff')}
+  if(r.road.warning?.conflict)dot(alertPoint(r.road.warning),mini?10:6,'#ffb32f')
+ }
  if(!atlas&&r.sideOrder&&!r.sideOrder.missed&&!r.sideOrder.mark.hit&&!r.hold){
   const {fork,mark,edges}=r.sideOrder
   ctx.save()

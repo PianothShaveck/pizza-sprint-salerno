@@ -97,12 +97,13 @@ assert.equal(ride.waypoint,null)
 Math.random=rng(584)
 ride.reset(1)
 const {initial,goal:customer,limit}=ride
-const pier=places.find(p=>p.id==='embarcadero'),driver=new Driver()
+const pier=places.find(p=>p.id==='embarcadero'),driver=new Driver(18.5)
 assert(!ride.route.some(e=>e.b===pier.node))
 ride.via(pier.node)
 assert(ride.left>initial+400)
 assert.equal(ride.limit,limit)
-for(let k=0;k<30*limit&&!ride.done&&!ride.finished;k++){
+// The crossing clock keeps running while the delivery clock is frozen.
+for(let k=0;k<30*(limit+ride.signalWait)&&!ride.done&&!ride.finished;k++){
  if(ride.encounter)ride.resolveParking(true)
  ride.step(1/30,driver.input(ride))
  const p=discover(places,ride,found)

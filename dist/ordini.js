@@ -1,5 +1,6 @@
 // All amounts are cents. A request changes the optional tip, never the
 // delivery radius, legal routes or the time available for the delivery.
+import {riskAtDoor} from './strada.js'
 import {coolingScale} from './specialita.js'
 import {bonusTime} from './doppia.js'
 import {cooling,walkingTime} from './tempi.js'
@@ -217,5 +218,5 @@ export function parking(r){
  const wait=report?3:walkingTime(metres);
  const pay=receipt(r,fee)
  const attendant=((r.zone|0)+(r.roundIndex|0))%3
- return {age:0,attendant,line:attendantLine(r,attendant,report,metres),fee:pay?.fee??fee,wait,pay,walk:receipt(r,0,wait),report}
+ return {age:0,risk:riskAtDoor(r),attendant,line:attendantLine(r,attendant,report,metres),fee:pay?.fee??fee,wait,pay,walk:receipt(r,0,wait),report}
 }

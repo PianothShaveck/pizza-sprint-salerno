@@ -1,3 +1,4 @@
+import {streetRules,streetStep,hardHole,pump,heldByPatrol,damageWheel,pedestrianLimit} from './strada.js'
 import {partialBoost,coast,bankBoost} from './centraline.js'
 import {humpSite,approachHump,rollHump} from './dossi.js'
 import {sideOrder,collectSideOrder} from './bivi.js'
@@ -188,7 +189,9 @@ export class Ride{
   this.takenCorners=new Set;this.paidLights=new Set;this.light=null;this.vehicleId=0;
   this.duo=null;this.wrong=false;this.stops=order?.slice()||zones[id].slice(1).map(p=>this.net.near(p));
   this.jobsWon=0;this.assigned=[];
+  this.timeTrial=false;
   this.roundIndex=id===0&&this.intro!==false?0:max(0,this.roundIndex|0);
+  this.road=streetRules(this);
   const lots=this.stops.slice(1).map(p=>p.parking);
   const first=id===0?0:lots.indexOf(min(...lots));
   this.table=!!(this.tableOrder&&!free&&!this.daily&&!this.bundle&&!this.cup&&!this.exam&&!this.night&&this.intro===false)
@@ -197,7 +200,7 @@ export class Ride{
   let p=origin||this.stops[0];this.begin(p)
   resetSoccorso(this,!!this.cup||!!this.noSirens)
  }
- get maxSpeed(){return 21+this.tune[0]*1.65+(this.setup?.speed??0)}
+ get maxSpeed(){return this.road?.flat?11:21+this.tune[0]*1.65+(this.setup?.speed??0)}
  get brakes(){return (14.8+this.tune[1]*2.15+(this.setup?.brake??0))*(this.wet?.88:1)}
  // Integrate braking plus quadratic drag along the current grade.
  // This is a forecast at the present heading, not an automatic stop.
@@ -290,7 +293,7 @@ export class Ride{
   return true
  }
  teleport(pin){
-  if(!this.free||!validPin(this.net,pin))return false;
+  if(!this.free||this.road?.chase||!validPin(this.net,pin))return false;
   const {odometer,seconds,charge,signalWait,paidLights,crashes}=this;
   this.reset(this.zone,true,pin);
   // Keep the real distance and world clock. Cancel ongoing manoeuvres,
@@ -299,7 +302,7 @@ export class Ride{
   return true
  }
  setTourPin(pin){
-  if(!this.free||!validPin(this.net,pin))return false;
+  if(!this.free||this.road?.chase||!validPin(this.net,pin))return false;
   const p=tourWaypoint(this.net,pin);
   if(dist(this,p)<14)return false;
   this.routeEdge=null;this.waypoint=p;this.trail=[];
@@ -551,6 +554,7 @@ export class Ride{
  }
  impact(value,kind){
   if(this.cool>0)return;
+  if(kind==='buca')hardHole(this);
   const before=this.quality
   const graze=kind==='bump'&&value<=7;
   if(kind==='buca'||kind==='curb'||graze)this.minorHits++
@@ -581,7 +585,7 @@ export class Ride{
   return !this.events.some(q=>!cash(q.kind)&&near(q))&&!this.cars.some(near)
  }
  get turboReady(){
-  return (this.charge>=.99||partialBoost(this)||this.hasSpare)&&!this.boost&&!this.hold&&!this.encounter&&!this.finished
+  return !this.road?.flat&&(!this.road?.chase||this.road.chase.phase==='run')&&(this.charge>=.99||partialBoost(this)||this.hasSpare)&&!this.boost&&!this.hold&&!this.encounter&&!this.finished
  }
  turbo(){
   if(!this.turboReady)return false;
@@ -1102,7 +1106,7 @@ export class Ride{
   }
   for(let c of this.cars){
    const {e,width,length}=c,w=width+.34,l=length+.86;
-   let speed=c.allowed,signal=0;
+   let speed=pedestrianLimit(this.timeTrial?null:this.road,c,c.allowed),signal=0;
    if(c.bend){
     const d=c.bendAt-c.s,limit=clamp((c.type==='scooter'?7:5.7)/abs(c.bend),3.1,10);
     speed=min(speed,Math.sqrt(limit*limit+9*max(0,d-1.6)));
@@ -1209,7 +1213,7 @@ export class Ride{
  }
  step(dt,{gas=false,brake=false,steer=0}={}){
   this.draft=this.draftGap=this.draftSide=0;this.draftCar=null;
-  if(this.finished)return;
+  if(this.finished||heldByPatrol(this,dt))return;
   if(this.encounter){
    const q=this.encounter;q.age+=dt;
    if(q.called!=null&&(q.called+=dt)>=1.9)this.resolveParking(false);
@@ -1221,6 +1225,7 @@ export class Ride{
     this.bill=null;this.begin(this.goal);this.emit('next')}
    return
   }
+  pump(this,dt,gas,brake);
   if(gas)this.move=true;
   const wait=this.move?waitAtRed(this,dt,gas):0,elapsed=dt-wait;
   this.cool=max(0,this.cool-elapsed);this.stun=max(0,this.stun-elapsed);
@@ -1229,13 +1234,14 @@ export class Ride{
    this.chainTime=max(0,this.chainTime-elapsed);
    if(!this.chainTime)this.chain=0;
    this.time-=elapsed;this.seconds+=elapsed;
-   if(this.time<=0){this.finished=true;this.emit('timeout');return}
+   if(this.time<=0&&!this.road?.chase){this.finished=true;this.emit('timeout');return}
   }
   if(brake){this.boost=0;if(!wait)this.kick=0}
   this.kick=max(0,this.kick-elapsed);
-  this.pulling=!!(gas&&!brake&&this.kick&&!this.boost);
+  this.pulling=!!(!this.road?.flat&&gas&&!brake&&this.kick&&!this.boost);
   this.boost=max(0,this.boost-dt);this.charge=min(1,this.charge+dt*this.v/460);
   let accel=brake?-this.brakes:this.boost?17:gas?(9.8+this.tune[0]*.85)*(this.setup?.launch??1)-this.v*.24:-3.9;
+  if(this.road?.flat&&accel>0)accel*=.6;
   if(this.pulling)accel+=7.8;
   let top=this.maxSpeed+(this.boost?7:this.pulling?2.45:0);
   if(this.v>top)accel=min(accel,-6.8);
@@ -1249,7 +1255,7 @@ export class Ride{
   // Match a stopped queue before integrating: otherwise repeated
   // taps of gas creep through the bumper one physics step at a time.
   for(const c of this.cars)if(c.restartLimit!=null)this.v=min(this.v,c.restartLimit);
-  const metres=this.odometer
+  const metres=this.odometer,lastX=this.x,lastZ=this.z
   this.drive(dt,steer,brake,!brake&&(gas||this.boost>0),priorSpeed);
   if(this.chip===2)coast(this,this.odometer-metres,gas,brake)
   if(this.maxi&&this.move)strain(this,dt);
@@ -1258,8 +1264,9 @@ export class Ride{
   this.against=this.wrong?this.against+(this.v>1?dt:0):0;
   this.blockedCredits=this.against>=2-1e-8;
   if(this.blockedCredits){this.chain=this.chainTime=0;this.corner=null}
-  if(this.move){this.traffic(dt,brake,gas);rideLine(this);soccorso(this,dt,brake)}
-  if(this.time<=0){this.finished=true;this.emit('timeout');return}
+  if(this.move){streetStep(this,lastX,lastZ,dt,brake);this.traffic(dt,brake,gas);rideLine(this);soccorso(this,dt,brake)}
+  if(this.time<=0&&!this.road?.chase){this.finished=true;this.emit('timeout');return}
+  if(this.road?.chase){this.park=0;return}
   if(this.move&&this.sideOrder)collectSideOrder(this);
   const j=this.job;
   if(j?.kind==='turbo'&&j.progress<j.target){
@@ -1299,13 +1306,15 @@ export class Ride{
   if(this.encounter.called!=null&&this.encounter.called<1.9)return false;
   const choice=pay?this.encounter.pay:this.encounter.walk;
   if(!choice)return false;
+  const risk=this.encounter.risk;
   this.encounter=null;
-  return this.deliver(choice.fee,choice.delay)
+  return this.deliver(choice.fee,choice.delay,!pay&&risk&&this.road.roll()*100<risk)
  }
- deliver(fee=0,delay=0){
+ deliver(fee=0,delay=0,tampered=false){
   if(this.hold>0||this.done>=3||this.finished||this.encounter)return false;
   const bill=receipt(this,fee,delay);
   if(!bill)return false;
+  if(tampered&&damageWheel(this,'sosta'))bill.flat=true;
   this.time-=delay;this.seconds+=delay;
   if(this.done===this.meet&&inBay(this))bill.freeParking=true;
   if(this.patrolShift&&delay)bill.reported=true;

@@ -780,3 +780,18 @@ h1{font:1.95rem/1.15 Race;letter-spacing:-.025em;margin:0}p{margin:8px 0 12px;li
  .mapcard .switches button{font-size:.82rem}
  #list .rack{gap:6px;padding-inline:8px;font-size:.88rem}
 }
+
+/* The boost gauge doubles as pump progress while the tyre is flat. */
+#power.flat{background:conic-gradient(#63ffdd var(--p),#eb8563 var(--p));box-shadow:none}
+#power.flat:before{background:#1b293e}
+#power.flat svg{display:none}
+#power.flat:after{content:'';position:absolute;inset:23% 24% 26%;border:4px solid #ffc689;border-bottom-width:6px;border-radius:50% 50% 28% 28%}
+#hud.incident :is(#albumMeter,#voice,[data-act=cam]){display:none}
+#hud.incident #radar{opacity:1}
+#brake.aid{outline:3px solid white;outline-offset:3px}
+#hud.pursuit:after{content:'';position:absolute;inset:0;pointer-events:none;box-shadow:inset 18px 0 28px -17px #007afa,inset -18px 0 28px -17px #ff392f}
+.custody{margin:8px auto 16px;max-width:310px;height:110px;border:6px solid #29405a;border-radius:65px 65px 8px 8px;overflow:hidden;position:relative;background:radial-gradient(circle at 65% 56%,#ffe8ae 0 13%,transparent 13.5%),linear-gradient(#705283,#ff866b 50%,#ffc587 75%,#49738d 75%,#234563)}
+.custody i,.custody:before,.custody:after{content:'';position:absolute;inset:0}
+.custody:before{background:#3e4666;clip-path:polygon(0 41%,14% 52%,17% 48%,26% 62%,32% 58%,42% 71%,60% 75%,0 75%)}
+.custody i{background:#182f4b;clip-path:polygon(0 72%,14% 72%,14% 55%,17% 45%,20% 55%,20% 68%,24% 68%,24% 63%,34% 64%,34% 74%,46% 75%,46% 78%,82% 84%,82% 71%,100% 59%,100% 100%,0 100%)}
+.custody:after{background:repeating-linear-gradient(90deg,transparent 0 13%,#0d2136 13% 15%)}
