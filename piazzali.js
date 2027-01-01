@@ -17,6 +17,11 @@ function apron(x,z,a,left,right,width,occupancy=4){
 }
 export function forecourts(land,inside,clear,add){
  const bays=[
+  // Two small off-street rows in the setbacks of the school and the
+  // facing block. These are scenic parking bays, not public parking data.
+  apron(...smPoint(28,0),smaldone,5,16.3,84,4),
+  apron(...smPoint(74,0),smaldone,-31,-19.2,45,4),
+  apron(...smPoint(134,0),smaldone,-31,-19.2,42,4),
   apron(4906.4,2667.7,.788,31,56,222,2),
   apron(5068,2485,.746,8,35,111),
   apron(4909,2629,-.791,-34,-8,173)
@@ -43,6 +48,84 @@ export function forecourts(land,inside,clear,add){
    }
   }
   add({p,slots,apron:!!angle})
+ }
+}
+
+// Local metres along the east carriageway, from Via Mauri towards Via
+// Limongelli. The opposite carriageway converges, so the median tapers.
+const smaldone=Math.atan2(-154.5,132.5)
+const median=u=>-6.12+Math.max(0,u-57)*.014
+const smPoint=(u,v)=>[3429.7+cos(smaldone)*u-sin(smaldone)*v,1031.8+sin(smaldone)*u+cos(smaldone)*v]
+
+export function schoolGround(c,x,z,width){
+ if(x+width<3330||x>3590||z+width<844||z>1135)return
+ c.save()
+ c.translate(3429.7,1031.8);c.rotate(smaldone)
+ c.fillStyle='#b8b2a1';c.fillRect(73,-49,106,32)
+ c.fillStyle='#89a764'
+ for(const [u,v,w,h] of [[77,-33,37,8],[138,-34,33,8],[176,-59,18,42],[113,5,40,18],[17,5,34,8],[66,5,31,9],[-82,-18,63,12],[-82,6,25,11]]){
+  c.fillRect(u,v,w,h)
+  c.fillStyle='#587e45';c.fillRect(u,v,w,.85)
+  c.fillStyle='#89a764'
+ }
+ c.fillStyle='#dfcebc';c.fillRect(120,-42,12,30)
+ c.fillStyle='#b5aa9a';c.fillRect(121,-40,1.3,24);c.fillRect(130,-40,1.3,24)
+ c.restore()
+}
+
+export function schoolMedian(c,x,z,width){
+ if(x+width<3412||x>3568||z+width<867||z>1038)return
+ c.save()
+ c.translate(3429.7,1031.8);c.rotate(smaldone)
+ c.lineCap='round'
+ for(const [lo,hi] of [[7,45],[55,95],[99,149],[155,193]]){
+  c.beginPath()
+  for(let u=lo;u<=hi;u+=2)c.lineTo(u,median(u))
+  const span=-2*median(hi)-6.45
+  for(const [k,col] of [[.62,'#756e5b'],[.46,'#f1e0bb'],[0,'#72984d']]){
+   c.strokeStyle=col;c.lineWidth=span+k;c.stroke()
+  }
+ }
+ c.restore()
+}
+
+export function schoolFrontage(place){
+ // Keep breaks for crossings, school gates, the two side roads and
+ // driveways. No objects are added to the navigable road geometry.
+ const put=(u,v,t,a=smaldone)=>place(...smPoint(u,v),a,t)
+ for(let i=0;i<13;i++){
+  const u=[12,25,39,61,75,89,105,117,131,144,161,175,187][i]
+  put(u,median(u),i%4===0?8:1)
+  if(i<10&&i!==2)put(u+4,median(u+4),6)
+ }
+ for(const [u,v] of [[18,6],[66,4.55],[102,4.55],[118,12],[144,9],[177,7],[188,9],[76,-32],[108,-32],[141,-32],[171,-32],[185,-29],[188,-45],[36,-22],[13,-24],[-20,-13],[-33,-12],[-48,-13],[-75,-10]]){
+  put(u,v,u%3?1:8)
+ }
+ for(const u of [81,88,95,102,109,116,137,144,151,158,165,172])put(u,-17,21)
+ for(const u of [118,134])put(u,-17,22)
+ for(const u of [121,129])put(u,-21,4,smaldone+PI*.5)
+ for(const u of [111,114,142,146,181])put(u,-14.5,5)
+}
+
+export function schoolFence(b,Y,x,z,a,gate,detail){
+ const pt=u=>[x+cos(a)*u,z+sin(a)*u]
+ if(gate){
+  const y=Y(x,z)
+  b.box(x,y-.22,z,.79,2.52,.72,0xc38963,a)
+  b.box(x,y+2.3,z,.9,.13,.82,0xeee0ca,a)
+  b.box(x,y+2.43,z,.29,.26,.29,0xffedb5,a)
+  return
+ }
+ for(const u of [-1.75,1.75]){
+  const [X,Z]=pt(u),h=Y(X,Z)
+  b.box(X,h-.42,Z,3.52,1.02,.37,0xcc9468,a)
+  b.box(X,h+.6,Z,3.55,.105,.46,0xffe6c6,a)
+  b.box(X,h+1.63,Z,3.56,.087,.11,0x274551,a)
+  const n=detail?10:4
+  for(let i=0;i<n;i++){
+   const [U,V]=pt(u+3.5*(i/n-.5))
+   b.box(U,h+.68,V,.067,.98,.08,0x345462,a)
+  }
  }
 }
 

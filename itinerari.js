@@ -1,4 +1,5 @@
 import {dist,rng,zones} from './corsa.js'
+import {atBuilding} from './sosta.js'
 
 // Search outwards on directed OSM links. Never call net.plan here: the
 // player can inspect another order while the current GPS is in use.
@@ -49,7 +50,7 @@ function district(net,zone,rotate){
   const path=paths(anchors[i-1],760).get(anchors[i])
   for(const e of links(path))familiar.add(e)
  }
- return list[slot]={anchors,familiar}
+ return list[slot]={anchors,familiar,buildings:rotate?net.buildings:null}
 }
 
 const unsuitable=/^(?:rot(?:onda|atoria)|ponte|sottopasso|galleria|svincolo|rampa)\b/i
@@ -101,7 +102,10 @@ function orders(origin,random,index=0,area,previous){
     -narrow*.5-Math.max(0,turns-1)*(easy?50:20)
     -(edge.l<12?24:0)-(!edge.r[0]||unsuitable.test(edge.r[0])?155:0)+(turns?20:0)
     -(leg===2&&!bends&&!turns?130:0)
-   choices.push({score,node,cost:path.cost,turns})
+   // Prefer a doorstep on district replays. Do not change daily routes,
+   // timed ghosts or the authored campaign, or exclude open-air stops.
+   const courtyard=area?.buildings&&atBuilding(area.buildings,node)
+   choices.push({score:score+(courtyard?112:0),node,cost:path.cost,turns})
   }
   choices.sort((a,b)=>b.score-a.score)
   const tried=[]

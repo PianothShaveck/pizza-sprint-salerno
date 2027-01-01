@@ -29,7 +29,7 @@ export const INCONTRI=[
  ['bandiere',4894.38,2633.34,.789,'La trasferta in famiglia','Viale Antonio Bandiera',
   'Nonno, la bandiera la porto io!','E io tengo il ritmo!'],
  ['curva',5224.13,2709.07,-1.17,'I granata della curva','Stadio Arechi',
-  'Sciarpe in alto, forza Salerno!','Fateci sentire fino a Pastena!'],
+  'Sciarpe in alto, forza granata!','Fateci sentire fino a Pastena!'],
  ['gelati',1429.52,-1664.01,-2.056,'Il carretto dei gelati','Via Irno',
   'Nocciola o cioccolato?','Tutti e due, è il mio onomastico!'],
  ['panorama',2697,-1391.5,3.08,'Gli amici del sentiero','Casa Manzo',
@@ -95,7 +95,7 @@ const storie={
  caffe:[
   ['Eccoti! Stavolta il terzo è per te.','Senza zucchero, giusto?'],
   ['Chi ci dà una scorzetta per il caffè?','Carmela, al banco di Via Piave.'],
-  ['Hai visto la pittrice del Sedile?','Ci ha dipinte col caffè. Letteralmente!'],
+  ['Hai visto la pittrice in giro?','Ci ha dipinte col caffè. Letteralmente!'],
   ['Tieni la tazzina sotto il tendone.','Altrimenti diventa un americano.'],
   ['Un decaffeinato, domani si parte.','Sono le tazzine che tremano o sono io?']
  ],
@@ -163,7 +163,7 @@ const storie={
   ['Nonno, da qui si vede già lo stadio!','Io lo sento da quando siamo partiti.']
  ],
  curva:[
-  ['Ti riconosco dal rombo, forza Salerno!','Rifallo, che partiamo col tamburo.'],
+  ['Ti riconosco dal rombo, forza granata!','Rifallo, che partiamo col tamburo.'],
   ['Chi tiene il conto delle vittorie?','I nonni a scopa davanti alla Villa.'],
   ['Torna sotto la sciarpa per la foto!','L’altra volta si vedeva solo il casco.'],
   ['La sciarpa pesa il doppio!','Allora tienila su anche per me.'],

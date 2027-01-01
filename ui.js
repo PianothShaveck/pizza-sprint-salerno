@@ -54,6 +54,29 @@ export function icon(name){
 }
 export function prepIcons(){document.querySelectorAll('[data-i]').forEach(n=>n.innerHTML=icon(n.dataset.i))}
 export const euro=n=>(n/100).toFixed(2).replace('.',',')+' €',metric=n=>n<1000?Math.ceil(n)+' m':(n/1000).toFixed(1).replace('.',',')+' km';
+// Keep the anchor at the actual start, even when a new shift changes it.
+// Place the number at the closest readable position on land. Units here
+// are canvas pixels (the chapter map renders at 2x CSS resolution).
+export function districtLabels(starts,w,h,land){
+ const placed=[]
+ for(const p of starts){
+  let best,cost=Infinity
+  for(let radius=0;radius<=132;radius+=6){
+   for(let i=0;i<(radius?16:1);i++){
+    const a=i*Math.PI/8,x=p.x+radius*Math.sin(a),z=p.z-radius*Math.cos(a)
+    if(x<24||z<24||x>w-24||z>h-24)continue
+    const gap=placed.reduce((g,q)=>Math.min(g,Math.hypot(x-q.x,z-q.z)),Infinity)
+    const value=radius+Math.max(0,51-gap)*7
+    if(value>=cost||!land(x,z))continue
+    const edges=Number(!land(x+14,z))+Number(!land(x-14,z))+Number(!land(x,z+14))+Number(!land(x,z-14))
+    if(value+edges*11<cost){best={x,z};cost=value+edges*11}
+   }
+   if(cost<=radius)break
+  }
+  placed.push(best||p)
+ }
+ return placed
+}
 export function drawMap(canvas,d,r,opt={}){
  let mini=!!opt.mini,atlas=!!opt.atlas,ctx=canvas.getContext('2d');
  let w=canvas.width,h=canvas.height,scale=mini?1.12:atlas?Math.min(w/8100,h/8900):Math.min(w,h)/Math.max(800,Math.min(4000,r.left*1.32));
@@ -62,6 +85,10 @@ export function drawMap(canvas,d,r,opt={}){
  if(atlas&&opt.full){x=3726.5;z=-703;scale=Math.min(w/12400,h/11800)}else if(atlas){x=2120;z=-250;scale=Math.min(w/7400,h/7200)}
  if(atlas&&opt.view){
   ({x,z,scale}=opt.view);canvas.view={x,z,scale}
+ }else if(atlas&&!opt.full&&opt.points?.length){
+  const xs=opt.points.map(p=>p.x),zs=opt.points.map(p=>p.z)
+  x=(Math.min(...xs)+Math.max(...xs))/2;z=(Math.min(...zs)+Math.max(...zs))/2
+  scale=Math.min(Math.max(1,w-116)/(Math.max(...xs)-Math.min(...xs)||1),Math.max(1,h-110)/(Math.max(...zs)-Math.min(...zs)||1))
  }
  if(!mini&&!atlas){
   let x0=r.x,x1=r.x,z0=r.z,z1=r.z;
@@ -170,19 +197,23 @@ export function drawMap(canvas,d,r,opt={}){
  if(!mini&&(!atlas||opt.tour))labelMap(ctx,d,r,x,z,w,h,m,opt);
  if(atlas){
   const pins=opt.points;
+  if(!opt.full&&pins.length){
+   const starts=pins.map(p=>({x:w/2+(p.x-x)/m,z:h/2+(p.z-z)/m}))
+   const land=(u,v)=>ctx.isPointInPath(d.outline,u,v)&&!ctx.isPointInPath(d.sea,u,v)
+   canvas.hits=districtLabels(starts,w,h,land).map(p=>({x:x+(p.x-w/2)*m,z:z+(p.z-h/2)*m}))
+  }
   pins.forEach((p,i)=>{
    if(opt.full)return;
    let current=opt.id===i;
-   let sx=p.x,sz=p.z;
-   if(i===1){sx-=m*33;sz-=m*14}
-   if(i===0){sx-=m*8;sz+=m*25}
-   if(i===2){sx+=m*10;sz+=m*34}
-   if(i===6){sx+=m*14;sz-=m*25}
-   if(!canvas.hits)canvas.hits=[];canvas.hits[i]={x:sx,z:sz};
-   ctx.beginPath();ctx.moveTo(p.x,p.z);ctx.lineTo(sx,sz);ctx.strokeStyle='#fffd';ctx.lineWidth=2*m;ctx.stroke();p=canvas.hits[i];
-   ctx.beginPath();ctx.arc(p.x,p.z,m*(current?21:15),0,7);
+   const label=canvas.hits[i]
+   if(Math.hypot(p.x-label.x,p.z-label.z)>22*m){
+    ctx.beginPath();ctx.moveTo(p.x,p.z);ctx.lineTo(label.x,label.z);ctx.strokeStyle='#fffd';ctx.lineWidth=3*m;ctx.stroke()
+    dot(p,4,'#fff')
+   }
+   p=label
+   ctx.beginPath();ctx.arc(p.x,p.z,m*(current?23:19),0,7);
    ctx.fillStyle=current?'#ffcd3c':'#f6ebe2';ctx.fill();ctx.strokeStyle='#112641';ctx.lineWidth=4*m;ctx.stroke();
-   ctx.font=(m*(current?28:21))+'px Bar';ctx.fillStyle='#16253d';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(i+1),p.x,p.z)
+   ctx.font=(m*(current?31:26))+'px Bar';ctx.fillStyle='#16253d';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(i+1),p.x,p.z)
   });
   if(opt.places){
    ctx.fillStyle='#ffcb56';ctx.lineWidth=1.5*m;

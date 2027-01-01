@@ -262,18 +262,24 @@ export function ospite(){
  attr.setUsage(T.DynamicDrawUsage)
  mouth.geometry.attributes.normal.setUsage(T.DynamicDrawUsage)
  let lastBend,lastTalk
- client.userData.animate=(time,receive=0,quality=100,speaking=false)=>{
+ client.userData.animate=(time,receive=0,quality=100,speaking=false,ride=null)=>{
   move(time,receive,quality)
   const waiting=1-ease(receive/.36),reaction=ease((receive-.48)/.46)
-  const nod=sin(PI*reaction),happy=quality>=75
+  const nod=sin(PI*reaction),happy=quality>=85
   const glance=(1-waiting)*(1-ease((receive-.42)/.25))
-  const accent=speaking?sin(6*time):0
-  head.rotation.x=.047*waiting+.155*glance+(happy?.27*nod-.046*reaction:.166*reaction)+.037*accent
-  head.rotation.y=(.201+.096*sin(1.7*time))*waiting+(happy?.055*reaction:.22*sin(2*PI*reaction))
-  head.rotation.z=happy?.058*nod:-.115*reaction
+  // Look down at the box, pause, then look straight back at the rider.
+  // The retort gets a single raised brow, not a looping head bob.
+  const cue=speaking&&ride?.guestCue,age=cue?cue.start-ride.hold:0
+  const beat=cue?ease(age/.26)*ease((cue.duration-age)/.3):0
+  const glanceDown=cue&&!cue.reply?sin(PI*ease(age/.94)):0
+  const dry=cue?.reply?beat:0
+  const accent=speaking?sin(6*time)*(.32+.68*beat):0
+  head.rotation.x=.047*waiting+.155*glance+(happy?.27*nod-.046*reaction:.166*reaction)+.037*accent+.26*glanceDown-.06*dry
+  head.rotation.y=(.201+.096*sin(1.7*time))*waiting*(1-.82*beat)+(happy?.055*reaction:.22*sin(2*PI*reaction))
+  head.rotation.z=(happy?.058*nod:-.115*reaction)-.092*dry
   gaze.position.set(-.005*waiting,.177-.004*glance,0)
-  brow.position.y=.211+(happy?.011:-.008)*reaction+.006*glance
-  brow.rotation.z=.074*accent+(happy?0:.077*reaction)
+  brow.position.y=.211+(happy?.011:-.008)*reaction+.006*glance+.009*dry
+  brow.rotation.z=.074*accent+(happy?0:.077*reaction)+.103*dry
   mouth.position.set(0,.058,0);mouth.scale.set(1,1,1)
   const bend=-.008+(happy?.018:-.009)*reaction
   const talk=speaking?.019*Math.max(0,.32+.62*sin(time*24)*cos(time*7)):0

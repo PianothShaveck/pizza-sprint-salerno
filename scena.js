@@ -1,4 +1,5 @@
 import {serviceCounter} from './forno.js'
+import {atBuilding} from './sosta.js'
 import {ospite} from './ospite.js'
 import {Urgenza} from './urgenza.js'
 import {Imprevisti} from './imprevisti.js'
@@ -14,12 +15,22 @@ import {Rain} from './pioggia.js'
 import {Signals} from './incroci.js'
 import {Gulls} from './golfo.js'
 const palette=[0xf1dfbc,0xc34037,0x3569ab,0xcbd6da,0x20465f,0xe89e33,0x7bb8ab];
-function target(){
+function targetTexture(outside=false){
  let c=tela(192);c.fillStyle='#ff4737';c.strokeStyle='#fffbeb';c.lineWidth=7;
  c.beginPath();c.arc(96,71,63,2.52,6.91);c.lineTo(96,182);c.closePath();c.fill();c.stroke();
  c.fillStyle='#fff7d9';c.beginPath();c.arc(96,71,42,0,Math.PI*2);c.fill();
- c.fillStyle='#a03625';c.beginPath();c.moveTo(65,71);c.lineTo(96,44);c.lineTo(127,71);c.lineTo(119,71);c.lineTo(119,94);c.lineTo(104,94);c.lineTo(104,74);c.lineTo(88,74);c.lineTo(88,94);c.lineTo(73,94);c.lineTo(73,71);c.fill();
- let m=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:texture(c),alphaTest:.47,side:T.DoubleSide,depthTest:false,depthWrite:false,fog:false}));
+ c.fillStyle='#a03625';c.beginPath();
+ if(outside){
+  c.arc(96,55,14,0,PI*2);c.fill();c.beginPath()
+  c.moveTo(68,96);c.bezierCurveTo(68,63,124,63,124,96);c.closePath()
+ }else{
+  c.moveTo(65,71);c.lineTo(96,44);c.lineTo(127,71);c.lineTo(119,71);c.lineTo(119,94);c.lineTo(104,94);c.lineTo(104,74);c.lineTo(88,74);c.lineTo(88,94);c.lineTo(73,94);c.lineTo(73,71)
+ }
+ c.fill();
+ return texture(c)
+}
+function target(){
+ let m=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:targetTexture(),alphaTest:.47,side:T.DoubleSide,depthTest:false,depthWrite:false,fog:false}));
  m.renderOrder=50;return m
 }
 import {Incontri} from './incontri.js'
@@ -44,8 +55,8 @@ export class Stage{
   this.city=new City(scene,map,Y,this.cpu,r.net.lights);this.city.update(r,true);
   this.incontri=new Incontri(this.city);
   this.bike=creaScooter();scene.add(this.bike);
-  this.carCache=new Map;this.cars=new Map;this.obstacles=new Imprevisti(scene,Y,this.cpu);
-  this.sign=target();scene.add(this.sign);
+  this.carCache=new Map;this.cars=new Map;this.obstacles=new Imprevisti(scene,Y,this.cpu,this.city);
+  this.sign=target();this.house=this.sign.material.map;scene.add(this.sign);
   this.customers=[];
   this.men=[creaParcheggiatore()];this.man=this.men[0];scene.add(this.man);
   let pack=new Batch();
@@ -279,7 +290,9 @@ export class Stage{
    if(!this.customers[role]){this.customers[role]=guest?ospite():customer(variant,role===variant);this.scene.add(this.customers[role])}
    const client=this.client=this.customers[role];client.visible=true;
    const receive=this.pizza.visible?clamp(1-r.hold/HANDOFF,0,1):0;
-   client.userData.animate(t,receive,r.bill?.quality??100,guest&&r.hold>HANDOFF&&!this.effects.reduced);
+   const cue=guest&&r.hold>HANDOFF&&!this.effects.reduced&&r.guestCue
+   const elapsed=cue?cue.start-r.hold:0
+   client.userData.animate(t,receive,r.bill?.quality??100,!!cue&&elapsed<cue.duration,this.pizza.visible?r:null);
    if(this.pizza.visible){
     const approach=(1-clamp(receive*2.25,0,1))**2;
     actor(client,approach,.041*sin(approach*PI*2));
@@ -291,9 +304,9 @@ export class Stage{
      friend.visible=true
      friend.position.set(mark.x,mark.y,mark.z)
      friend.rotation.y=mark.yaw
-     friend.userData.animate(t+.46,0,r.bill.quality)
+     friend.userData.animate(t+.46,0,r.bill.quality,false,r)
     }
-    handoff(cam,client,this.pizza,this.hands,receive,landscape,mark?.side)
+    handoff(cam,client,this.pizza,this.hands,receive,landscape,mark?.side,this.effects.reduced)
    }else{
     const e=r.route[r.route.length-1],s=e.w*.5+.67;
     const cx=g.x-e.dz*s-e.dx*2.2,cz=g.z+e.dx*s-e.dz*2.2;
@@ -301,6 +314,7 @@ export class Stage{
    }
   }
   if(this.sign.visible){
+   this.sign.material.map=atBuilding(r.net.buildings,g)?this.house:(this.personPin??=targetTexture(true))
    let sz=max(1.5,r.range*.086);
    this.sign.position.set(g.x,Y(g.x,g.z)+1.87+sz*.6+sin(t*3)*.17,g.z);
    this.sign.quaternion.copy(cam.quaternion);this.sign.scale.setScalar(sz);

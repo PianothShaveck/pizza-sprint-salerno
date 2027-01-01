@@ -93,7 +93,7 @@ export function earnStars(cfg,id,ride){
 }
 const int=(n,cap=1e9)=>Number.isSafeInteger(n)&&n>=0?Math.min(n,cap):0;
 export function restore(raw){
- const cfg={epoch:0,story:readStory(),sound:true,music:true,oneHand:false,leftHand:false,bigKeys:false,dusk:false,rain:false,assist:true,far:false,stars:{},best:{},wins:{},played:false,
+ const cfg={epoch:0,lastGuest:0,story:readStory(),sound:true,music:true,oneHand:false,leftHand:false,bigKeys:false,dusk:false,rain:false,assist:true,far:false,stars:{},best:{},wins:{},played:false,
   mastery:{},kits:{},styles:readStyles(),flats:0,patrolled:0,entries:0,crowns:0,cupTimes:{},livery:false,
   chips:0,chip:0,times:Array(28).fill(0),pro:[0,0,0,0],bank:0,tune:[0,0,0,0],guide:true,tourTraffic:true,tourPeople:true,tourGuide:true,ghost:true,school:0,found:{},foto:{},visits:{},bike:0,deliveries:0,bestChain:0,perfect:0,requests:0};
  let old;
@@ -104,6 +104,7 @@ export function restore(raw){
   if(typeof cfg[key]==='number')cfg[key]=int(old[key])
  }
  cfg.story=readStory(old.story);
+ cfg.lastGuest=Math.min(cfg.lastGuest,cfg.deliveries);
  cfg.styles=readStyles(old.styles);
  cfg.flats=int(old.flats,63);
  cfg.patrolled=int(old.patrolled,127);

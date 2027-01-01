@@ -134,6 +134,22 @@ function dough(g,model){
 }
 function slice(g,m){
  const [a,b]=m.targets
+ function cut(x,y,u,v){
+  line(g,'#6a341b',x,y,u,v,.021)
+  line(g,'#ffe9b0',x,y+.012,u,v+.012,.007)
+ }
+ for(const angle of m.cuts){
+  const x=.78*cos(angle),y=.78*sin(angle)
+  cut(-x,-y,x,y)
+ }
+ if(m.score!==null){
+  g.save()
+  g.beginPath();g.arc(0,0,.785,0,turn);g.clip()
+  const {start:s,end:e}=m.drag
+  cut(2*s.x-e.x,2*s.y-e.y,2*e.x-s.x,2*e.y-s.y)
+  g.restore()
+  return
+ }
  if(m.score===null){
   g.setLineDash([.045,.04]);line(g,'#42211f',a.x,a.y,b.x,b.y,.018);g.setLineDash([])
   for(const p of [a,b]){
@@ -183,7 +199,7 @@ function bake(g,m,base){
  oval(g,'#fff',.87*cos(a),.87*sin(a),.043)
 }
 const instructions={
- slice:['La bianca di Rino','Taglia da un punto giallo all’altro'],
+ slice:['La bianca di Rino','Ultimo taglio fra i punti gialli'],
  dough:['L’impasto di Rino','Trascina i bordi fino all’anello'],
  fire:['La bocca del forno','Gira sul verde, tre volte']
 }
@@ -193,7 +209,8 @@ export class Bench{
   this.audio=audio;this.start=start
   this.base=cache(g=>board(g,fire))
   if(m.type!=='dough')this.pizza=cache(g=>pastry(g,m.type==='slice'))
-  const [title,hint]=instructions[m.type]
+  const [title,tip]=instructions[m.type]
+  const hint=m.type==='slice'?m.portions+' spicchi · '+tip:tip
   body.innerHTML='<div class="worktop"><canvas width="720" height="720" aria-label="'+title+'"></canvas></div>'+
    '<div class="recipe"><b>'+title+'</b><p aria-live="polite">'+hint+'</p><small>Fino a +6 s per sosta</small>'+
    '<button class="primary" data-kitchen="action"></button><button data-kitchen="skip">Parti subito</button></div>'

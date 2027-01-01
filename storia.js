@@ -26,12 +26,12 @@ export function archive(cfg){
 }
 function orders(s,i){
  const n=s.done[i],missing=2-count(n&7),failed=!!(n&8)&&s.chapters===i
- const hint=i<s.chapters?'Ripeti un incarico per migliorarlo':failed?'Riprova per i 5 € di sconto o fai il turno rimasto':missing>0?(missing===2?'Scegli due turni':'Scegli un altro turno')+' per aprire il finale':
+ const hint=i<s.chapters?'Ripeti un incarico per migliorarlo':failed?'Riprova per la stella o fai il turno rimasto':missing>0?(missing===2?'Scegli due turni':'Scegli un altro turno')+' per aprire il finale':
   n===7?'Concludi il finale per proseguire':'Completa il finale. Se manchi la stella, fai anche il terzo turno.'
  let out='<p class="chapterHint">'+hint+'</p>'
  for(let j=0;j<4;j++){
   const job=commission(s,i,j),done=n&bit(j),won=s.merit[i]&bit(j),locked=j===3&&!ready(n)
-  const detail=[kinds[job.kind],job.sky==='rain'?'Pioggia':job.sky==='dusk'?'Tramonto':''].filter(Boolean).join(' · ')
+  const detail=[i===0?job.start:'',kinds[job.kind],job.sky==='rain'?'Pioggia':job.sky==='dusk'?'Tramonto':''].filter(Boolean).join(' · ')
   out+='<button class="commission'+(done?' complete':'')+(j===3?' last':'')+'" data-act="commission" data-id="'+j+'"'+(locked?' disabled':'')+'>'+
    '<i>'+(done?'✓':locked?icon('lock'):j===3?'★':String(j+1))+'</i>'+
    '<span>'+job.name+'<small>'+(locked?'Finale · '+(2-missing)+'/2':job.label)+'</small>'+(detail&&!locked?'<em>'+detail+'</em>':'')+'</span>'+
@@ -61,9 +61,11 @@ export function hub(cfg,i){
   html+='<p class="center">'+scene.intro+'</p>'+end(main('watch','Inizia capitolo'))
  }else{
   html+=orders(s,i)
-  if(!s.owned){
+  if(!(s.seen&bit(1))){
+   html+='<div class="ledger"><span>Stelle '+count(s.merit[0])+'/4</span><b>Saldo '+money(cfg.bank)+'</b></div>'
+  }else if(!s.owned){
    html+='<div class="ledger"><span>Forno · '+money(due(s))+'</span><b>Saldo '+money(cfg.bank)+'</b></div>'
-   if(i<2)html+='<p class="small center">Ogni obiettivo centrato per la prima volta vale '+money(CREDIT)+' di sconto.</p>'
+   if(i===1)html+='<p class="small center">Ogni nuova stella vale '+money(CREDIT)+' di sconto.</p>'
   }
  }
  if(s.seen)html+=action('archive','Rivedi scene','film','archiveButton')
@@ -82,7 +84,7 @@ export function resultPanel(cfg,job,r,result,account){
   const {won,progress}=objective(job,r)
   const flag=flags.find(f=>f[1]===s.chapters)
   info+='<div class="receiptGoal">'+(won?'★ ':'')+job.label+' · '+(job.stat==='gentle'&&won?'Fatto':progress)+'</div>'
-  if(result?.credit)info+='<p class="center">Forno −'+money(result.credit)+' · Restano '+money(due(s))+'</p>'
+  if(result?.credit&&(s.seen&bit(1)))info+='<p class="center">Forno −'+money(result.credit)+' · Restano '+money(due(s))+'</p>'
   else if(!won&&job.j===3&&!result?.advanced&&job.i===s.chapters)info+='<p class="center">Riprova o fai il terzo turno per proseguire.</p>'
   if(result?.district?.bike)info+='<p class="center">Nuovo scooter · '+result.district.bike.name+'</p>'
   else if(result?.district?.earned)info+='<p class="center">Quartiere · +'+result.district.earned+' ★</p>'
