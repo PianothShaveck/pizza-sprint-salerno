@@ -1152,9 +1152,12 @@ const lessons={
  back:['#uturn','Da fermo puoi invertire','Premi U per invertire'],
  next:['#gas','Gas per il prossimo cliente','↑ per il prossimo cliente']
 };
+let lessonInput;
 function lesson(id){
  if(id===dismissed)id='';
- if(coach===id)return;
+ const input=phone?(config.oneHand?'pad':'touch'):'keys';
+ if(coach===id&&(!id||lessonInput===input))return;
+ lessonInput=input;
  coach=id;for(let el of all('.teach'))el.classList.remove('teach');
  $('#coach').hidden=!id;
  $('#notice').classList.toggle('pedalTip',id==='go'||id==='free');
@@ -1162,7 +1165,7 @@ function lesson(id){
  if(!id)return;
  let [selector,touch,keys]=lessons[id];
  if(config.oneHand){
-  if(id==='go'||id==='free')touch='↔ Sterza · ↓ Frena · ↑ Turbo'
+  if(id==='go'||id==='free')touch='↔\u00a0Sterza · ↓\u00a0Frena · ↑\u00a0Turbo'
   if(selector.includes('#left')||selector.includes('#rightKey')){
    selector='#gas'
    touch=touch.replace('Tocca','Scorri').replace('Tieni','Scorri').replace(' o tieni in curva',' sul gas')
