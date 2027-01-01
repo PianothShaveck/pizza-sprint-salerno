@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
+import {Stage} from '../dist/scena.js'
+import {HANDOFF} from '../dist/ordini.js'
+import {Ride} from '../dist/corsa.js'
+import {cast} from '../dist/copione.js'
 import * as T from '../dist/three.module.js'
-import {companion,customer,courierHands,handoff} from '../dist/consegna.js'
+import {companion,customer,courierHands,handoff,handoffProgress} from '../dist/consegna.js'
 
 // The box and overhanging lid built by Stage, inset by one micrometre
 // so that fingers touching the outside count as a grip, not a collision.
@@ -93,6 +97,84 @@ function checkFrame(head){
   assert(point.y<lipY)
  }
 }
+
+// Keep the actual Stage call here. A silent listener and a recipient use
+// the same model, but only the recipient must catch the box at release.
+{
+ const noop=()=>{},stub={update:noop},scene=new T.Scene(),bike=new T.Group()
+ scene.background=new T.Texture()
+ scene.add(pizza,...gloves)
+ bike.add(new T.Group())
+ bike.userData.animate=noop
+ const r={x:0,y:0,z:0,v:0,heading:0,steer:0,roll:0,slide:0,slope:0,zone:0,
+  cars:[],boost:0,draft:0,events:[],goal:{x:1,z:0},range:1,damage:0,
+  net:{streetAt:()=>[]},done:1,begin(){this.range=250;this.goal={x:250,z:0}},
+  emit(event){assert.equal(event,'next')}}
+ const stage=Object.assign(new Stage(),{
+  scene,r,bike,cam:camera,pizza,hands:gloves,Y:()=>0,t:0,theta:0,last:null,orbit:0,shake:0,
+  city:{...stub,clearance:(x,z,dx,dz,max)=>max,curbBlocked:()=>false,metro:{run:noop},boats:new T.Group(),crowds:[]},
+  birds:{animate:noop},cars:new Map(),obstacles:stub,zoneMark:stub,sign:{},tray:{},customers:[],secondBox:{},
+  man:{},incontri:{...stub},signals:stub,urgenza:stub,effects:stub,
+  renderer:{render(){scene.updateMatrixWorld();camera.updateMatrixWorld()}}
+ })
+ for(const [w,h] of [[320,568],[667,375]]){
+  globalThis.innerHeight=h
+  stage.aspect=camera.aspect=w/h
+  for(const reduced of [true,false])for(const kind of ['ordinary','story','night']){
+   stage.effects.reduced=reduced
+   r.range=1;r.goal={x:1,z:0}
+   const total=kind==='ordinary'?HANDOFF:kind==='night'?3.3:4.7
+   r.customer=kind==='story'?{variant:5,line:'Salve'}:kind==='night'?{variant:16,night:true}:{variant:5}
+   const bill={quality:93,boxes:kind==='night'?1:2}
+   r.bill=bill
+   const render=t=>{
+    r.hold=total-t*HANDOFF
+    stage.render(1/60,false)
+    inverse.copy(pizza.matrixWorld).invert()
+    assert(stage.client.visible&&pizza.visible)
+    checkGrip(stage.client,stage.client.children.filter(a=>a.name==='arm'),Math.min(t,1))
+    assert.equal(!!stage.friend?.visible,r.bill.boxes===2)
+    if(stage.friend?.visible)assert.equal(inspect(stage.friend).size,0)
+   }
+   for(const t of [0,.45,.5,.84,.99])render(t)
+   // During a longer exchange both hands stay on the box for the reply.
+   if(kind!=='ordinary'){
+    const lips=stage.client.getObjectByName('head').children[0]
+    const mouthScales=new Set()
+    for(const t of [1,1.3,1.7]){
+     render(t)
+     mouthScales.add(lips.scale.y)
+    }
+    assert.equal(mouthScales.size===1,reduced)
+   }
+   function depart(){
+    // The button invokes the same simulation step as a timed departure.
+    Ride.prototype.step.call(r,r.hold)
+    assert.equal(r.hold,0)
+    assert.equal(r.bill,null)
+    stage.render(1/60,false)
+    assert(!pizza.visible&&!stage.client.visible&&!stage.friend?.visible)
+    assert(gloves.every(g=>!g.visible))
+   }
+   depart()
+   // Skip right while both people have hold of the box.
+   r.range=1;r.goal={x:1,z:0};r.bill={...bill}
+   render(0);render(.47)
+   depart()
+  }
+ }
+ assert.equal(handoffProgress({customer:{guest:true,line:'Salve'},hold:8},{}),0)
+ delete globalThis.innerHeight
+ scene.remove(pizza,...gloves)
+}
+
+// The player and family have stable identities across cinematic and
+// delivery shots. No ordinary neighbour should wear the same face.
+for(const {id} of Object.values(cast)){
+ const face=local=>customer(id,local).getObjectByName('head').geometry.attributes.position.array
+ assert.notDeepEqual(face(false),face(true))
+}
+
 const variants=19
 const greetings=new Set()
 // Exercise the three evening uniforms on every screen, especially the
@@ -101,6 +183,14 @@ for(let variant=0;variant<variants;variant++)for(const [width,height] of (varian
   for(const local of [false,true]){
   const client=customer(variant,local),arms=client.children.filter(a=>a.name==='arm')
   assert.equal(arms.length,2)
+  let draws=0,triangles=0
+  client.traverse(mesh=>{
+   if(!mesh.isMesh)return
+   draws++
+   const g=mesh.geometry
+   triangles+=(g.index?.count??g.attributes.position.count)/3
+  })
+  assert(draws<=13&&triangles<=4200)
   const head=client.getObjectByName('head')
   camera.aspect=width/height
   client.rotation.y=variant*.63
@@ -188,7 +278,7 @@ for(const done of [2,3]){
 const friend=customer(12,true),guestHead=friend.getObjectByName('head')
 const ride={heading:0,damage:31,bill:{quality:49,boxes:2}}
 const city={clearance:(x,z,dx,dz,max)=>max}
-for(const pavement of [1,-1])for(const shallow of [true,false]){
+for(const pavement of [1,-1])for(const side of [-1,1])for(const shallow of [true,false]){
  let mark
  for(const t of [0,.15,.3,.445,.51,.75,.9,1]){
   const forward=.64+.32*(1-Math.min(1,t*2.25))**2
@@ -196,9 +286,12 @@ for(const pavement of [1,-1])for(const shallow of [true,false]){
   vera.rotation.y=Math.atan2(-vera.position.x,forward)-.42*pavement
   vera.userData.animate(t,t,49,undefined,ride)
   vera.updateMatrixWorld()
-  city.curbBlocked=(x,z)=>shallow&&Math.hypot(x-vera.position.x,z-vera.position.z)>.85
+  city.curbBlocked=(x,z)=>{
+   const u=x-vera.position.x,v=z-vera.position.z,a=vera.rotation.y
+   return side*(u*Math.cos(a)-v*Math.sin(a))<0||shallow&&Math.abs(u*Math.sin(a)+v*Math.cos(a))>.1
+  }
   mark??=companion(vera,city,()=>0)
-  assert(mark)
+  assert.equal(mark?.side,side)
   friend.position.set(mark.x,mark.y,mark.z)
   friend.rotation.y=mark.yaw
   friend.userData.animate(t+.46,0,49,false,ride)
@@ -211,6 +304,15 @@ for(const pavement of [1,-1])for(const shallow of [true,false]){
    pizza.updateMatrixWorld()
    checkFrame(head)
    checkFrame(guestHead)
+   if(w/h>1.17){
+    // Leave room for the bottom-left reply panel on a landscape phone.
+    // Test the nearest corners of the bottom box, which project lowest.
+    for(const x of [-.215,.215]){
+     point.set(x,0,.215).applyMatrix4(pizza.matrixWorld).project(camera)
+     const left=w*(1+point.x)/2,bottom=h*(1+point.y)/2
+     assert(left>Math.min(w*.43,350)+15||bottom>170)
+    }
+   }
   }
   inverse.copy(pizza.matrixWorld).invert()
   checkGrip(vera,arms,t)

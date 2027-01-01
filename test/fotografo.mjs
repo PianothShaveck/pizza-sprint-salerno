@@ -4,6 +4,8 @@ import {marina} from '../dist/marina.js'
 import {front} from '../dist/facciate.js'
 import {Batch} from '../dist/forme.js'
 import {City,nearWay} from '../dist/citta.js'
+import {Stage} from '../dist/scena.js'
+import {creaScooter} from '../dist/veicoli.js'
 import {Look} from '../dist/sguardo.js'
 import {Ride,field,streets,wrap,dist} from '../dist/corsa.js'
 import {roadField} from '../dist/pendenza.js'
@@ -53,6 +55,82 @@ function checkView(stage,p,model){
  }
  assert(hit(-x,y)&&hit(x,y),p.id+' coperto in verticale')
  if(p.id==='marittima')assert(!hit(-.95,y)&&!hit(.95,y)&&!hit(0,.35))
+}
+
+function checkDrivingCamera(city,scene){
+ const ride=new Ride(net,Y),cam=new T.PerspectiveCamera(54,1,.18,14000)
+ ride.reset(0,true);ride.setTour(false,false)
+ const stage=Object.assign(new Stage(),{r:ride,cam,city,Y,bike:creaScooter(),t:0,
+  orbit:0,shake:0,freeLook:0,effects:{reduced:false}})
+ const wheel=new T.Vector3()
+ // Via Duomo on a grade and Via dei Mercanti between tight facades.
+ for(const [x,z,heading] of [[-69.425,-958.998,.31856],[-36.647,-1006.421,-1.3172]]){
+  for(const [w,h] of [[390,760],[760,390]])for(const far of [false,true])for(const fps of [30,60,90]){
+   globalThis.innerHeight=h;stage.aspect=cam.aspect=w/h
+   Object.assign(ride,{x,z,heading,v:0,roll:0,steer:0,slide:0,drift:0});ride.pose(1)
+   stage.far=far;stage.last=null;stage.driveView(1/fps,false,true)
+   assert(ride.reverse())
+   stage.poseBike();stage.bike.updateMatrixWorld(true)
+   for(const axle of [.643,-.66]){
+    wheel.set(0,0,axle).applyMatrix4(stage.bike.matrixWorld)
+    assert(Math.abs(wheel.y-Y(wheel.x,wheel.z))<.03,'Ruota fuori quota dopo inversione')
+   }
+   for(let frame=0;frame<fps;frame++){
+    const {x:tilt,y:yaw}=cam.rotation
+    stage.driveView(1/fps,false,false)
+    assert(Math.abs(cam.rotation.x-tilt)*fps<6,'Scatto verticale durante inversione')
+    assert(Math.abs(wrap(cam.rotation.y-yaw))*fps<13,'Scatto laterale durante inversione')
+    assert(Math.abs(cam.rotation.x)<.65,'Visuale a picco sul sellino')
+   }
+   assert(stage.offset>4&&Math.abs(wrap(cam.rotation.y+ride.heading))<.01)
+  }
+ }
+ const yaw=cam.rotation.y
+ assert(ride.reverse())
+ for(let i=0;i<5;i++)stage.driveView(1/60,false,false)
+ assert(ride.reverse())
+ for(let i=0;i<30;i++){
+  stage.driveView(1/60,false,false)
+  assert(Math.abs(wrap(yaw-cam.rotation.y))<.5,'Giro completo dopo doppia inversione')
+ }
+ stage.effects.reduced=true
+ assert(ride.reverse());stage.driveView(1/60,false,false)
+ assert(Math.abs(wrap(cam.rotation.y+ride.heading))<.01,'Rotazione con movimento ridotto')
+ // On the bend in Via Antonio Mazza the high camera used to retract
+ // over three metres in one frame when the corner came into view.
+ stage.effects.reduced=false;stage.far=true
+ globalThis.innerHeight=760;stage.aspect=cam.aspect=390/760
+ for(const fps of [30,60,90]){
+  Object.assign(ride,{x:39.2,z:-888.76,heading:-.158,v:5.6,roll:.18})
+  ride.pose(0);stage.driveView(1/fps,false,true)
+  assert(stage.offset>8)
+  for(let i=1;i<=fps*.65;i++){
+   const offset=stage.offset
+   ride.heading+=.84/fps
+   ride.x+=Math.sin(ride.heading)*ride.v/fps;ride.z-=Math.cos(ride.heading)*ride.v/fps
+   ride.pose(0);stage.driveView(1/fps,false,false)
+   assert((offset-stage.offset)*fps<22,'Rientro improvviso a ridosso della facciata')
+  }
+  assert(stage.offset<6)
+ }
+ // Via dei Principati. A close lamp used to cover the rear wheel at
+ // the exit of the bend. Clip its mesh only for the driving camera.
+ stage.far=false
+ Object.assign(ride,{x:495.59038,z:-855.30811,heading:2.660887,v:3.9955})
+ ride.pose(1);ride.roll=.30989
+ stage.driveView(1/60,false,true)
+ stage.theta=2.652089-ride.roll*.206;stage.pitch=-.02568
+ stage.driveView(0,false,false)
+ city.update(ride,true);scene.updateMatrixWorld(true);cam.updateMatrixWorld(true)
+ const target=new T.Vector3(ride.x-Math.sin(ride.heading)*.82,ride.y+.42,ride.z+Math.cos(ride.heading)*.82)
+ const ray=new T.Raycaster(cam.position,target.clone().sub(cam.position).normalize(),.18,cam.position.distanceTo(target)-.05)
+ const meshes=[]
+ scene.traverseVisible(o=>{if(o.isMesh&&o.material?.depthWrite!==false)meshes.push(o)})
+ for(const hit of ray.intersectObjects(meshes,false))
+  assert(hit.point.project(cam).z < -1,'Lampione davanti allo scooter')
+ stage.lookMode={};stage.driveView(1/60,false,false)
+ assert.equal(cam.near,.18)
+ delete globalThis.innerHeight
 }
 
 const map=load('salerno'),net=streets(map),Y=roadField(field(load('relief')),net)
@@ -150,6 +228,7 @@ for(const cpu of [true,false]){
    assert.equal(inquadratura(stage),null)
   }
  }
+ if(!cpu)checkDrivingCamera(city,scene)
 }
 
 for(const [shot,complete] of [[null,false],[SCATTI[0],false],[SCATTI[1],true],[null,true]]){

@@ -10,7 +10,7 @@ import {prepareLine,rideLine} from './slalom.js';
 import {loadStack,strain,PREMIUM} from './maxi.js';
 import {deliveryLimit,impactDelay} from './tempi.js';
 import {newOrder,objective,quality,receipt,paidNow,parking,HANDOFF,STOP_RADIUS} from './ordini.js';
-import {creditSkill,dropSkill,turboSeconds,impactScale} from './specialita.js';
+import {creditSkill,dropSkill,turboSeconds,impactScale,preciseStop} from './specialita.js';
 import {twoDoors,doubleJob} from './doppia.js';
 import {parkingBay,inBay} from './sosta.js';
 import {Crossings,trafficSeconds,waitAtRed} from './incroci.js';
@@ -117,11 +117,11 @@ const cash=k=>k==='bonus'||k==='turbo';
 // even when it clears the straight part of the same lane. Check both
 // ends in the direction of the obstacle's edge, including reverse travel.
 function insideBend(q,offset){
- const {e,s}=q;
- if(s<4)for(const f of e.a.inc){
+ const {e,s}=q,reach=4+size[q.kind][1];
+ if(s<reach)for(const f of e.a.inc){
   if(f.dx*e.dx+f.dz*e.dz>.8&&(f.dx*e.dz-f.dz*e.dx)*Math.sign(offset)<-.16)return true
  }
- if(e.l-s<4)for(const f of e.b.out){
+ if(e.l-s<reach)for(const f of e.b.out){
   if(f.dx*e.dx+f.dz*e.dz>.8&&(e.dx*f.dz-e.dz*f.dx)*Math.sign(offset)<-.16)return true
  }
  return false
@@ -191,7 +191,7 @@ export class Ride{
  }
  reset(id,free=false,origin=null,order=null,bundle=null){
   this.lastPass=null;this.lastSteer=-Infinity;
-  this.spare=false;this.offered=false;this.sideOrder=null;this.warned=null;
+  this.spare=false;this.offered=false;this.sideOrder=null;this.local=null;
   this.turbos=this.clean=0;this.reserveUsed=false;this.pending=this.payout=this.stopsClose=this.maxiSafe=this.stopsHot=0;
   this.bundle=!free&&bundle?{...bundle,hot:0,grades:[]}:null;
   Object.assign(this,{finished:false,maxi:null,zone:id,free,done:0,money:0,pts:0,odometer:0,seconds:0,signalWait:0,move:false,cool:0,stun:0,park:0,hold:0,roll:0,v:0,steer:0,lean:0,cars:[],crashes:0,fares:0,tips:0,fees:0,encounter:null,bill:null,bonus:0,bag:0,chain:0,passes:0,charge:1,boost:0,events:[],gaps:[],cell:null,prevWorld:null,waypoint:null,trail:[],hint:null,expired:0,minorHits:0,drift:0});
@@ -229,15 +229,20 @@ export class Ride{
  }
  hazardHint(guided=false){
   const q=this.hint,turn=this.instr;
+  const prior=this.preview;this.preview=null;
   const reach=max(19,this.approachSpeed*(this.wet?2.45:2.28));
   if(q&&!this.warned?.contact){
    if(q.kind!=='buca'&&q.kind!=='lavori')return q.m<max(19,this.v*2.15)?q:null;
    // Keep the guided HUD quiet about hazards beyond an exit or
    // the last stop unless the rider still needs braking room.
    if(q.m<reach){
-    if(!guided||!this.warned||q.m<=this.brakingDistance+this.v*.75+2)return q;
-    if(q.m<=this.left+6&&(!turn||abs(turn.angle)<=.53||q.m<=turn.m+6||
-       this.route.includes(this.warned.e)||this.route.includes(this.warned.e.rev)))return q
+    if(!guided||!this.warned)return q;
+    // Even a shallow fork can take us away from the straight road.
+    if(q.m<=this.brakingDistance+this.v*.75+2||q.m<=this.left+6&&
+       (!turn||q.m<=turn.m+6||
+        this.route.includes(this.warned.e)||this.route.includes(this.warned.e.rev))){
+     this.preview=this.warned;return q
+    }
    }
   }
   if(!guided||this.free||!this.move||this.lessonRoad.length||this.route[0]!==this.e)return null;
@@ -257,8 +262,21 @@ export class Ride{
     const after=turn&&abs(turn.angle)>.53&&turn.m<m;
     if(after&&(!turn.w||turn.m>10||m-turn.m>13))break;
     const side=(o.e===e?o.lane:-o.lane)-(after?0:lane);
-    const margin=!after&&abs(sin(e.dir-this.e.dir))>.5?.45:.18;
-    if(abs(side)<size[o.kind][0]+margin)best={kind:o.kind,id:o.id,m,side,after};
+    const width=size[o.kind][0],bend=!after&&abs(sin(e.dir-this.e.dir));
+    const margin=bend>.5?.45:.18;
+    // On a bend the nearest link can jump from one side of the rider
+    // to the other. Keep an existing warning for a central obstacle
+    // through that transition, but drop it on a clear lane or a reroute.
+    const central=bend>.24&&(abs(o.lane)<width&&abs(lane)<1.5||abs(lane)<.8);
+    const hold=prior===o&&!after&&abs(side)<width+(central?1.05:.58);
+    // Coming out of a turn, include a fraction of a second of actual
+    // lateral motion towards the hazard. Do not extrapolate our current
+    // heading past the end of this link, where the tangent changes.
+    const drift=!after&&m<22&&(bend>.2||m<14)?
+     clamp(sin(this.heading-this.e.dir)*min(m,this.e.l-this.s,this.v*.42),-.76,.76):0;
+    if(hold||abs(side)<width+margin||abs(side-drift)<width+.18){
+     best={kind:o.kind,id:o.id,m,side,after};this.preview=o
+    }
     break
    }
   }
@@ -293,7 +311,8 @@ export class Ride{
   this.shellUsed=false;this.park=0;this.move=false;this.bag=0;
   if(this.maxi)loadStack(this);
   this.slide=this.kick=this.scrape=0;this.pulling=false;
-  this.charge=min(1,this.charge+.48);this.boost=0;this.steer=0;this.hint=null;
+  this.charge=min(1,this.charge+.48);this.boost=0;this.steer=0;
+  this.hint=this.warned=this.preview=null;
   this.events=this.events.filter(q=>!q.hit&&dist(this,q)>26&&(!this.goal||dist(q,this.goal)>(q.kind==='incidente'?42:18)));
   this.cars=this.cars.filter(c=>dist(c,this)>25);
   this.populate(true);
@@ -800,6 +819,9 @@ export class Ride{
    if(kind==='portiera')lane=sign*(e.w*.5-.86);
    if(fixedLane===undefined&&humpSite(this,e,s,kind)){kind='dosso';lane=0}
    let p=along(e,s,lane);
+   // The road 145 m ahead can double back through our field of view.
+   // Check the final position after snapping to the edge of a junction.
+   if(!first&&dist(p,this)<max(58,this.v*2.7))return;
    const gap=car?14:kind==='dosso'?68:kind==='incidente'?42:20;
    if(this.goal&&dist(p,this.goal)<gap||this.duo?.alt&&dist(p,this.duo.alt)<gap)return;
    if(!start&&!car&&!cash(kind)&&this.net.lights?.reserved(p,false))return;
@@ -981,13 +1003,24 @@ export class Ride{
  }
  // Glance off a vehicle or barrier towards the nearest usable shoulder.
  // A bounded correction keeps control with the player even on narrow streets.
- deflect(o,side,width,dt){
+ deflect(o,side,width,dt,crossing=false){
   const dir=abs(side)>.12?Math.sign(side):o.lane>0?-1:1;
-  const edge=o.e.w*.5-.35;
-  const goal=clamp(o.lane+dir*(width+.04),-edge,edge);
-  const shift=clamp(goal-o.lane-side,-dt*11,dt*11)*cos(this.heading-o.e.dir);
-  // Resolve only across the rider, never push back into the previous street.
-  const x=this.x+cos(this.heading)*shift,z=this.z+sin(this.heading)*shift;
+  let axis=this.heading,shift;
+  if(crossing){
+   // The flank of a turning car can cut right across the lane. Resolve
+   // against the visible body, even when the previous impact is on cooldown.
+   axis=o.dir;
+   const closing=max(0,-dir*sin(this.heading-axis));
+   this.v*=1-closing*closing;
+   shift=clamp(dir*(width+.04)-side,-dt*15,dt*15)
+  }else{
+   // A stationary barrier at the mouth of a junction must never push
+   // a rider backwards into the previous street.
+   const edge=o.e.w*.5-.35;
+   const goal=clamp(o.lane+dir*(width+.04),-edge,edge);
+   shift=clamp(goal-o.lane-side,-dt*11,dt*11)*cos(this.heading-o.e.dir)
+  }
+  const x=this.x+cos(axis)*shift,z=this.z+sin(axis)*shift;
   // At a junction the collider and rider can belong to different
   // streets. Keep the correction inside the union of asphalt strips.
   let distance=Infinity,cx=x,cz=z;
@@ -1037,10 +1070,29 @@ export class Ride{
   const e=c.e;
   for(const f of this.cars){
    if(f===c||cos(f.dir-e.dir)>-.82)continue;
+   // The approach on the other side is already yielding to us. Clear
+   // the junction while that vehicle is still fully in its own lane.
+   if(c.clearing&&f.junction===c.clearing&&!f.clearing&&f.crossAt-f.s>f.length+1&&
+      f.lane>f.width&&!f.shift)continue;
    const x=f.x-q.x,z=f.z-q.z,other=x*e.dx+z*e.dz;
-   if(other< -14||other>d||abs(z*e.dx-x*e.dz)>e.w*.5)continue;
+   // The obstruction is offset by a lane. Measure the oncoming vehicle
+   // from the road centre, otherwise a bend can hide the entire far lane.
+   if(other< -14||other>d||abs((f.z-e.a.z)*e.dx-(f.x-e.a.x)*e.dz)>e.w*.5)continue;
    if(other< -10&&f.lane>.92&&!f.shift)continue;
    if(other<d||f.id<c.id)return true
+  }
+  return false
+ }
+ // A slower vehicle may cover the safe line just as the scooter reaches
+ // a hole. Warn before the rider commits to passing on the blocked side.
+ tightPass(m,lane,obstacle,width){
+  if(this.v<9||m>this.v*1.7)return false
+  for(const c of this.cars){
+   if(c.speed>this.v-3||c.indicator||!this.lookRoad.has(c.e)||cos(c.dir-this.e.dir)<.97||
+      abs(c.lane-lane)>c.width+.34||obstacle*c.lane>=0||
+      abs(obstacle-c.lane)>width+c.width+1.3)continue
+   const gap=(c.x-this.x)*this.e.dx+(c.z-this.z)*this.e.dz
+   if(gap>0&&gap<m&&abs(m-gap-c.speed*m/this.v)<c.length+4)return true
   }
   return false
  }
@@ -1143,13 +1195,20 @@ export class Ride{
     const width=q.kind==='portiera'?2.15:w
     const cross=abs(dz*sx-dx*sz)
     const margin=projected?(this.lessonRoad.length?.04:.18):.28
-    const inside=projected&&!this.lessonRoad.length&&(q.kind==='buca'||q.kind==='lavori')&&
-     abs(offset)<width+.46&&insideBend(q,offset)
-    const onCourse=inside||(projected||cross<3.5&&abs(align)>.63)&&abs(offset)<width+margin
+    const bend=projected&&!this.lessonRoad.length&&(q.kind==='buca'||q.kind==='lavori')
+    const inside=bend&&abs(offset)<width+(previous===q&&abs(lane)<.8?1.05:.46)&&insideBend(q,offset)
+    // On a sequence of short links the front wheel keeps its tangent
+    // briefly before following the bend. Allow that outward drift only
+    // for a hazard reaching the centre line on the approaching curve.
+    const outside=bend&&abs(q.lane)<width&&fwd<this.v*1.6&&abs(offset)<width+.82&&
+     abs(offset)<width+margin+this.v*.1*sin(q.e.dir-this.e.dir)*Math.sign(offset)
+    const onCourse=inside||outside||(projected||cross<3.5&&abs(align)>.63)&&abs(offset)<width+margin
     const close=fwd<max(11,this.v*1.07)&&abs(align)>.72
     const converging=close&&cross<width+.1&&abs(offset)<width+1
     const retain=previous===q&&abs(offset)<width+.58&&(projected||cross<4)
-    if(onCourse||!this.lessonRoad.length&&(converging||retain)){
+    const squeeze=!onCourse&&projected&&abs(align)>.97&&abs(offset)<width+1.4&&
+     (q.kind==='buca'||q.kind==='lavori')&&this.tightPass(fwd,lane,align>0?q.lane:-q.lane,width)
+    if(onCourse||!this.lessonRoad.length&&(converging||retain||squeeze)){
      this.warned=q;
      danger=fwd;this.hint={kind:q.kind,id:q.id,m:fwd,side:align>0?-offset:offset}
     }
@@ -1223,7 +1282,11 @@ export class Ride{
    }
    const dx=this.x-c.x,dz=this.z-c.z,fx=sin(c.dir),fz=-cos(c.dir);
    const gap=dx*fx+dz*fz,side=dz*fx-dx*fz,align=sx*fx+sz*fz,same=align>.78;
-   if(abs(side)<w+(gap>l?.22:0)&&gap>0&&gap<11){
+   // If the rider is stopped against our flank, clear the junction.
+   // Braking for a rider ahead still takes priority at the front bumper.
+   const crossing=abs(align)<.78;
+   const flank=c.contact&&crossing&&gap<length&&abs(side)>width;
+   if(!flank&&abs(side)<w+(gap>l?.22:0)&&gap>0&&gap<11){
     if(same||this.v<1.3)speed=min(speed,max(0,(same?this.v:0)+(gap-l-.54)*1.8));
     if(!same&&this.v<1.3)target=(side+c.lane>0?-1:1)*min(1.8,room)
    }
@@ -1258,7 +1321,9 @@ export class Ride{
    }else c.shift=0;
    if(c.follow&&abs(side)<w){
     // A clean launch needs room to initiate a pass (0.8 m in precision).
-    const restart=c.restartLimit!=null,pace=restart?min(speed,c.speed):speed;
+    // Cars stop for pedestrians too. Apply the same pre-step limit as at
+    // a red light, or repeated gas presses creep through the rear bumper.
+    const restart=c.restartLimit!=null||speed<.5,pace=restart?min(speed,c.speed):speed;
     const limit=max(0,pace-(gap+l+(restart?.95:.32))*1.5);
     this.v=min(this.v,limit);
     if(restart)c.restartLimit=limit
@@ -1283,8 +1348,17 @@ export class Ride{
      c.spent=true;c.follow=ahead
     }
     c.contact=true;
+    if(align<-.78&&gap>0&&abs(side)<width){
+     // Two vehicles can close faster than the lateral correction can
+     // separate them. Brake both on head-on impact until the flank clears.
+     const time=max(dt,(w-abs(side))/11);
+     const limit=max(0,gap-length)/time,total=this.v+speed;
+     if(limit<total){this.v*=limit/total;speed*=limit/total}
+    }
     if(same&&gap< -length)this.v=min(this.v,pace);
-    else this.deflect(c,side,w,dt)
+    // At right angles the rider can clear the nose while the car yields.
+    // The full longitudinal safety margin still counts for impact damage.
+    else if(!crossing||gap<length)this.deflect(c,side,w,dt,crossing)
    }else if(abs(gap)>l+1.22||abs(side)>w+.74)c.contact=false;
    const kind=same&&this.v>speed+.3?'pass':align<-.78?'dodge':null;
    this.precision(c,kind,same?-gap:gap,side,w,l,dt);
@@ -1360,7 +1434,10 @@ export class Ride{
    this.park+=dt;
    // The short hold distinguishes a stop from rolling through a
    // junction. Never lose to that delay after coming to a full stop.
-   if(this.park>.27||this.v===0&&this.time<=.27){
+   // A rider braking just short of the inner circle can ease back
+   // onto the throttle. Never defer a free bay or the other door.
+   const pause=!other&&this.correctingStop ? .96 : .27
+   if(this.park>pause||this.v===0&&this.time<=.27){
     if(other)this.swapDoors(true);
     this.v=0;this.kick=this.slide=this.boost=0;this.pulling=false;
     if(this.done===this.meet&&!inBay(this)){
@@ -1368,6 +1445,13 @@ export class Ride{
     }else this.deliver()
    }
   }else this.park=0
+ }
+ get correctingStop(){
+  if(!this.park||this.hold||this.encounter||this.range>STOP_RADIUS||this.v>=1.6||this.time+this.park<1)return false
+  if(this.night||this.daily||this.exam||this.bundle||this.cup||this.offerDouble)return false
+  const target=preciseStop(this)
+  if(!target||this.range<=target||inBay(this))return false
+  return (this.goal.x-this.x)*sin(this.heading)-(this.goal.z-this.z)*cos(this.heading)>0
  }
  get quality(){return this.bill?.quality??quality(this)}
  get objective(){return objective(this)}

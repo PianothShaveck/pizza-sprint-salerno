@@ -97,7 +97,7 @@ const goals={
  quality:['Media almeno 85%','pts',255],gentle:['Senza turbo né urti','gentle',1],
  fast:['Entro il tempo indicato','seconds',1]
 }
-export const kinds={table:'Ultima sosta doppia',maxi:'Maxi in prestito',double:'Due indirizzi',night:'Fino al Ruggi',home:'Ritorno in officina'}
+export const kinds={table:'Ultima sosta doppia',maxi:'Maxi in prestito',double:'Doppia · scegli l’ordine',night:'Fino al Ruggi',home:'Ritorno in officina'}
 export function commission(s,i,j){
  const fork=crossroads.indexOf(i)
  const row=j===3&&s.choices[fork]===2?alternative[i]:book[i][j]
@@ -107,7 +107,7 @@ export function commission(s,i,j){
  const seconds=i===2?82:i===7?105:68
  return {i,j,zone,x,z,name,start,goal,kind,sky,stat,target,seconds,
   allowance:i<2?5:i<4?3:0,
-  label:goal==='fast'?'Concludi entro '+seconds+' s':label,
+  label:kind==='double'&&goal==='order2'?'Prima richiesta e Doppia':goal==='fast'?'Concludi entro '+seconds+' s':label,
   contact:{name:who,line,variant:cast[who].id},index:4*i+j+1}
 }
 export function objective(job,r){
@@ -117,11 +117,86 @@ export function objective(job,r){
   stat==='pts'?Math.floor(value/Math.max(1,r.done))+'%':Math.min(value,target)+'/'+target
  return {won:value>=target,progress}
 }
+// At the parking decision the walk already has a known duration and
+// grade. Warn only if this choice alone rules out the stated objective.
+export function parkingOutcome(job,r,{pay,walk,report}){
+ if(!job?.stat||!walk)return ''
+ const left=3-r.done-pay.boxes
+ const action=report?'Segnalando':'A piedi'
+ switch(job.stat){
+  case 'seconds':
+   if(r.seconds<=job.seconds&&r.seconds+walk.delay>job.seconds)return action+' superi '+job.seconds+' s'
+   break
+  case 'pts':
+   if(r.pts+left*100+pay.quality*pay.boxes>=job.target&&r.pts+left*100+walk.quality*walk.boxes<job.target)
+    return action+' la media scende sotto l’85%'
+   break
+  case 'stopsHot':
+   if(pay.hot&&!walk.hot&&r.stopsHot+left<job.target&&r.stopsHot+left+pay.boxes>=job.target)
+    return action+' perdi l’obiettivo di calore'
+   break
+  case 'jobsWon':{
+   const remaining=left-Number((!!r.table||job.kind==='double')&&left===2)
+   if(pay.extra&&!walk.extra&&r.jobsWon+remaining===job.target-1)
+    return action+' perdi l’ultima richiesta utile'
+  }
+ }
+ return ''
+}
 export function kitchenShift(s){
  const [zone,x,z]=kitchens[s.owned===1?'Porto':'Verdi']
  const index=s.shifts+57
  return {zone,x,z,index,own:true,name:'Le sei e dieci',sky:['','dusk','','rain'][index%4],
   kind:['table','','double','maxi'][index%4],label:'+1 € per pizza calda'}
+}
+// The last customer of an invitation becomes a local pickup on later nights.
+// The first trip has a fixed approach, so a failed run can be learned.
+const invitations=[
+ ['Prima dell’imbarco','Concordia','hot','','dusk','Gio',
+  'Passamele da qui. Stavolta ho contato anche quello che tiene la cima.',
+  [[219.4,-778.4],[-27.4,-875.8],[355.7,-683.5],[857.5,-436.9]]],
+ ['Le prove del coro','Duomo','clean2','','','Vera',
+  'Li senti? Finché non viene bene quell’attacco, qui non si cena.',
+  [[-721.3,-932.5],[-324.5,-908.2],[-258.4,-1045.2],[-22.4,-1098.7]]],
+ ['Sotto la Carnale','Torrione','close2','','','Lia',
+  'Me ne tengo una fetta. Il resto lo porto ai ragazzi che tirano su le barche.',
+  [[2352.9,392.2],[2140.5,89.6],[1922.7,100.5],[1653.3,-88.3]]],
+ ['Festa al parco','Mercatello','stack2','maxi','dusk','Rino',
+  'Ti ricordi quando bastava una Maxi per tutti? Adesso vengono anche i figli.',
+  [[3022.6,639.5],[3362.5,1007.3],[3758.3,1140.9],[3904,1216.4]]],
+ ['Il pullman dei tifosi','Arechi','fast','table','','Gio',
+  'Ci hanno aspettato. Ora vedi se riesci a farli stare zitti per una fetta.',
+  [[4463.3,2225.9],[5184.7,2382.6],[5257.5,2799.9]]],
+ ['Dietro le quinte','Ghirelli','gentle','table','rain','Vera',
+  'Piove anche dietro il palco. Appoggiale sul pianoforte, qui è asciutto.',
+  [[1511.9,-1487.8],[1387.3,-1593.9],[1348.5,-1969.8]]],
+ ['La cena in terrazza','Casa Manzo','order2','','dusk','Mimì',
+  'Ho spento la luce in terrazza. Vieni a vedere che effetto fanno le navi di notte.',
+  [[1853.3,-436.4],[1958.6,-694.9],[2225.6,-978.7],[2576.2,-1269.8]]]
+]
+export function localShift(s,zone){
+ if(!s.owned||!Number.isInteger(zone)||!invitations[zone])return null
+ const [title,place,first,service,weather,who,line,route]=invitations[zone]
+ const visits=s.regulars[zone],regular=visits>0
+ const index=1000+zone+visits*7
+ const [x,z]=route.at(-1)
+ const kind=regular?['','maxi','double','table'][(visits+zone)%4]:service
+ const sky=regular?['dusk','','rain',''][(zone+3*visits)%4]:weather
+ const goal=regular?kind==='table'?'hot':kind==='double'?'close2':kind==='maxi'?'stack2':
+  ['quality','clean2','order2'][visits%3]:first
+ const [label,stat,target]=goals[goal],seconds=100
+ return {index,zone,x,z,own:true,local:true,regular,visits,kind,sky,goal,stat,target,seconds,
+  name:regular?'Giro · '+place:title,start:place,
+  label:goal==='fast'?'Concludi entro '+seconds+' s':label,
+  contact:regular?null:{name:who,line,variant:cast[who].id}}
+}
+export function closeKitchen(s,job,r){
+ if(!s.owned||!job.own||r.done!==3)return null
+ s.shifts++
+ if(!job.local)return null
+ const won=objective(job,r).won,first=won&&!s.regulars[job.zone]
+ if(won)s.regulars[job.zone]=Math.max(s.regulars[job.zone],job.visits+1)
+ return {first,won}
 }
 // For these closing shifts the place in the dialogue is the destination.
 // Only the customers are pinned. The rider still decides how to get there.
@@ -143,12 +218,33 @@ const appointments={
   Verdi:[[251.9,-1307.2],[-53.6,-1176.3],[-348.7,-1053.4],[-638.8,-1021]]
  }
 }
+// Both orders of the last two stops must be viable on one-way streets.
+// These seeds were checked against twoDoors. Selecting a known route
+// avoids running repeated city-wide shortest-path searches on the phone.
+const doubleRoutes=[
+ [2200,2226,2278,2291,2304,2499,2525,2642], // Concordia
+ [2201,2214,2279,2305,2513,2526,2552,2617], // Duomo
+ [2202,2228,2306,2358,2397,2410,2475,2540], // Carnale
+ [2203,2229,2255,2294,2398,2476,2489,2502], // Mercatello
+ [2204,2230,2243,2256,2269,2477,2542,2555], // Arechi
+ [2218,2257,2270,2283,2296,2309,2322,2413], // Ghirelli
+ [2206,2258,2271,2284,2362,2388,2401,2440], // Casa Manzo
+ [2456,2495,2508,2534,2547,2651,2664,2716], // Porto
+ [2366,2444,2522,2561,2600,2626,2691,2704]  // Verdi
+]
+function doubleSeed(job){
+ if(!job.own)return ({6:32,14:40,18:31,31:44,33:46,42:55})[job.index]??job.index
+ const list=doubleRoutes[job.local?job.zone:job.x===kitchens.Porto[1]?7:8]
+ return list[Math.floor((job.local?job.visits:job.index)/4)%list.length]
+}
 export function routeFor(net,job){
+ if(job.local&&!job.regular)return invitations[job.zone][7].map(net.near)
  const appointment=appointments[job.index]?.[job.start]
  if(appointment)return appointment.map(net.near)
  if(job.kind==='home')return [[1278,-1731],[1359,-1973],[1296,-1407],[1347,-1511]].map(net.near)
  if(job.index===1)return zones[0].slice(1).map(net.near)
- return fromKitchen(net.near([job.x,job.z]),0x610d+job.index*997,job.index)
+ const seed=job.kind==='double'?doubleSeed(job):job.index
+ return fromKitchen(net.near([job.x,job.z]),0x610d+seed*997,seed)
 }
 export function startCommission(r,job,stops,lesson,guestStop=-1){
  r.roundIndex=job.index

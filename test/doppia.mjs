@@ -87,11 +87,14 @@ console.log('Doppie su 35 itinerari, primo percorso più lungo',longer,'più bre
 // At Casa Manzo both approaches share a corner beside the first door.
 // Replay with the same scooter. Brake for the corner, creep past with
 // short releases of the gas, then stop long enough to make a delivery.
-const bills=[],r=new Ride(net,Y,(kind,b)=>{if(kind==='drop')bills.push(b)})
+const bills=[],delays=[],r=new Ride(net,Y,(kind,b)=>{
+ if(kind==='drop')bills.push(b)
+ if(r.duo&&['bump','lavori','incidente','buca','portiera','curb'].includes(kind)&&b.delay)delays.push(b.delay)
+})
 for(const mode of ['brake','slow','stop']){
  const stop=mode==='stop',slow=mode==='slow'
  const order=itinerary(net,6,2),driver=new Driver()
- bills.length=0
+ bills.length=delays.length=0
  r.intro=false;r.random=rng(737);r.roundIndex=2;r.offerDouble=true
  r.reset(6,false,null,order)
  let swapped=false,braked=false,stopping=false,brief=false
@@ -134,8 +137,12 @@ for(const mode of ['brake','slow','stop']){
  // A collision during the shared order costs the same seconds as a
  // single timed request. The race clock itself keeps physical time.
  const raw=r.duo.deadline-(r.seconds-r.duo.start)
- assert.equal(r.duo.penalty,3)
- assert(Math.abs(bonusTime(r)-(raw-3))<1e-8)
+ // Moving hazards out of the junction changed the sequence on Viale
+ // dei Pioppi. Count each billed impact exactly once across both legs.
+ assert.deepEqual(delays,mode==='brake'?[3,3,2]:[3])
+ const cost=delays.reduce((sum,n)=>sum+n,0)
+ assert.equal(r.duo.penalty,cost)
+ assert(Math.abs(bonusTime(r)-(raw-cost))<1e-8)
  assert.equal(bills[2].extra,stop?250:0)
  assert.equal(bonusTime(r)<0,!stop)
  if(mode==='brake')assert(raw>0&&raw<3)

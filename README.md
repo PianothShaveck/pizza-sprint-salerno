@@ -1,6 +1,6 @@
 # Pizza Sprint · Salerno
 
-[**Gioca nel browser**](https://PianothShaveck.github.io/pizza-sprint-salerno/) · [Storia, conseguenze e verifiche](docs/le-sei-e-dieci.md) · [Prossima sessione · riscontri di Sonnet](docs/prossima-sessione.md) · [Resoconto del 1 gennaio](docs/sessione-salerno.md) · [Collaudi e verifiche](docs/collaudi.md) · [Giro libero, turni e Coppa](GUIDA-3.2.md) · [Verifiche e limiti della 3.2](SESSIONE-3.2.md) · [Confronto in cieco](CONFRONTO.md) · [Revisioni precedenti](REVISIONI.md)
+[**Gioca nel browser**](https://PianothShaveck.github.io/pizza-sprint-salerno/) · [Giri di zona e verifiche su strada](docs/giri-di-zona.md) · [Storia, conseguenze e verifiche](docs/le-sei-e-dieci.md) · [Prossima sessione · riscontri di Sonnet](docs/prossima-sessione.md) · [Resoconto del 1 gennaio](docs/sessione-salerno.md) · [Collaudi e verifiche](docs/collaudi.md) · [Giro libero, turni e Coppa](GUIDA-3.2.md) · [Verifiche e limiti della 3.2](SESSIONE-3.2.md) · [Confronto in cieco](CONFRONTO.md) · [Revisioni precedenti](REVISIONI.md)
 
 Tre pizze per turno su 419,6 km di strade di Salerno. Puoi cambiare strada, mettere una tappa sulla mappa, spegnere il GPS o partire senza ordini. La partita e i progressi restano sul dispositivo.
 
@@ -12,6 +12,7 @@ Tocca **Storia**. Tornato a Salerno dopo due anni, trovi tuo padre che sta chiud
 
 - In ogni capitolo scegli due turni e poi affronta il finale. Se manchi il suo obiettivo puoi ritentare o completare anche il terzo turno. La prima volta che centri l’obiettivo di un incarico, Mimì scala 5 € dal prezzo del forno su ruote. I soldi delle consegne vanno nel portafoglio dell’officina.
 - Quando sei **Al banco** puoi guadagnare fino a sei secondi in più per ogni sosta oppure partire subito. Le tre scelte della storia decidono chi dividerà il lavoro con te.
+- Dopo l’acquisto del furgone, apri **Storia → Clienti fissi**. Scegli un invito e centra l’obiettivo per sbloccare i giri che partono da quella zona. In quei turni il forno paga 2 € per ogni pizza calda. Puoi cambiare cliente e riprovare senza perdere le zone già aperte.
 - **Rivedi scene** è in Storia e nelle Opzioni dal menu principale. Tocca per avanzare, usa la freccia per tornare alla battuta precedente. In **Opzioni → Azzera progressi** scegli fra la sola storia e l’intera partita. Serve una seconda conferma.
 - In **Officina → Scooter → Personalizza** ruota il modello e scegli i colori di carena, baule, casco, giacca e la bandiera. Premi **Applica** per salvare lo stile di quel mezzo.
 

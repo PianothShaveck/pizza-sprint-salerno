@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import {Ride,streets,field,zones,rng,dist} from '../dist/corsa.js'
 import {creaMezzo,aggiornaMezzo} from '../dist/mezzi.js'
-import {load,drive} from './driver.mjs'
+import {load,drive,Driver} from './driver.mjs'
+import {roadField} from '../dist/pendenza.js'
+import {itinerary} from '../dist/itinerari.js'
 
 const net=streets(load('salerno')),ground=field(load('relief')),events=[]
 Math.random=rng(584)
@@ -73,6 +75,8 @@ for(const kind of ['buca','lavori'])for(const sign of [-1,1]){
   // alone unless the rider is carrying too much speed to stop.
   r.instr={m:9,angle:.9};r.route=[r.e];r.left=100
   assert(!r.hazardHint(true))
+  r.instr.angle=.39
+  assert(!r.hazardHint(true),'Anche una diramazione dolce lascia il pericolo fuori dal percorso')
   assert(r.hazardHint(false))
   r.v=28
   assert(r.hazardHint(true))
@@ -95,6 +99,74 @@ assert.equal(r.hazardHint(true),null)
 r.route=[fork,exit]
 r.events=[{...position(7,-1.7,exit),kind:'buca'}]
 assert.equal(r.hazardHint(true),null)
+
+// Guided previews should survive the short OSM links inside the bend,
+// while a different branch or a rider holding the safe side stays quiet.
+const street=(from,to)=>net.nodes[from].out.find(e=>e.b.i===to)
+function warningAt(chain,s,lane,v,yaw=0){
+ const route=chain.slice(1).map((to,i)=>street(chain[i],to))
+ const point=position(s,lane,route[0])
+ Object.assign(r,point,{v,heading:point.dir+yaw,prevWorld:point,route,left:120,instr:null})
+ r.traffic(1/60)
+ return r.hazardHint(true)
+}
+fixture();r.lessonRoad=[]
+const bastioni=street(4263,4264)
+r.events=[{...position(18.1,1.03,bastioni),kind:'buca'}]
+assert(warningAt([4259,4260,4261,4262,4263,4264],.15,-.43,16.07,-.13))
+assert(warningAt([4260,4261,4262,4263,4264],.3,-1.01,15,-.24))
+assert(!warningAt([4260,4261,4262,4263,4264],.3,-1.85,15,-.24))
+assert(!warningAt([4260,4261,4262,4263,4264],.3,-1.01,15,-.24))
+fixture();r.lessonRoad=[]
+const manzo=[6913,21592,21593,21594]
+r.events=[{...position(3.42,1.5,street(21594,21593)),kind:'buca'}]
+assert(!warningAt(manzo,4.39,.2,9.7,.13))
+assert(warningAt(manzo,4.39,.2,9.7,-.13))
+assert(!r.hazardHint(false))
+// Via dei Mercanti, immediately after the turn. Same lane position,
+// different direction of travel across it.
+fixture();r.lessonRoad=[]
+r.events=[{...position(7,1.03,street(10558,17075)),kind:'buca'}]
+assert(!warningAt([10558,17075],1.02,-.79,4,-.86))
+assert(warningAt([10558,17075],1.02,-.79,4,.86))
+// Via Torrione changes direction in under a metre. Extending the old
+// heading through the next two links used to flash a spurious alert.
+fixture();r.lessonRoad=[]
+r.events=[{...position(3.87,1.75,street(428,429)),kind:'buca'}]
+assert(!warningAt([425,426,427,428,429],2.17,.076,17.74,.055))
+// Via degli Eucalipti bends left over three short links. At speed the
+// rider drifts towards the outside before the wheel follows the turn.
+for(const lane of [-.82,.82,1.75]){
+ fixture();r.lessonRoad=[]
+ const path=[1122,1121,1120,1119]
+ r.events=[{...position(7,lane,street(1120,1119)),kind:'buca'}]
+ assert.equal(!!warningAt(path,2.5,-Math.sign(lane)*.97,17.6),lane===.82)
+}
+
+// On Lungomare Colombo, the rider is clear of a hole but the car in
+// front closes that lane. Only a pass tight against the hole is risky.
+for(const sign of [-1,1]){
+ fixture();r.lessonRoad=[]
+ const e=street(11107,11108),q={...position(7.58,sign*1.52,street(11108,11042)),kind:'buca'}
+ const path=[11107,11108,11042]
+ r.events=[q]
+ assert(!warningAt(path,4.6,-sign*.83,17.5))
+ const c=vehicle(16.6,-sign*1.56,6,e)
+ assert(warningAt(path,4.6,-sign*.83,17.5))
+ assert(r.hazardHint(false))
+ c.speed=17
+ assert(!warningAt(path,4.6,-sign*.83,17.5))
+}
+// Via Magnone turns back on itself. The point 145 m along the road
+// lies only 15 m away in the opposite direction. Do not spawn there.
+fixture()
+const magn=street(8401,8400),where=position(5.8,-.33,magn)
+Object.assign(r,where,{heading:magn.dir,v:17.5,intro:false,lessonRoad:[],gaps:[],random:()=>.11})
+r.populate()
+assert(!r.events.some(q=>dist(q,r)<58))
+assert(!r.cars.some(q=>dist(q,r)<58))
+r.random=null
+
 // The previous implementation rewarded a pass even 113 m down another road.
 fixture()
 let car=vehicle()
@@ -159,6 +231,24 @@ for(let i=0;i<300;i++){
   assert(dist(leader,follower)>4.4)
 }
 assert(follower.speed<3.1)
+
+// On Via Fratelli Magnone the barrier sat near the kerb on a bend.
+// The opposite van is over half a road away from it, still in lane.
+fixture()
+car=vehicle(10,1.5,6)
+const barrier={...position(25,2.4),kind:'lavori'}
+const oncoming=vehicle(28,-1.5,5,r.e,{dir:r.e.dir+Math.PI,lane:1.5})
+assert(r.yieldAtBlock(car,barrier,15),'Lascia passare chi viene di fronte')
+// Via Caterina Galzigna. The opposing car is waiting at the junction
+// the van has just left. Both used to wait forever behind the same link.
+car.clearing=r.e.a
+Object.assign(oncoming,{junction:r.e.a,crossAt:oncoming.s+4.1,shift:0})
+assert(!r.yieldAtBlock(car,barrier,15),'Liberare prima il centro dell’incrocio')
+oncoming.crossAt=oncoming.s+1
+assert(r.yieldAtBlock(car,barrier,15),'Chi è già impegnato deve poter passare')
+car.clearing=null
+Object.assign(oncoming,position(28,-5),{dir:r.e.dir+Math.PI,lane:1.5})
+assert(!r.yieldAtBlock(car,barrier,15),'Non aspettare veicoli su strade parallele')
 
 // Regression on Lungomare Clemente Tafuri. A car that had passed a
 // barricade kept its left blinker on for 50 s while waiting for the rider
@@ -236,6 +326,22 @@ for(const [type,width,length,gap,side,hits] of [
   const car=vehicle(20,1.56,6,r.e,{type,width,length})
   sample(car,gap,car.lane-side)
   assert.equal(r.crashes,hits)
+}
+
+// Via Brignano: head-on closing speed used to exceed the lateral
+// separation rate, putting the scooter inside the van for two frames.
+for(const hz of [30,60]){
+ fixture()
+ const truck=vehicle(50,0,7.55,road,van),p=position(52.5,.1,road)
+ Object.assign(r,p,{e:road.rev,heading:road.rev.dir,v:17.5,prevWorld:p,local:[road]})
+ for(let i=0;i<hz*2;i++){
+  r.traffic(1/hz)
+  assert(Math.abs(r.x-truck.x)>=truck.length||Math.abs(r.z-truck.z)>=truck.width)
+  r.v=Math.min(17.5,r.v+6/hz)
+  r.x-=road.dx*r.v/hz;r.z-=road.dz*r.v/hz
+ }
+ assert.equal(r.crashes,1)
+ assert(r.x<truck.x-truck.length,'Liberare il passaggio dopo il frontale')
 }
 
 // Cached geometry is immutable. A brake or turn light must affect one
@@ -328,7 +434,6 @@ for(const hz of [45,60,90])for(const at of [44,55,61,65]){
 }
 Math.random=rng(829);r.intro=false;r.reset(0)
 assert(drive(r,{buttons:true,pay:true}),'Lungomare e Traversa Santa Lucia')
-console.log('Traffico, distanze, schivate attive, contatti, serie e sette profili OK')
 
 // A slow approach at the lights, a scrape and a full rear-end impact
 // use the same car and geometry. Light contact cannot earn a pass.
@@ -342,4 +447,84 @@ for(const [v,pace,damage] of [[3,2,0],[3,0,6],[14,2,16]]){
  assert.equal(r.minorHits,Number(damage===6))
  assert(lead.spent&&lead.follow&&r.v<=pace)
  assert.equal(r.passes,0)
+}
+// A stationary queue can also form at a zebra with no traffic light.
+// Holding gas behind a stopped car cannot advance by a few cm per frame.
+for(const hz of [30,60]){
+ fixture()
+ const lead=vehicle(25,1.56,0)
+ sample(lead,-2.61,lead.lane,{v:9})
+ for(let i=0;i<5*hz;i++)r.step(1/hz,{gas:true})
+ assert(dist(r,lead)>=lead.length+.5&&r.v<.1)
+ assert.equal(r.crashes,1)
+ lead.v=5
+ for(let i=0;i<3*hz;i++)r.step(1/hz,{gas:true})
+ assert(r.v>1.5&&r.crashes===1,'Ripartire con la coda senza un altro urto')
+}
+
+// Pastore and Centola: a vehicle turning across us used to be able to
+// drive through the rider. A damage cooldown must not disable separation.
+for(const side of [-1,1])for(const hz of [30,60]){
+ fixture()
+ const van=vehicle(15,0,5,r.e,{type:'van',length:2.35,width:.96,speed:0})
+ const {x,z,s}=position(van.s+1,side*1.14)
+ Object.assign(r,{x,z,s,v:12,heading:r.e.dir-side*Math.PI/2,prevWorld:{x,z},local:[r.e],cool:.5})
+ r.traffic(1/hz)
+ const separation=side*((r.z-van.z)*r.e.dx-(r.x-van.x)*r.e.dz)
+ assert(separation>van.width+.26&&r.v<.1,'Il furgone attraversa lo scooter')
+ assert.equal(r.crashes,0)
+ // Even pressing the gas against the door must let the van finish
+ // crossing, otherwise rider and driver continually yield to each other.
+ for(let i=0;i<2*hz;i++){
+  r.v=.3
+  r.x+=side*r.e.dz*.02;r.z-=side*r.e.dx*.02
+  r.traffic(1/hz)
+ }
+ assert(van.s>17.5,'Ripartenza bloccata al contatto laterale')
+}
+fixture()
+car=vehicle(15,0,5,r.e,{speed:0,contact:true})
+{
+ const {x,z,s}=position(car.s+car.length+.1,car.width+.24)
+ Object.assign(r,{x,z,s,v:1,heading:r.e.dir-Math.PI/2,prevWorld:{x,z}})
+ r.traffic(1/30)
+ assert.equal(car.speed,0,'Il veicolo deve cedere il passo davanti al paraurti')
+ assert.equal(r.v,1,'Lo scooter deve poter liberare il passaggio')
+}
+console.log('Traffico, distanze, schivate attive, contatti, serie e sette profili OK')
+
+// Optional 30 Hz replay. This checks the rider centre against the actual
+// oriented traffic rectangles, not mesh overlap or camera visibility.
+if(process.argv.includes('--sagome')){
+ Math.random=rng(827)
+ const ride=new Ride(net,roadField(field(load('relief')),net))
+ ride.intro=false;ride.reset(0)
+ const stats={runs:0,completed:0,vehicles:0,frames:0,depth:0,waits:0}
+ for(let zone=0;zone<7;zone++)for(let n=0;n<40;n++){
+  const driver=new Driver(),seen=new Set(),seed=827+zone*13+n*7
+  Math.random=ride.random=rng(seed)
+  ride.streetSeed=seed;ride.roundIndex=n
+  ride.reset(zone,false,null,itinerary(net,zone,n,true))
+  let idle=0
+  for(let t=0;t<30*220&&!ride.finished;t++){
+   if(ride.encounter)ride.resolveParking(true)
+   const input=driver.input(ride)
+   ride.step(1/30,input)
+   if(ride.hold||ride.encounter||ride.road.chase||ride.finished)continue
+   // Includes legitimate queues, e.g. a driver waiting for a pedestrian.
+   if(input.gas&&!input.brake&&ride.v<.7&&ride.range>16&&!ride.road.flat){
+    if(++idle===61)stats.waits++
+   }else idle=0
+   for(const c of ride.cars){
+    const dx=ride.x-c.x,dz=ride.z-c.z
+    if(dx*dx+dz*dz>64)continue
+    const x=Math.sin(c.dir),z=-Math.cos(c.dir)
+    const depth=Math.min(c.width-Math.abs(dz*x-dx*z),c.length-Math.abs(dx*x+dz*z))
+    if(depth>0){seen.add(c.id);stats.frames++;stats.depth=Math.max(stats.depth,depth)}
+   }
+  }
+  stats.runs++;stats.vehicles+=seen.size
+  if(ride.done===3)stats.completed++
+ }
+ console.log(JSON.stringify(stats))
 }

@@ -30,7 +30,9 @@ export function readStory(data){
   if(completed(mask,won))chapters++
  }
  const owned=chapters===CHAPTERS&&data?.owned===ending({choices})?data.owned:0
- return {done,merit,chapters,choices,seen,owned,shifts:owned?integer(data?.shifts,1e8):0}
+ // One counter per district. Zero means the first order is still open.
+ const regulars=Array.from({length:7},(_,i)=>owned?integer(data?.regulars?.[i],1e7):0)
+ return {done,merit,chapters,choices,seen,owned,regulars,shifts:owned?integer(data?.shifts,1e8):0}
 }
 
 export function canRun(s,i,j){
@@ -78,5 +80,10 @@ export function mergeStory(base,local,next){
  }
  next.story=readStory(patch)
  if(b.owned&&!a.owned&&!c.owned)purchase(next)
- if(next.story.owned)next.story.shifts=Math.max(c.shifts,b.shifts)
+ if(next.story.owned&&next.story.owned===b.owned){
+  const add=(old,local,current,cap)=>Math.min(cap,current+Math.max(0,local-old))
+  next.story.shifts=add(a.shifts,b.shifts,c.shifts,1e8)
+  // Two tabs may finish the very same invitation, so count its first win once.
+  next.story.regulars=c.regulars.map((n,i)=>Math.max(n,b.regulars[i]))
+ }
 }

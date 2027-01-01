@@ -100,10 +100,38 @@ assert.deepEqual(bend(),{learned:null,window:12,skill:'Slalom'})
 const hit=seafront(3,false),protectedHit=seafront(3,true)
 assert(hit.loss>0&&Math.abs(protectedHit.loss-hit.loss*.5)<.01)
 assert.equal(hit.grade,protectedHit.grade)
+// Test a real stop on the waterfront just outside the inner circle.
+for(const choice of ['adjust','wait','deadline','ordinary']){
+ start(4,true)
+ r.meet=-1;r.bay=null
+ if(choice==='ordinary'){r.setup=bikes[0];r.job=null;r.skill=null}
+ for(let i=0;i<60*50&&!r.park;i++){
+  const brake=r.range<(choice==='ordinary'?23:18)
+  r.step(1/60,{gas:!brake,brake})
+ }
+ assert(r.range>6&&r.range<13.7,JSON.stringify([choice,r.range,r.time,r.v,r.park,r.done]))
+ if(choice==='deadline')r.time=.31
+ for(let i=0;i<23&&!r.done;i++)r.step(1/60,{brake:true})
+ if(choice==='adjust'||choice==='wait'){
+  assert.equal(r.done,0)
+  assert(r.correctingStop)
+  if(choice==='adjust'){
+   for(let i=0;i<60&&r.range>6.2;i++)r.step(1/60,{gas:true})
+   assert.equal(r.park,0)
+  }
+  for(let i=0;i<64&&!r.done;i++)r.step(1/60,{brake:true})
+ }
+ assert.equal(r.done,1,choice)
+ assert.equal(r.stopsClose,Number(choice==='adjust'))
+}
 const ordinary=seafront(4,false,14),perfect=seafront(4,true,14),early=seafront(4,true,18)
 assert.equal(preciseStop({setup:bikes[4]}),6)
 assert.equal(preciseStop({setup:bikes[4],free:true}),0)
 assert.equal(preciseStop({setup:bikes[2]}),0)
+const precisionShift={storyJob:{stat:'stopsClose',target:2},job:{kind:'clean'},stopsClose:1}
+assert.equal(preciseStop(precisionShift),6)
+assert.equal(preciseStop({...precisionShift,stopsClose:2}),0)
+assert.equal(preciseStop({...precisionShift,free:true}),0)
 assert.equal(preciseStop({setup:bikes[2],job:{kind:'precision',target:6}}),6)
 assert(perfect.stop<=6&&early.stop>6)
 assert.equal(perfect.skill,'Recupero')
