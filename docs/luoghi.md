@@ -103,3 +103,8 @@ Quando rigeneri la mappa, verifica anche gli indici dei tracciati in [metro.js](
 ### Verso lo stadio
 
 Cinque perimetri di sosta attorno all’Arechi provengono dalle aree pavimentate OpenStreetMap già incluse. Le righe, le vetture ferme e le fasce di accesso su viale Bandiera e viale Palumbo sono una ricostruzione scenografica. Non indicano la reale disponibilità di parcheggio. Riferimenti per l’area dello [stadio](https://comune.salerno.it/luogo/stadio-comunale-arechi) e per i parcheggi su [viale Palumbo](https://coparking.ch/it/Italy/parking/parcheggio-stadio-arechi-18748) e [piazzale Viani](https://coparking.ch/it/Italy/parking/parcheggio-stadio-arechi-18746).
+
+
+### Marina d’Arechi
+
+Cerca **Marina** o **porto turistico**. L’arrivo è su via Salvador Allende. Il varco segue il tracciato pedonale e i pontili riprendono gli assi della mappa. La struttura d’ingresso, i pennoni, gli scafi e il verde sono stilizzati. Il porto non è una destinazione per lo scooter oltre il marciapiede. Riferimenti per [il porto](https://www.comune.salerno.it/luogo/porto-marina-darechi) e [l’accesso](https://www.marinadarechi.com/marina/come-raggiungerci/).

@@ -1,3 +1,4 @@
+import {frontageGround,planting,seafrontRail} from './marina.js'
 import {piers} from './complessi.js'
 import {forecourts,paintParking,verges,planter,visibleCar} from './piazzali.js'
 import {trincerone,avenueGround,parkedCar} from './trincerone.js'
@@ -288,6 +289,7 @@ export class City{
     (x>1211&&x<1268&&z> -940&&z< -902)||
     (x>1268&&x<1310&&z> -1760&&z< -1723)))return
    if(x>151&&x<202&&z> -1288&&z< -1248&&z-.5*x> -1359)return
+   if((type===0||type===1)&&x>5250&&x<5280&&z>3023&&z<3076)return
    if(x>81&&x<560&&abs(z-.5*x+1362.1)<9)return
    if(x>2783&&x<2796&&z>-481&&z< -457)return
    if(x>-653&&x< -592&&z< -1308&&z> -1349)return
@@ -465,6 +467,11 @@ export class City{
   verges((x,z,a,type)=>{
    if(clear(x,z)&&decor(x,z,a,type))this.cell(F(x/tile),F(z/tile)).deco.push([x,z,a,19,1,0])
   })
+  planting((x,z,a,type)=>{
+   if(!clear(x,z))return
+   if(type===20&&[-4.7,4.7].some(u=>!clear(x+u*cos(a),z+u*sin(a))))return
+   decor(x,z,a,type)
+  })
   forecourts(map.land,inPolygon,clear,lot=>{
    index('lots',lot,lot.p,2)
    for(const [x,z,a,k,parked] of lot.slots)if(parked)
@@ -626,6 +633,7 @@ export class City{
   c.scale(scale,scale);c.translate(-x,-z);c.fillStyle='#dac8a6';c.fillRect(x,z,tile,tile);
   hillside(c,x,z,this.Y.raw||this.Y);
   if(job&&performance.now()>=job.until)yield;
+  frontageGround(c,x,z,tile);
   for(let [i,p] of t.areas){linea(p,c);c.fillStyle=['','#82b964','#ffda9d','#55b2cd','#c4b8ac'][i];c.fill()}
   if(t.lots)paintParking(c,t.lots,quality);
   gardenWater(c,x,z);
@@ -1021,6 +1029,7 @@ export class City{
   if(q)for(let [x,z,a,type,side,seed] of t.deco){
    if(job&&performance.now()>=job.until)yield;
    let r=rng(seed),y=Y(x,z),dx=sin(a)*side,dz=-cos(a)*side;
+   if(type===20){seafrontRail(b,Y,x,z,a,q===2);continue}
    if(type===19){planter(b,Y,x,z,a,q===2);continue}
    if(type===18){if(visibleCar(q,seed))parkedCar(b,x,z,a,seed,Y,q===2);continue}
    if(type===0){

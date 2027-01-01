@@ -74,7 +74,7 @@ const themes=[
  ['Parchi',/^(Parco |Giardino )/],
  ['Locali',/^(Bar |Pasticceria|Vicolo|McDonald|Burger King|Grand Hotel|Novotel)/],
  ['Cultura',/^(Centro Musicale|Museo|Archivio|Teatro|Sala Pasolini|Fondazione|Biblioteca|Conservatorio|Auditorium|The Space)/],
- ['Sport',/^(Stadio |Pala(Silvestri|Tulimieri)|Piscina)/],
+ ['Sport',/^(Stadio |Pala(Silvestri|Tulimieri)|Piscina|Marina d)/],
  ['Scuole',/^(Convitto|Università|Liceo|Istituto|Scuola|Alberghiero)/],
  ['Chiese',/^(Convento|Chiesa|Santa Maria|Cuore Immacolato)/],
  ['Stazioni',/^(Metro |Stazione )/],

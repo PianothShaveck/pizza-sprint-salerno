@@ -9,18 +9,19 @@ const axes=new Map([
 
 // Approximate the service apron opposite the cinema. The lines here
 // describe parking bays within the setback, not additional roads.
-function apron(x,z,a,left,right,width){
+function apron(x,z,a,left,right,width,occupancy=4){
  const p=[]
  for(const [u,v] of [[0,left],[width,left],[width,right],[0,right]])
   p.push(x+cos(a)*u-sin(a)*v,z+sin(a)*u+cos(a)*v)
- return [4,p,a]
+ return [4,p,a,occupancy]
 }
 export function forecourts(land,inside,clear,add){
  const bays=[
+  apron(4906.4,2667.7,.788,31,56,222,2),
   apron(5068,2485,.746,8,35,111),
   apron(4909,2629,-.791,-34,-8,173)
  ]
- for(const [kind,p,angle] of land.concat(bays)){
+ for(const [kind,p,angle,occupancy=2] of land.concat(bays)){
   if(kind!==4)continue
   const a=angle??axes.get(p[0]+'/'+p[1])
   if(a==null)continue
@@ -38,7 +39,7 @@ export function forecourts(land,inside,clear,add){
     if(![-1,1].every(d=>[-1,1].every(e=>inside(x+d*1.35*dx-e*2.6*dz,z+d*1.35*dz+e*2.6*dx,p))))continue
     const seed=round(x*19+z*13)
     if(!clear(x,z))continue
-    slots.push([x,z,a,seed,seed%9<(angle?4:2)])
+    slots.push([x,z,a,seed,seed%9<occupancy])
    }
   }
   add({p,slots,apron:!!angle})
@@ -89,8 +90,8 @@ export const visibleCar=(quality,k)=>quality===2||quality===1&&k%3===0
 // Low planted strips between the pavement and the service lanes.
 export function planter(b,Y,x,z,a,full){
  const y=Y(x,z)
- b.box(x,y-.07,z,4.55,.59,2.1,0xc0ad92,a)
- b.box(x,y+.22,z,4.66,.14,2.21,0xe6d6b8,a)
+ b.box(x,y-.27,z,4.55,.49,2.1,0xc0ad92,a)
+ b.box(x,y+.22,z,4.66,.09,2.21,0xe6d6b8,a)
  b.box(x,y+.305,z,4.3,.04,1.9,0x657947,a)
  for(const dir of [-1,1]){
   const X=x+dir*cos(a)*1.21,Z=z+dir*sin(a)*1.21

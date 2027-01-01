@@ -171,7 +171,7 @@ for(const p of bridges){
  assert.equal(City.prototype.highView.call(viewCity,x,z),0)
 }
 assert.equal(City.prototype.highView.call(viewCity,3732,1292),1)
-assert.equal(new Set(addresses.map(a=>a[1])).size,159)
+assert.equal(new Set(addresses.map(a=>a[1])).size,160)
 const centre={x:3732,z:1293}
 const ordered=nearbyPlaces(centre)
 assert.equal(ordered.length,addresses.length)
@@ -259,7 +259,7 @@ try{
   object.updateMatrixWorld()
   for(const {geometry} of object.children){
    const {position,uv}=geometry.attributes
-   assert(position.count<=3*(site.draw?7000:4800))
+   assert(position.count<=3*(site.draw?7000:4800),site.id+" · "+position.count/3)
    assert(position.array.every(Number.isFinite))
    if(uv)assert(uv.count===position.count&&uv.array.every(v=>v>=0&&v<=1))
    for(let i=0;i<position.count;i++)
@@ -322,4 +322,4 @@ try{
  metro.run(railScene,{...ride,tourTraffic:false},206)
  assert(metro.trains.every(t=>!t.visible))
 }finally{delete globalThis.document}
-console.log(fronts.places.length-9,'edifici, cinque parchi, acquedotto, Cittadella, Vestuti e sette stazioni, ricerca, ingombri, treni, riuso e rilascio OK')
+console.log(fronts.places.length-10,'edifici, cinque parchi, Marina, acquedotto, Cittadella, Vestuti e sette stazioni, ricerca, ingombri, treni, riuso e rilascio OK')

@@ -24,7 +24,7 @@ Quando tutti e quattro i ricambi base sono al massimo puoi anche scegliere una *
 
 Tocca **Giro libero**. Sposta la mappa e tocca **Luoghi** per sfogliare i dintorni per categoria. Oppure cerca una strada o scegli un punto, regola Traffico e Persone e premi **Parti**. Nessuna scadenza, nessuna buca. Puoi parlare con i gruppi, scattare foto e trovare cartoline. In corsa riapri la mappa e scegli fra **Tappa GPS** e **Teletrasporto**. Per sfidare il tuo fantasma tocca il cronometro accanto a una destinazione distante almeno 80 m.
 
-Nella ricerca di **Giro libero** scrivi «metro» per trovare la stazione Duomo Via Vernieri e le sei fermate da Centrale a Stadio Arechi. Cerca «Trincerone» per partire sul viale sopra la stazione, oppure «Grasso», «Cemusa», «Nettuno», «Martucci», «Vestuti», «Pinocchio» o «Acquedotto». [Vedi i 159 riferimenti urbani e le schermate](docs/luoghi.md). Li trovi anche durante le consegne. L'album resta di 14 cartoline.
+Nella ricerca di **Giro libero** scrivi «metro» per trovare la stazione Duomo Via Vernieri e le sei fermate da Centrale a Stadio Arechi. Cerca «Trincerone» per partire sul viale sopra la stazione, oppure «Grasso», «Cemusa», «Nettuno», «Martucci», «Vestuti», «Pinocchio», «Marina d’Arechi» o «Acquedotto». [Vedi i 160 riferimenti urbani e le schermate](docs/luoghi.md). Li trovi anche durante le consegne. L'album resta di 14 cartoline.
 
 In **Giro libero** puoi salutare i gruppi, giocare una mano di scopa, provare tre palleggi o scegliere un colore per la pittrice. A ogni caricamento 11 dei 15 gruppi possono cambiare posto. Se ti fermi al rosso, osserva i pedoni sulle strisce. Partono solo quando prevedono di avere spazio.
 

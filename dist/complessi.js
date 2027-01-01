@@ -1,3 +1,4 @@
+import {marina} from './marina.js'
 import {crown} from './quartieri.js'
 // Large open sites and linear structures. Coordinates in local metres
 // from OSM ways 421676162/3, 692584938, 671087469 and relations 1114314,
@@ -7,6 +8,7 @@ const white=0xfff5dc,stone=0xc9b592,slate=0x30414d,glass=0x516e79,
  brass=0xb1a570,green=0x3e7561,red=0x942d41,tufo=0xb69871
 
 export const sites=[
+ marina,
  {id:'grasso',x:3611.55,z:1361.1,radius:170,draw:grasso},
  {id:'vestuti',x:878,z:-1174,radius:430,draw:vestuti},
  {id:'archi',x:411,z:-1146,radius:380,draw:aqueduct},

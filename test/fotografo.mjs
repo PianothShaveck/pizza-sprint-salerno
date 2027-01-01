@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
 import * as T from '../dist/three.module.js'
+import {marina} from '../dist/marina.js'
+import {front} from '../dist/facciate.js'
+import {Batch} from '../dist/forme.js'
 import {City,nearWay} from '../dist/citta.js'
 import {Look} from '../dist/sguardo.js'
 import {Ride,field,streets,wrap,dist} from '../dist/corsa.js'
@@ -62,14 +65,30 @@ for(const cpu of [true,false]){
  const scene=new T.Scene(),city=new City(scene,map,Y,cpu)
  // The stadium forecourts share their layout across tiles and quality levels.
  const lots=new Set([...city.tiles.values()].flatMap(t=>t.lots||[]))
- assert.equal(lots.size,7)
+ assert.equal(lots.size,8)
  const parked=[...city.tiles.values()].flatMap(t=>t.deco.filter(d=>d[3]===18))
- assert(parked.length>20&&parked.length<150)
+ assert(parked.length>20&&parked.length<150,parked.length)
  assert.equal(parked.length,[...lots].flatMap(l=>l.slots.filter(s=>s[4])).length)
  const paths=map.paths.map(([,p])=>[null,0,0,0,p])
  for(const [x,z] of parked){
   assert(nearWay(x,z,map.roads)[0]>4.55)
   assert(nearWay(x,z,paths)[0]>2.5)
+ }
+ if(!cpu){
+  const water=map.land.filter(([k])=>k===3).map(([,p])=>({points:Array.from({length:p.length/2},(_,i)=>p.slice(i*2,i*2+2))}))
+  const site={b:new Batch(),signs:new Batch(),single:true}
+  let vessels=0
+  marina.draw({b:site.b,Y,frame(x,z,a,length){
+   if(length===15){
+    vessels++
+    for(const [d,t] of [[-6.45,2.1],[-6.45,-2.1],[7.5,0],[3.83,-2.1],[3.83,2.1]]){
+     const u=x+d*Math.cos(a)-t*Math.sin(a),v=z+d*Math.sin(a)+t*Math.cos(a)
+     assert(!city.noWater(u,v)||water.some(p=>isPointInPath(p,u,v)), 'Scafo a terra '+[u,v])
+    }
+   }
+   return front(site,x,z,a,length)
+  }})
+  assert(vessels>30)
  }
  const cam=new T.PerspectiveCamera(54,1,.18,14000)
  const stage={r,Y,city,cam,scene}

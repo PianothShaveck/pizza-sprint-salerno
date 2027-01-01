@@ -159,5 +159,6 @@ export const addresses=[
  [1575879330,"Metro Arbostella",4472.1,1951.6,0,"metropolitana stazione via salvador allende salerno mare m7",4487.4,2025.7],
  [1575879331,"Metro Stadio Arechi",5388.4,2475.9,0,"metropolitana stazione san leonardo ospedale m8",5448.6,2436.4],
  [672093589,"Grand Hotel Salerno",1305.9,-248.5,0,"",1347,-253],
+ ['marina',"Marina d’Arechi",5273.87,3047.13,0,"marina darechi porto turistico allende barche",5272.4,3099,0.07],
  [1158453853,"Le Cotoniere",1462,-3810.8,0,"centro commerciale",1450,-3763]
 ]
