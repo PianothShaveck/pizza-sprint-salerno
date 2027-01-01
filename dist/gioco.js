@@ -460,12 +460,12 @@ function signal(k,value){
  }
  const impacts={portiera:'Portellone',bump:'Tamponamento',curb:'Marciapiede',buca:'Buca',lavori:'Barriera',incidente:'Incidente'};
  if(impacts[k]){
-  stage.effects.burst(k);audio.fx('bump');stage.shake=stage.effects.reduced?0:.66;$('#crash').classList.add('hit');setTimeout(()=>$('#crash').classList.remove('hit'),140);
+  stage.effects.burst(k);audio.fx('bump');stage.shake=stage.effects.reduced?0:value?.graze?.18:.66;$('#crash').classList.add('hit');setTimeout(()=>$('#crash').classList.remove('hit'),140);
   if(config.sound&&phone&&navigator.userActivation?.hasBeenActive)navigator.vibrate?.(35);
   if(value?.lossCents&&!coach){resetReward();reward('−'+euro(value.lossCents),0)}
   const damage=value?.loss?' −'+value.loss+'%':''
   const delay=!sprint&&value?.delay?' · −'+value.delay+' s':''
-  flash((ride.maxi?.lossAt===ride.seconds?'Maxi perso · ':'')+impacts[k]+damage+delay,1120,'alert')
+  flash((ride.maxi?.lossAt===ride.seconds?'Maxi perso · ':'')+(value?.graze?'Contatto':impacts[k])+damage+delay,1120,'alert')
  }
 }
 function ratingDetail(r){

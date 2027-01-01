@@ -289,3 +289,17 @@ for(const hz of [45,60,90])for(const at of [44,55,61,65]){
 Math.random=rng(829);r.intro=false;r.reset(0)
 assert(drive(r,{buttons:true,pay:true}),'Lungomare e Traversa Santa Lucia')
 console.log('Traffico, distanze, schivate attive, contatti, serie e sette profili OK')
+
+// A slow approach at the lights, a scrape and a full rear-end impact
+// use the same car and geometry. Light contact cannot earn a pass.
+for(const [v,pace,damage] of [[3,2,0],[3,0,6],[14,2,16]]){
+ fixture()
+ r.setup=null;r.tune=[0,0,0,0];r.pro=[]
+ const lead=vehicle(25,1.56,6,r.e,{speed:pace})
+ sample(lead,-2.61,lead.lane,{v})
+ assert.equal(r.damage,damage)
+ assert.equal(r.crashes,Number(damage>0))
+ assert.equal(r.minorHits,Number(damage===6))
+ assert(lead.spent&&lead.follow&&r.v<=pace)
+ assert.equal(r.passes,0)
+}

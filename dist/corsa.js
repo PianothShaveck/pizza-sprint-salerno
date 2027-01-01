@@ -552,20 +552,21 @@ export class Ride{
  impact(value,kind){
   if(this.cool>0)return;
   const before=this.quality
-  if(kind==='buca'||kind==='curb')this.minorHits++
+  const graze=kind==='bump'&&value<=7;
+  if(kind==='buca'||kind==='curb'||graze)this.minorHits++
   this.kick=this.slide=0;this.pulling=false;
   this.chainTime=0;this.corner=null;this.lastPass=null;this.lastSteer=-Infinity;
   const absorption=this.shellUsed?0:(this.pro?.[3]||0)*.25;
   this.shellUsed=true;
   this.cool=1.05;this.damage+=value*(1-.2*this.tune[3])*(this.setup?.damage??1)*(1-absorption);this.crashes++;this.chain=0;this.boost=0;
-  const loss=kind==='incidente'||kind==='bump'?.62:kind==='curb'?.24:.4;
+  const loss=graze?.18+value*.03:kind==='incidente'||kind==='bump'?.62:kind==='curb'?.24:.4;
   const delay=impactDelay(this,value);this.impactSeconds+=delay;this.time=max(0,this.time-delay);
   if(this.duo)this.duo.penalty=(this.duo.penalty||0)+delay;
   if(this.maxi)strain(this,0,this.v<6?.52:value<=9?.72:1);
   this.v*=1-loss*impactScale(this);
   const lossCents=this.free?0:Math.ceil(this.looseBonus/20)*5;
   this.bag-=lossCents;
-  this.stun=.16*impactScale(this);this.emit(kind,{delay,lossCents,loss:Math.max(0,before-this.quality)})
+  this.stun=(graze?.055:.16)*impactScale(this);this.emit(kind,{delay,lossCents,graze,loss:Math.max(0,before-this.quality)})
  }
  get hasSpare(){return this.chip===3&&this.spare}
  // A lesson invites a novice to commit to a straight burst. Even a
@@ -1174,11 +1175,26 @@ export class Ride{
     if(restart)c.restartLimit=limit
    }else c.restartLimit=null;
    if(abs(gap)<l&&abs(side)<w){
-    if(!c.contact&&this.v>1.3&&(!same||this.v>speed+.2)){
-     this.impact(c.type==='scooter'?11:c.type==='van'?19:16,'bump');c.spent=true;c.follow=same&&gap<0
+    const pace=min(speed,c.speed)
+    if(!c.contact&&this.v>1.3&&(!same||this.v>pace+.2)){
+     // At a queue the boxes can meet as both riders ease off. Settle
+     // behind the vehicle instead of applying a full-speed crash.
+     const ahead=same&&gap<0
+     const closing=max(0,this.v-pace)
+     const settling=ahead&&align>.97&&gap< -length&&this.v<5&&closing<1.6
+     if(!settling){
+      const full=c.type==='scooter'?11:c.type==='van'?19:16
+      // Account for a small speed difference on a straight, but retain
+      // the risk of swerving at speed or meeting oncoming traffic.
+      const speedAtImpact=same?max(closing,this.v*.6):this.v
+      const value=max(3,Math.round(full*min(1,speedAtImpact/8)))
+      this.impact(value,'bump')
+     }
+     if(settling)c.restartLimit=pace
+     c.spent=true;c.follow=ahead
     }
     c.contact=true;
-    if(same&&gap< -length)this.v=min(this.v,speed);
+    if(same&&gap< -length)this.v=min(this.v,pace);
     else this.deflect(c,side,w,dt)
    }else if(abs(gap)>l+1.22||abs(side)>w+.74)c.contact=false;
    const kind=same&&this.v>speed+.3?'pass':align<-.78?'dodge':null;
