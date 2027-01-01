@@ -95,7 +95,7 @@ function request(r){
 function danger(q,list){
  const dx=sin(q.dir),dz=-cos(q.dir)
  for(const o of list){
-  if(o.kind==='turbo'||o.kind==='bonus')continue
+  if(o.kind==='turbo'||o.kind==='bonus'||o.kind==='dosso')continue
   const x=o.x-q.x,z=o.z-q.z,m=x*dx+z*dz
   if(m< -7||m>35)continue
   const side=abs(z*dx-x*dz)

@@ -408,7 +408,26 @@ function extra(){
  b.quad([-.057,.137,.029],[.057,.137,.029],[.057,-.289,.029],[-.057,-.289,.029],ink)
  return b.mesh(flat)
 }
-const build={extra,slice,portiera:mercato,buca:hole,lavori:barricade,incidente:wreck,bonus:()=>token(true),turbo:()=>token(false)}
+// A rubber speed table, painted on both approaches. Model X is
+// normalised and scaled to this particular road when taken from the pool.
+function hump(){
+ const b=new Batch()
+ for(const sign of [-1,1]){
+  const p=(u,v)=>[u,.012+.12*Math.min(1,(1.59-v)/.94),v*sign]
+  // The rubber and paint share edges, not overlapping faces.
+  for(let i=0;i<11;i++){
+   const a=i/11-.5,c=(i+1)/11-.5
+   b.quad(p(a,1.59),p(c,1.59),p(c,.65),p(a,.65),i%2?ink:0xffbd22)
+   b.quad(p(a,.65),p(c,.65),p(c,0),p(a,0),i%2?0xffda49:0x363b44)
+  }
+  for(const x of [-.32,-.1,.1,.32]){
+   const a=(u,v)=>[u,.009,sign*v]
+   b.tri(a(x-.061,2.96),a(x+.061,2.96),a(x,1.99),white)
+  }
+ }
+ return b.mesh()
+}
+const build={dosso:hump,extra,slice,portiera:mercato,buca:hole,lavori:barricade,incidente:wreck,bonus:()=>token(true),turbo:()=>token(false)}
 export class Imprevisti {
   constructor(scene,Y,cpu=false) {
     this.Y=Y;this.limit=cpu?90:137;this.detail=cpu?37:56
@@ -430,7 +449,7 @@ export class Imprevisti {
       const m=this.mesh(name,make);parent.add(m);return m
     }
     const model=add(kind,build[kind])
-    const far=kind==='extra'||kind==='portiera'||kind==='slice'?model:add('far-'+kind,()=>distant(kind))
+    const far=kind==='dosso'||kind==='extra'||kind==='portiera'||kind==='slice'?model:add('far-'+kind,()=>distant(kind))
     const o={kind,group,pickup,model,far}
     if(kind==='portiera'){
       o.gate=add('portellone',gate);o.gate.position.set(.709,.806,.279)
@@ -461,6 +480,7 @@ export class Imprevisti {
     const floor=o.pickup?o.shadow:o.group
     floor.rotation.set(pitch,-dir,roll,'YXZ')
     o.group.position.set(x,Y(x,z)+.023,z)
+    if(item.kind==='dosso')o.group.scale.x=item.e.w-.52
     o.x=x;o.z=z;o.dir=dir;o.hit=!!item.hit;o.flash=-Infinity
     o.phase=(sin(x*15.3+z*.37)+1)*PI
     if(o.sparks)o.sparks.visible=false

@@ -127,7 +127,7 @@ export function drawMap(canvas,d,r,opt={}){
   ctx.restore()
  }
  if(!atlas){
-  for(let q of r.events)if(!q.hit&&q.kind!=='bonus'&&q.kind!=='turbo')dot(q,mini?4.6:5,'#ff8154');
+  for(let q of r.events)if(!q.hit&&q.kind!=='dosso'&&q.kind!=='bonus'&&q.kind!=='turbo')dot(q,mini?4.6:5,'#ff8154');
   if(!mini)for(let c of r.cars)dot(c,4.2,'#eff3fc');
   if(r.waypoint)dot(r.waypoint,11,'#e9a1ff')
  }

@@ -363,6 +363,10 @@ function signal(k,value){
  if(k==='collect'){
   const {kind,amount,chain}=value;
   if(!free&&!stock()&&(kind==='pass'||kind==='curve'||kind==='dodge'))save();
+  if(kind==='dosso'){
+   stage.effects.burst('bonus');audio.fx('bonus',3)
+   reward('Rilancio',amount);return
+  }
   if(kind==='extra'){
    stage.effects.burst('bonus');audio.fx('bonus',4)
    reward(value.label+' ⚡',amount);return
@@ -1263,13 +1267,13 @@ function hud(t,brakeHeld){
  $('#left').classList.toggle('passing',overtake===-1&&!coach&&!braking&&!stop);
  $('#rightKey').classList.toggle('passing',overtake===1&&!coach&&!braking&&!stop);
  $('#gas').classList.toggle('hint',!r.move&&!r.hold);
- $('#gas').classList.toggle('kickReady',r.kick>0&&!r.pulling&&!r.boost&&!r.hold);
+ $('#gas').classList.toggle('kickReady',(r.hump?.ready||r.kick>0&&!r.pulling)&&!r.boost&&!r.hold);
  $('#brake').classList.toggle('loaded',Math.abs(r.corner?.loaded||0)>=.082&&!r.hold);
  $('#brake').classList.toggle('hint',stop||tooFast);
  $('#speed').classList.toggle('warn',tooFast||slowing||stop);
  missed=!free&&!approaching&&r.range<41;
  teach(r,stop&&!brakeHeld&&r.v>1.6,curve&&(tooFast||turn.m<=8),turn);
- orderHud(r,stop||slowing||tooFast||!!coach||!!r.hint||!!r.draftSide);
+ orderHud(r,stop||slowing||tooFast||!!coach||!!r.hint||!!r.draftSide||!!r.humpCue);
  let hint='',tone='';
  const light=r.move&&r.light;
  const red=light&&light.color==='red'&&light.m<min(43,max(16,r.v*r.v/(2*r.brakes)+r.v+12));
@@ -1308,6 +1312,7 @@ function hud(t,brakeHeld){
   else if(light.window&&light.m>10)hint='In coda · Stop'
   else if(light.m>=3&&light.m>r.v*r.v/(2*r.brakes)+2&&light.left>r.v/r.brakes+.25)hint=light.window?'Fermati qui':'Rosso · Stop '+(free?'+ turbo':'+0,35 €')
  }else if(r.draftSide&&!coach&&!braking&&!stop){hint=r.draftSide===1?'Scia · Passa a destra':'Scia · Passa a sinistra';tone='good'}
+ else if(r.humpCue&&!coach&&!braking&&!r.hint){hint=r.humpCue;tone=r.hump?.ready?'good':'parking'}
  else if(!r.move&&r.night){hint=r.customer.name;tone='good'}
  else if(!r.move&&cup){hint=r.exam?(pace?.best?'Record · '+clock(pace.best.time):'Oro entro '+clock(cup.gold).split(',')[0]):cup.label;tone='good'}
  else if(!r.move&&r.bundle){hint=batchOrder(r.bundle)+' · '+r.bundle.hot+'/3 calde';tone='good'}

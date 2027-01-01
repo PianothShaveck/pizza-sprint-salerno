@@ -1,3 +1,4 @@
+import {humpSite,approachHump,rollHump} from './dossi.js'
 import {sideOrder,collectSideOrder} from './bivi.js'
 import {nightClient,nightJob} from './notte.js';
 import {resetSoccorso,soccorso} from './soccorso.js';
@@ -204,6 +205,7 @@ export class Ride{
   // The top box takes the full hit. Each box below it is shielded by
   // the one above. Heat loss and the deadline apply to the entire stack.
   else this.damage*=.5
+  this.hump=null;this.humpCue='';this.ridge=this.nose=0;
   this.shellUsed=false;this.park=0;this.move=false;this.bag=0;
   if(this.maxi)loadStack(this);
   this.slide=this.kick=this.scrape=0;this.pulling=false;
@@ -683,8 +685,9 @@ export class Ride{
    if(!start&&e.w>=5.4&&(kind==='buca'||kind==='lavori')&&random()<.38)lane*=.47;
    if(fixedLane!==undefined)lane=fixedLane;
    if(kind==='portiera')lane=sign*(e.w*.5-.86);
+   if(fixedLane===undefined&&humpSite(this,e,s,kind)){kind='dosso';lane=0}
    let p=along(e,s,lane);
-   const gap=car?14:kind==='incidente'?42:20;
+   const gap=car?14:kind==='dosso'?68:kind==='incidente'?42:20;
    if(this.goal&&dist(p,this.goal)<gap||this.duo?.alt&&dist(p,this.duo.alt)<gap)return;
    if(!start&&!car&&!cash(kind)&&this.net.lights?.reserved(p))return;
    if(!first&&!car&&this.sideOrder&&!this.sideOrder.mark.hit&&dist(p,this.sideOrder.mark)<10)return;
@@ -713,7 +716,11 @@ export class Ride{
     c.straight=true;this.planTraffic(c)
    }
    let i=0,d=-(this.route[0]===this.e?this.s:this.e.l-this.s);
-   let next=start?13:32;
+   // Later ordinary shifts alternate a local convoy, a quieter opening
+   // and the usual mix. No extra random draw in lessons or ranked races.
+   const returning=this.roundIndex>=2&&!this.offerDouble&&!this.bundle&&this.intro===false&&!this.cup&&!this.daily&&!this.stock&&!this.night;
+   const wave=returning?(this.roundIndex+this.done+this.trafficZone)%3:0;
+   let next=start?13:wave===1?41:wave===2?54:32;
    const lesson=[[13,'bonus',0],[27,'auto',1.89],[51,'bonus',-1.42],[75,'buca',.55],[139,'lavori',-1.17],[166,'auto',-1.56],[200,'turbo',.75],[239,'bonus',2.45],[277,'portiera',-2.54]];
    let menu=profile.mix.slice();
    if(!start)for(let k=menu.length-1;k>0;k--){let j=random()*(k+1)|0;[menu[j],menu[k]]=[menu[k],menu[j]]}
@@ -725,10 +732,15 @@ export class Ride{
       next=lesson[i]?.[0]??Infinity;continue
      }
      let kind=menu[i%menu.length],sign=random()<.5?1:-1;
+     const convoy=wave===1&&i<2&&e.w>=5.4&&this.left>215;
+     if(convoy){kind='auto';sign=1}
      if(!e.r[2]&&kind==='auto')sign=1;
      if(kind==='auto'&&e.w<5.4)kind='bonus';
-     place(e,next-d,sign,kind,4+random()*2);
-     next+=profile.step+random()*16;i++
+     place(e,next-d,sign,kind,(convoy?5.5:4)+random()*2);
+     const space=random();
+     next+=convoy&&!i?25+space*6:wave===2?profile.step+14+space*29:
+      wave===1?profile.step+space*31:profile.step+space*16;
+     i++
     }
     d+=e.l;if(d>=(start?286:234))break
    }
@@ -805,7 +817,7 @@ export class Ride{
     // must also clear the whole gap *between* it and the player.
     if(hint){
      const blocked=q=>{
-      if(q===o||cash(q.kind))return false;
+      if(q===o||q.kind==='dosso'||cash(q.kind))return false;
       const x=q.x-this.x,z=q.z-this.z,m=x*e.dx+z*e.dz;
       const rear=q.kind?size[q.kind][1]+.3:q.length+.9;
       if(m< -rear||m>ahead+13)return false;
@@ -920,7 +932,7 @@ export class Ride{
    if(front> -10&&front<(cos(e.dir-f.dir)>.8?18:38)&&abs(z*e.dx-x*e.dz-offset)<f.width+.62)return 0
   }
   for(const q of this.events){
-   if(cash(q.kind))continue;
+   if(cash(q.kind)||q.kind==='dosso')continue;
    const x=q.x-c.x,z=q.z-c.z,front=x*e.dx+z*e.dz;
    if(front> -4&&front<21&&abs(z*e.dx-x*e.dz-offset)<size[q.kind][0]+.3)return 0
   }
@@ -951,7 +963,8 @@ export class Ride{
   if(scooter)c.lean=mix(c.lean,clamp(yaw*speed*.039,-.36,.36),min(1,dt*8));
   c.x=e.a.x+e.dx*c.s+cos(c.dir)*c.lane;c.z=e.a.z+e.dz*c.s+sin(c.dir)*c.lane
  }
- traffic(dt,brake=false){
+ traffic(dt,brake=false,gas=false){
+  rollHump(this,dt,gas,brake);
   if(dist(this.prevWorld,this)>33)this.populate();
   let danger=58;this.hint=null;this.passSide=0;
   const sx=sin(this.heading),sz=-cos(this.heading);
@@ -977,8 +990,11 @@ export class Ride{
     continue
    }
    let side=dx*q.e.dz-dz*q.e.dx,gap=dx*q.e.dx+dz*q.e.dz;
-   let [w,l]=size[q.kind];
    let fwd=dx*sx+dz*sz,align=sx*q.e.dx+sz*q.e.dz;
+   if(q.kind==='dosso'){
+    approachHump(this,q,gap,side,align,gas,brake,dt);continue
+   }
+   let [w,l]=size[q.kind];
    if(q.kind==='portiera'){
     // Start the swing far enough in advance even at full boost. It
     // stays where it is near the rider and closes after they have left.
@@ -1041,7 +1057,7 @@ export class Ride{
    const room=max(0,e.w*.5-width-.15),laneWidth=min(room,clamp(e.w*.23,1.33,1.7));
    let target=e.r[2]?c.homeLane*laneWidth:min(room,e.lane),blocked=Infinity;
    for(let q of this.events){
-    if(cash(q.kind)||q.kind==='buca')continue;
+    if(cash(q.kind)||q.kind==='buca'||q.kind==='dosso')continue;
     let dx=q.x-c.x,dz=q.z-c.z,gap=dx*e.dx+dz*e.dz;
     if(gap< -5||gap>25||gap>=blocked)continue;
     let offset=dz*e.dx-dx*e.dz+c.lane;
@@ -1156,7 +1172,7 @@ export class Ride{
   this.against=this.wrong?this.against+(this.v>1?dt:0):0;
   this.blockedCredits=this.against>=2-1e-8;
   if(this.blockedCredits){this.chain=this.chainTime=0;this.corner=null}
-  if(this.move){this.traffic(dt,brake);rideLine(this);soccorso(this,dt,brake)}
+  if(this.move){this.traffic(dt,brake,gas);rideLine(this);soccorso(this,dt,brake)}
   if(this.time<=0){this.finished=true;this.emit('timeout');return}
   if(this.move&&this.sideOrder)collectSideOrder(this);
   const j=this.job;

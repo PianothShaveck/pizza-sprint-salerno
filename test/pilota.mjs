@@ -7,7 +7,7 @@ export function preventivo(r,input){
   const lane=(r.z-e.a.z)*e.dx-(r.x-e.a.x)*e.dz
   let nearest=Infinity,target=0
   for(const list of [r.cars,r.events])for(const q of list){
-    if(q.kind==='bonus'||q.kind==='turbo'||q.spent)continue
+    if(q.kind==='bonus'||q.kind==='turbo'||q.kind==='dosso'||q.spent)continue
     const align=Math.cos((q.dir??q.e.dir)-e.dir)
     if(Math.abs(align)<.8||!q.kind&&r.v<q.speed+1&&align>.8)continue
     const dx=q.x-r.x,dz=q.z-r.z,front=dx*e.dx+dz*e.dz,side=dz*e.dx-dx*e.dz+lane

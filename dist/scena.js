@@ -194,8 +194,9 @@ export class Stage{
    cam.fov=landscape?74:88;cam.updateProjectionMatrix()
   }
   this.lookMode?.frame();
-  bike.position.set(r.x,r.y+.026+Math.sin(t*11)*r.v*.00045,r.z);
-  bike.rotation.set(this.pitch,-hd-r.steer*.075-r.slide*.137,-r.roll*.87,'YXZ');
+  const lift=this.effects.reduced?0:r.ridge||0;
+  bike.position.set(r.x,r.y+lift+.026+Math.sin(t*11)*r.v*.00045,r.z);
+  bike.rotation.set(this.pitch+(this.effects.reduced?0:r.nose||0),-hd-r.steer*.075-r.slide*.137,-r.roll*.87,'YXZ');
   bike.children[0].rotation.z=r.roll*.87;
   bike.userData.animate(dt,r.v,clamp(r.roll*1.7,-1,1),braking,t);
   this.tray.visible=!!r.maxi&&!home;

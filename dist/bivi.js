@@ -33,7 +33,7 @@ function counter(r,edges,length){
  }
 }
 export function sideOrder(r,forwardLink){
- if(r.free||r.stock||r.daily||r.cup||r.exam||r.night||r.bundle||r.maxi||r.duo?.alt||
+ if(r.free||r.stock||r.daily||r.cup||r.exam||r.night||r.bundle||r.duo?.alt||
     r.intro!==false||r.waypoint||r.left<185||r.route.length<3||r.offered)return null
  const path=r.route,at=new Map()
  let d=path[0]===r.e?-r.s:r.s-r.e.l
