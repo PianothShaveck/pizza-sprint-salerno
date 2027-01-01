@@ -113,6 +113,19 @@ const along=(e,s,side=0)=>({x:e.a.x+e.dx*s-e.dz*side,z:e.a.z+e.dz*s+e.dx*side});
 const oriented=(e,h)=>e.rev&&cos(h-e.dir)<0?e.rev:e;
 const size={portiera:[1.97,2.1],buca:[1.15,1.43],lavori:[1.21,1.69],incidente:[1.48,2.93]};
 const cash=k=>k==='bonus'||k==='turbo';
+// An obstacle just inside a bend reaches a rider rounding the corner
+// even when it clears the straight part of the same lane. Check both
+// ends in the direction of the obstacle's edge, including reverse travel.
+function insideBend(q,offset){
+ const {e,s}=q;
+ if(s<4)for(const f of e.a.inc){
+  if(f.dx*e.dx+f.dz*e.dz>.8&&(f.dx*e.dz-f.dz*e.dx)*Math.sign(offset)<-.16)return true
+ }
+ if(e.l-s<4)for(const f of e.b.out){
+  if(f.dx*e.dx+f.dz*e.dz>.8&&(e.dx*f.dz-e.dz*f.dx)*Math.sign(offset)<-.16)return true
+ }
+ return false
+}
 // When a rider deliberately takes a side street, prefer a short loop
 // forward to an immediate U-turn. The directed road graph and its cached
 // plan stay intact. The optional prefix must reconnect without revisiting
@@ -207,6 +220,49 @@ export class Ride{
  get brakingDistance(){
   const deceleration=this.brakes+this.slope*5;
   return Math.log1p(.003*this.v*this.v/deceleration)/.006
+ }
+ // Estimate mean speed over the next two seconds of a launch. Cap
+ // the gain at low speed so a slow queue doesn't fill the HUD.
+ get approachSpeed(){
+  const top=this.maxSpeed+(this.boost?7:0);
+  return this.v+min(this.v*.6,6,max(0,top-this.v)*.5)
+ }
+ hazardHint(guided=false){
+  const q=this.hint,turn=this.instr;
+  const reach=max(19,this.approachSpeed*(this.wet?2.45:2.28));
+  if(q&&!this.warned?.contact){
+   if(q.kind!=='buca'&&q.kind!=='lavori')return q.m<max(19,this.v*2.15)?q:null;
+   // Keep the guided HUD quiet about hazards beyond an exit or
+   // the last stop unless the rider still needs braking room.
+   if(q.m<reach){
+    if(!guided||!this.warned||q.m<=this.brakingDistance+this.v*.75+2)return q;
+    if(q.m<=this.left+6&&(!turn||abs(turn.angle)<=.53||q.m<=turn.m+6||
+       this.route.includes(this.warned.e)||this.route.includes(this.warned.e.rev)))return q
+   }
+  }
+  if(!guided||this.free||!this.move||this.lessonRoad.length||this.route[0]!==this.e)return null;
+  // On a guided ride a tight bend can hide the next few links. Only
+  // preview the selected branch, and only the first metres after a
+  // turn. This cue never enters steering, collision or scoring logic.
+  const lane=(this.z-this.e.a.z)*this.e.dx-(this.x-this.e.a.x)*this.e.dz;
+  let best=null;
+  for(const o of this.events){
+   if(o.contact||o.kind!=='buca'&&o.kind!=='lavori'||dist(o,this)>reach)continue;
+   let start=-this.s;
+   for(const e of this.route){
+    if(start>=reach)break;
+    if(o.e!==e&&o.e!==e.rev){start+=e.l;continue}
+    const m=start+(o.e===e?o.s:e.l-o.s);
+    if(m<=0||m>=(best?.m??reach))break;
+    const after=turn&&abs(turn.angle)>.53&&turn.m<m;
+    if(after&&(!turn.w||turn.m>10||m-turn.m>13))break;
+    const side=(o.e===e?o.lane:-o.lane)-(after?0:lane);
+    const margin=!after&&abs(sin(e.dir-this.e.dir))>.5?.45:.18;
+    if(abs(side)<size[o.kind][0]+margin)best={kind:o.kind,id:o.id,m,side,after};
+    break
+   }
+  }
+  return best
  }
  get grip(){return (1+this.tune[2]*.115)*(this.setup?.grip??1)*(this.wet?.91:1)*(1+(this.pro?.[2]||0)*(this.wet?.07:.04))}
  begin(p){
@@ -1031,12 +1087,7 @@ export class Ride{
   if(scooter)c.lean=mix(c.lean,clamp(yaw*speed*.039,-.36,.36),min(1,dt*8));
   c.x=e.a.x+e.dx*c.s+cos(c.dir)*c.lane;c.z=e.a.z+e.dz*c.s+sin(c.dir)*c.lane
  }
- traffic(dt,brake=false,gas=false){
-  rollHump(this,dt,gas,brake);
-  if(dist(this.prevWorld,this)>33)this.populate();
-  const previous=this.warned;this.warned=null;
-  let danger=58;this.hint=null;this.passSide=0;
-  const sx=sin(this.heading),sz=-cos(this.heading);
+ lookAhead(){
   // Look along the physical continuation of the lane, never the GPS path.
   // The tangent of a barrier 45 m around a bend can miss the rider by metres.
   if(this.lookEdge!==this.e){
@@ -1047,6 +1098,15 @@ export class Ride{
     this.lookRoad.add(e);if(e.rev)this.lookRoad.add(e.rev)
    }
   }
+  return this.lookRoad
+ }
+ traffic(dt,brake=false,gas=false){
+  rollHump(this,dt,gas,brake);
+  if(dist(this.prevWorld,this)>33)this.populate();
+  const previous=this.warned;this.warned=null;
+  let danger=58;this.hint=null;this.passSide=0;
+  const sx=sin(this.heading),sz=-cos(this.heading);
+  this.lookAhead();
   const lights=this.lessonRoad.length&&this.odometer<300?null:this.net.lights;
   if(lights)lights.tick(this,dt,brake);
   const lane=(this.z-this.e.a.z)*this.e.dx-(this.x-this.e.a.x)*this.e.dz;
@@ -1083,13 +1143,15 @@ export class Ride{
     const width=q.kind==='portiera'?2.15:w
     const cross=abs(dz*sx-dx*sz)
     const margin=projected?(this.lessonRoad.length?.04:.18):.28
-    const onCourse=(projected||cross<3.5&&abs(align)>.63)&&abs(offset)<width+margin
+    const inside=projected&&!this.lessonRoad.length&&(q.kind==='buca'||q.kind==='lavori')&&
+     abs(offset)<width+.46&&insideBend(q,offset)
+    const onCourse=inside||(projected||cross<3.5&&abs(align)>.63)&&abs(offset)<width+margin
     const close=fwd<max(11,this.v*1.07)&&abs(align)>.72
     const converging=close&&cross<width+.1&&abs(offset)<width+1
     const retain=previous===q&&abs(offset)<width+.58&&(projected||cross<4)
     if(onCourse||!this.lessonRoad.length&&(converging||retain)){
      this.warned=q;
-     danger=fwd;this.hint={kind:q.kind,m:fwd,side:align>0?-offset:offset}
+     danger=fwd;this.hint={kind:q.kind,id:q.id,m:fwd,side:align>0?-offset:offset}
     }
    }
    if(abs(gap)<l&&abs(side)<w){

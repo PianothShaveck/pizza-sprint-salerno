@@ -5,6 +5,22 @@ import {roadField} from '../dist/pendenza.js'
 import {commission,objective,kitchenShift,startCommission,routeFor} from '../dist/commissioni.js'
 import {CHAPTERS,readStory,enter,stamp,due,purchase,crossroads} from '../dist/diario.js'
 import {script,cast} from '../dist/copione.js'
+import {hub,resultPanel} from '../dist/storia.js'
+
+// Keep first-day credit even before the van is introduced.
+{
+ const story=readStory(),cfg={story,bank:2400}
+ enter(story,0)
+ assert.match(hub(cfg,0),/Lungomare/)
+ for(const j of [0,1,3]){
+  const job=commission(story,0,j),result=stamp(story,0,j,true)
+  const receipt=resultPanel(cfg,job,{money:900,pending:0,done:3,[job.stat]:job.target},result,'')
+  assert.doesNotMatch(receipt+hub(cfg,0),/Forno|sconto|620 €/i)
+ }
+ enter(story,1,2)
+ assert.equal(due(story),60500)
+ assert.match(hub(cfg,1),/Forno · 605 €/)
+}
 
 const net=streets(load('salerno')),ground=roadField(field(load('relief')),net)
 let paid=0

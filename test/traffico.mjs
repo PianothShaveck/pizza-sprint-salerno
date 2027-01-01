@@ -55,6 +55,46 @@ const gate={...position(18,1),kind:'lavori'}
 r.events=[gate]
 sample(gate,0,1,{v:4})
 assert.equal(r.crashes,1)
+// At Via Panoramica per Giovi the hole sits less than a metre
+// from the corner, on the reverse OSM edge. Only the inside clips
+// the normal line through that bend.
+for(const kind of ['buca','lavori'])for(const sign of [-1,1]){
+ fixture();r.lessonRoad=[]
+ const e=net.nodes[14662].out.find(f=>f.b.i===14661)
+ r.e=net.nodes[14660].out.find(f=>f.b.i===14661)
+ const q={...position(.95,sign*1.5,e),kind}
+ r.events=[q]
+ const p=position(8,0)
+ Object.assign(r,p,{heading:p.dir,v:17.5,prevWorld:p})
+ r.traffic(1/60)
+ assert.equal(!!r.hazardHint(),sign>0,kind)
+ if(sign>0){
+  // A planned turn before this hazard should leave the GPS cue
+  // alone unless the rider is carrying too much speed to stop.
+  r.instr={m:9,angle:.9};r.route=[r.e];r.left=100
+  assert(!r.hazardHint(true))
+  assert(r.hazardHint(false))
+  r.v=28
+  assert(r.hazardHint(true))
+ }
+}
+// At Piccinini the hole is 7 m down the right branch. The guided
+// preview must disappear on rerouting, with GPS off or in a clear lane.
+fixture();r.lessonRoad=[]
+const fork=net.nodes[2090].out[0],exit=fork.b.out.find(e=>e.b.i===7860)
+const p=position(fork.l-6,0,fork)
+Object.assign(r,p,{heading:p.dir,v:7,prevWorld:p,route:[fork,exit],
+ instr:{m:6,w:exit.w,angle:exit.dir-fork.dir}})
+r.events=[{...position(7,-1,exit),kind:'buca'}]
+r.traffic(1/60)
+assert.equal(r.hazardHint(),null)
+assert.equal(r.hazardHint(true).after,true)
+assert.equal(r.hazardHint(true).m,13)
+r.route=[fork,fork.b.out.find(e=>e!==exit)]
+assert.equal(r.hazardHint(true),null)
+r.route=[fork,exit]
+r.events=[{...position(7,-1.7,exit),kind:'buca'}]
+assert.equal(r.hazardHint(true),null)
 // The previous implementation rewarded a pass even 113 m down another road.
 fixture()
 let car=vehicle()

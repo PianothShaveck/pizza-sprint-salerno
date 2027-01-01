@@ -11,11 +11,11 @@ export const chapters=[
  {title:'La chiave storta',place:'Centro storico',set:'shop',time:'dawn',
   intro:'Il fitto è scaduto. Oggi smontano il forno di famiglia.',
   shots:[
-   ['wide','Rino','Piano con la serranda. Se la tiri forte, s’incastra.'],
+   ['wide','Rino','È scaduto il fitto. Oggi smontano il forno. Piano con la serranda, che s’incastra.'],
    ['key','Tu','Mi hai fatto tornare da Torino per tenerti la scala?'],
    ['left','Rino','Per darti la paga dell’ultima settimana. Te la devo da due anni.'],
    ['right','Tu','E domani dove impasto?'],
-   ['bike','Lia','Da me manca chi consegna. Ti presto lo scooter, le mance sono tue.'],
+   ['bike','Lia','Mi manca un fattorino sul lungomare. Prendi il mio scooter. Le mance sono tue.'],
    ['ticket','Lia','Ah, nel cassetto c’era questo. “Una bianca, ore 6 e 10”. Manca la via.']
   ]},
  {title:'Il rosso sotto la polvere',place:'Fratte',set:'shop',time:'day',
@@ -24,7 +24,7 @@ export const chapters=[
    ['truck','Mimì','Non alzare il tergicristallo. È l’unica cosa che tiene il vetro.'],
    ['left','Tu','Ci sta un forno vero, qui dentro?'],
    ['oven','Mimì','Dodici pizze alla volta. Seicentoventi euro, nello stato in cui si trova.'],
-   ['right','Lia','Ti trovo i turni. Se fai bene il lavoro, per ogni favore mettiamo cinque euro sul furgone.'],
+   ['right','Lia','Per ogni stella ti scalo cinque euro dal prezzo. Contano pure quelle di ieri.'],
    ['wide','Tu','Prima voglio sapere chi mangerebbe una pizza alle sei di mattina.']
   ],choice:['Chi chiami per primo?','Gio, alla banchina','Vera, alle prove']},
  {title:'Quello che resta',place:'Torrione',set:'pier',time:'dusk',

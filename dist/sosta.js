@@ -17,8 +17,8 @@ function nearby(buildings,goal){
    for(let i=0;i<p.length;i+=2){
     x1=min(x1,p[i]);x2=max(x2,p[i]);z1=min(z1,p[i+1]);z2=max(z2,p[i+1])
    }
-   for(let i=floor((x1-15)/64);i<=floor((x2+15)/64);i++)
-    for(let j=floor((z1-15)/64);j<=floor((z2+15)/64);j++){
+   for(let i=floor((x1-20)/64);i<=floor((x2+20)/64);i++)
+    for(let j=floor((z1-20)/64);j<=floor((z2+20)/64);j++){
      const key=i+j*2048
      if(!tiles.has(key))tiles.set(key,[])
      tiles.get(key).push(p)
@@ -27,6 +27,24 @@ function nearby(buildings,goal){
   footprints.set(buildings,tiles)
  }
  return tiles.get(cell(goal.x,goal.z))||[]
+}
+
+// A courtyard can be several metres deep. Use the actual nearest wall,
+// including long façades with no vertex near the meeting point.
+const doors=new WeakMap()
+export function atBuilding(buildings,goal){
+ if(!buildings)return false
+ if(doors.has(goal))return doors.get(goal)
+ const found=nearby(buildings,goal).some(p=>{
+  for(let i=0,j=p.length-2;i<p.length;j=i,i+=2){
+   const x=goal.x-p[i],z=goal.z-p[i+1],dx=p[j]-p[i],dz=p[j+1]-p[i+1]
+   const t=min(1,max(0,(x*dx+z*dz)/(dx*dx+dz*dz||1)))
+   if((x-t*dx)**2+(z-t*dz)**2<=400)return true
+  }
+  return false
+ })
+ doors.set(goal,found)
+ return found
 }
 
 // Transform the wall into the bay's frame. Test every segment against

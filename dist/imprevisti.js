@@ -541,7 +541,14 @@ export class Imprevisti {
           if(!o.sparks?.visible)continue
         }
         const token=close?o.model:o.far
-        token.position.y=1.018+.099*sin(phase)
+        // A pickup close to the camera used to cover a whole crossing.
+        // Lower it towards the asphalt as it passes under the rider.
+        const distance=Math.sqrt(d2)
+        const factor=.36+.64*Math.min(1,distance/17)
+        token.scale.setScalar(factor)
+        o.shadow.scale.setScalar(factor)
+        token.position.y=(.95+.075*sin(phase))*factor
+        o.glow.visible=distance>5
         const yaw=atan2(dx+cameraX,dz+cameraZ)
         token.rotation.set(-.108,yaw+sin(phase*.75)*.422,sin(phase)*.063,'YXZ')
         o.glow.scale.setScalar(1.025+.042*cos(phase*1.64))

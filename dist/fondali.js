@@ -1,6 +1,7 @@
 import * as T from './three.module.js'
 import {batch} from './veicoli.js'
 import {print,sign} from './forno.js'
+import {PRICE} from './diario.js'
 
 const wood=0xb97449,blue=0x203652,clay=0xce523d,cream=0xffe6bf
 function balcony(b,x,z,h,color,windows=3){
@@ -39,10 +40,22 @@ function lights(b,z,base){
 function counter(b,x,z){
  b.box(wood,x,.81,z,2.12,.09,.75)
  for(let i=0;i<7;i++)b.box(i%2?0xa95832:0xae6138,x,.855,z+(i-3)*.1,2.12,.01,.006)
- for(const s of [-1,1]){
-  b.box(0x763920,x+s*.84,.40,z,.1,.79,.53)
-  b.box(0xe4b481,x+s*.87,.924,z,.27,.12,.33)
+ for(const s of [-1,1])b.box(0x763920,x+s*.84,.40,z,.1,.79,.53)
+}
+function breakfast(){
+ const b=batch()
+ counter(b,0,0)
+ for(let i=-2;i<=2;i++){
+  const x=i*.39,z=i%2?.13:-.13
+  b.rod(cream,[x,.86,z],[x,.885,z],.119,.149,20)
+  b.rod(i%2?clay:blue,[x,.885,z],[x,1.005,z],.057,.069,16)
+  b.rod(0x482621,[x,1.005,z],[x,1.009,z],.054,.054,16)
+  b.torus(cream,x+.073,.952,z,.032,.011)
  }
+ const table=b.finish()
+ table.name='breakfast'
+ table.position.set(2.54,0,-.18)
+ return table
 }
 function station(b,group){
  b.box(0x917567,0,1.9,-4.8,24,4,1)
@@ -173,11 +186,17 @@ export function courtyard(set,id){
   for(let i=-34;i<35;i++)b.box(blue,i*.38,.684,-2.73,.049,.65,.057)
   b.box(blue,0,1.015,-2.73,29,.065,.077)
   if(set==='terrace'){
-   for(const x of [-3.02,3.02]){
-    b.rod(clay,[x,0,-1.7],[x,.63,-1.7],.26,.39)
-    tree(b,x,-1.7,.39)
+   for(const s of [-1,1]){
+    const plant=batch()
+    plant.rod(clay,[0,0,0],[0,.63,0],.26,.39)
+    tree(plant,0,0,.39)
+    const pot=plant.finish()
+    pot.name='planter'
+    if(id===8)pot.position.set(s*4.04,0,-.8)
+    else pot.position.set(s*3.02,0,-1.7)
+    group.add(pot)
    }
-   lights(b,-1.93,2.69)
+   lights(b,-2.53,2.69)
   }else{
    // A ferry beyond the harbour rail.
    b.box(blue,2.76,.04,-10,8.5,1.5,1.6)
@@ -186,10 +205,7 @@ export function courtyard(set,id){
    b.box(clay,4.74,2.47,-10,.9,.84,1)
    b.box(blue,4.74,2.89,-10,.96,.16,1.06)
    b.rod(blue,[1,2,-10],[1,3.57,-10],.058)
-   if(id===6){
-    counter(b,2.34,-1.18)
-    for(let i=0;i<5;i++)b.rod(cream,[1.58+i*.36,.87,-1.19],[1.58+i*.36,.91,-1.19],.145)
-   }
+   if(id===6)group.add(breakfast())
   }
  }
  for(const s of [-1,1]){
@@ -197,20 +213,173 @@ export function courtyard(set,id){
   if(set==='stage'||set==='shop'){
    for(let j=0;j<4;j++)balcony(b,s*(12.25+4.54*j),-3.84,7.23+j%2*1.1,[0xe2a573,0xbd7762,0xf2bc72,0xe68c71][j])
   }
-  tree(b,s*5.2,-1)
+  if(id!==8&&!(id===6&&s<0))tree(b,s*5.2,-1)
  }
  group.add(b.finish())
  return group
 }
 
-export function insert(kind,back,sketch=false){
+export function truckDetails(van){
+ // Follow the slope of the old cab's front panel.
+ const glass=batch(),ink=0x17253b
+ glass.box(0x30516b,-2.211,1.655,0,.026,.713,1.62,new T.Euler(0,0,-.16))
+ glass.rod(ink,[-2.25,1.29,-.44],[-2.32,1.29,-.44],.05)
+ glass.rod(ink,[-2.32,1.29,-.44],[-2.27,1.575,.062],.019)
+ glass.rod(ink,[-2.278,1.464,-.55],[-2.242,1.686,.67],.023)
+ glass.rod(0xb9cbd0,[-2.299,1.477,-.55],[-2.263,1.699,.67],.007)
+ const initials=sign('R · M',1.08,.308,'#efca8f','#852528')
+ initials.position.copy(van.userData.board.position)
+ const tray=batch()
+ tray.box(0x504048,.42,1.074,1.28,.49,.016,.41)
+ tray.rod(0x2f1e20,[.42,1.082,1.28],[.42,1.117,1.28],.182,.184,32)
+ tray.torus(0x472720,.42,1.117,1.28,.169,.018,new T.Euler(Math.PI/2,0,0),32)
+ for(let i=0;i<14;i++){
+  const r=.036+i*.008
+  tray.oval(i%3?0x201822:0x9e5429,.42+Math.cos(i*2.4)*r,1.116,1.28+Math.sin(i*2.4)*r,.023,.009,.019)
+ }
+ const burnt=tray.finish(),windshield=glass.finish(),pizza=bianca()
+ pizza.scale.setScalar(.73)
+ pizza.position.set(.47,1.066,1.29)
+ windshield.name='windshield'
+ van.add(windshield,initials,burnt,pizza)
+ Object.assign(van.userData,{initials,burnt,pizza})
+}
+
+function button(b){
+ b.rod(clay,[.232,.862,.091],[.232,.883,.091],.061,.061,24)
+ b.torus(0xb13626,.232,.883,.091,.053,.006,new T.Euler(Math.PI/2,0,0),24)
+ for(let i=0;i<4;i++){
+  const x=.217+i%2*.03,z=.077+Math.floor(i/2)*.027
+  b.rod(blue,[x,.883,z],[x,.885,z],.007)
+ }
+}
+function starter(b){
+ // Motor, solenoid, terminal posts and the small pinion on the shaft.
+ const steel=0x9caab5,copper=0xcb713b
+ const barrel=(c,x1,x2,r,y=.953,z=0)=>b.rod(c,[x1,y,z],[x2,y,z],r,r,20)
+ barrel(blue,-.207,.064,.092)
+ for(const x of [-.22,-.186,.042])barrel(steel,x,x+.019,.094)
+ b.rod(steel,[.064,.953,0],[.165,.953,0],.103,.045,20)
+ barrel(blue,.165,.246,.024)
+ barrel(copper,.181,.223,.037)
+ for(let i=0;i<9;i++){
+  const a=i*Math.PI*2/9
+  b.box(copper,.202,.953+.04*Math.cos(a),.04*Math.sin(a),.042,.016,.015,new T.Euler(a,0,0))
+ }
+ barrel(steel,-.111,.085,.052,1.02,-.113)
+ barrel(0x532e23,-.145,-.111,.051,1.02,-.113)
+ for(const y of [.996,1.044])barrel(copper,-.181,-.145,.011,y,-.113)
+ for(const x of [-.165,.025]){
+  b.box(steel,x,.878,0,.053,.036,.26)
+  b.rod(blue,[x,.896,.104],[x,.909,.104],.015,.015,6)
+ }
+}
+function bricks(b){
+ for(const s of [-1,1]){
+  const x=.084*s,z=.033*s
+  b.panel(s<0?0xc95930:0xcd6134,x,.913,z,.151,.106,.302,.09,.006)
+  for(let i=-1;i<=1;i++)for(const side of [-1,1]){
+   const k=x+side*.031,t=z+i*.084
+   b.panel(0x8e422c,k,.966,t,.044,.002,.058,.24)
+   b.panel(0x632b23,k,.968,t-.004,.044,.002,.05,.22)
+  }
+ }
+}
+function bianca(){
+ // Two unequal slices, separated enough to see the off-centre cut.
+ const b=batch()
+ const tilt=new T.Euler(Math.PI/2,0,0)
+ const a=Math.acos(.31)
+ b.rod(cream,[0,0,0],[0,.019,0],.237,.24,36)
+ for(const s of [-1,1]){
+  const x=s*.012,start=s>0?-a:a,arc=s>0?a*2:2*Math.PI-2*a
+  const shape=new T.Shape()
+  shape.absarc(0,0,.191,start,start+arc)
+  shape.closePath()
+  const base=new T.ExtrudeGeometry(shape,{depth:.027,bevelEnabled:false})
+  b.add(base,0xffd184,x,.019,0,new T.Euler(-Math.PI/2,0,0))
+  const rim=new T.TorusGeometry(.188,.014,7,30,arc)
+  rim.rotateZ(start)
+  b.add(rim,0xd99046,x,.046,0,tilt)
+ }
+ for(let i=0;i<29;i++){
+  const a=i*2.39,r=.032+.0047*i,dx=Math.cos(a)*r
+  const x=dx+(dx>.059?.012:-.012),z=r*Math.sin(a)
+  b.oval(i%3?0xffeaae:0xc88138,x,.046,z,.012,.003,.009)
+  if(i%5===1)b.oval(0x56722c,x,.049,z,.018,.002,.004,new T.Euler(0,a,0))
+ }
+ const plate=b.finish()
+ plate.rotation.y=-.47
+ return plate
+}
+function jacket(b){
+ // The jacket shelters the jar, with its zipper open towards the viewer.
+ const fabric=0x11666a,trim=0xffbd4a
+ const folds=[[.26,.864],[.24,.945],[.22,1.07],[.23,1.19],[.207,1.307]]
+ const cloth=folds.map(([r,y])=>new T.Vector2(r,y))
+ b.add(new T.LatheGeometry(cloth,24,.88,Math.PI*2-1.76),fabric)
+ b.add(new T.LatheGeometry(cloth.reverse(),24,.88,Math.PI*2-1.76),0x184452)
+ b.oval(fabric,0,1.327,0,.224,.059,.224)
+ for(const s of [-1,1]){
+  let prev
+  for(const [r,y] of folds){
+   const point=[s*r*Math.sin(.88),y,r*Math.cos(.88)]
+   if(prev)b.rod(trim,prev,point,.009)
+   prev=point
+  }
+  const arm=[s*.22,1.17,-.014],wrist=[s*.273,.951,.108]
+  b.oval(fabric,s*.19,1.187,-.019,.091,.112,.104)
+  b.rod(fabric,arm,wrist,.069,.056)
+  b.rod(trim,wrist,[s*.279,.913,.125],.055)
+ }
+}
+
+export function insert(kind,credit){
  const root=new T.Group(),b=batch()
+ root.name=kind
  counter(b,0,0)
- if(kind==='ticket'){
+ if(kind==='starter')starter(b)
+ else if(kind==='bricks')bricks(b)
+ else if(kind==='pizza'){
+  const plate=bianca()
+  plate.position.set(-.061,.861,0);root.add(plate)
+  button(b)
+ }else if(kind==='train'){
+  const ticket=print(.54,.278,(g,w,h)=>{
+   g.fillStyle='#ffedc4';g.fillRect(0,0,w,h)
+   g.fillStyle='#236665';g.fillRect(0,0,w,92)
+   g.fillStyle='#ffffff';g.font='bold 54px monospace';g.fillText('SOLA ANDATA',38,65)
+   g.fillStyle='#243b59';g.font='bold 73px monospace'
+   g.fillText('SALERNO',38,192)
+   g.fillText('TORINO',38,283)
+   g.font='49px monospace';g.fillText('2ª CLASSE',38,363)
+   for(let j=0;j<h;j+=23)g.fillRect(563,j,4,12)
+   for(let j=0;j<20;j++)g.fillRect(608+j*6,117,2+j%4,244)
+  })
+  ticket.rotation.set(-Math.PI/2,0,.083)
+  ticket.position.y=.866;root.add(ticket)
+ }else if(kind==='ledger'){
+  const ledger=print(.442,.483,(g,w,h)=>{
+   g.fillStyle='#fff5da';g.fillRect(0,0,w,h)
+   g.fillStyle='#accbcb'
+   for(let j=0;j<7;j++)g.fillRect(0,180+j*99,w,3)
+   g.fillStyle='#284976';g.textAlign='center'
+   g.font='italic bold 96px Georgia';g.fillText('Conti di Lia',w/2,132)
+   g.font='bold 61px monospace'
+   for(const [i,title,cents] of [[0,'Forno',PRICE],[1,'Quote',-credit],[3,'Restano',PRICE-credit]]){
+    if(i===3)g.fillStyle='#a03832'
+    g.textAlign='left';g.fillText(title,67,363+i*99)
+    g.textAlign='right';g.fillText(cents/100+' €',w-67,363+i*99)
+   }
+   g.fillRect(65,534,w-130,7)
+  })
+  ledger.rotation.set(-Math.PI/2,0,-.074)
+  ledger.position.y=.866;root.add(ledger)
+ }else if(['receipt','sketch','button'].includes(kind)){
   const paper=print(.37,.445,(g,x,y)=>{
    g.fillStyle='#ffedc4';g.fillRect(0,0,x,y)
    g.fillStyle='#493539';g.textAlign='center'
-   if(sketch){
+   if(kind==='sketch'){
     // A child's coloured-pencil sketch on the back of the receipt.
     g.lineCap='round';g.lineJoin='round'
     const stroke=(color,...pts)=>{
@@ -241,32 +410,28 @@ export function insert(kind,back,sketch=false){
    g.font='italic bold 102px Georgia';g.fillText('Una bianca',x/2,306)
    g.font='bold 158px monospace';g.fillText('06:10',x/2,498)
    g.fillRect(88,550,x-176,4)
-   if(back){
-    g.strokeStyle='#376086';g.lineWidth=10;g.lineJoin='round'
-    g.beginPath();g.moveTo(196,778);g.lineTo(179,619);g.lineTo(554,632);g.lineTo(597,765);g.closePath();g.stroke()
-    for(let i=0;i<5;i++)g.strokeRect(209+i*66,650,44,48)
-    for(const k of [244,507]){g.beginPath();g.arc(k,790,36,0,2*Math.PI);g.stroke()}
-   }else{
-    g.font='66px monospace';g.fillText('LIRE   200',x/2,683)
-    g.font='54px monospace';g.fillText('SALERNO',x/2,830)
-   }
+   g.font='66px monospace';g.fillText('LIRE   200',x/2,683)
+   g.font='54px monospace';g.fillText('SALERNO',x/2,830)
   })
   paper.rotation.set(-Math.PI/2,0,-.088)
   paper.position.set(-.026,.867,0);root.add(paper)
-  if(back&&!sketch){
-   b.rod(clay,[.221,.862,.091],[.221,.898,.091],.064,.064,24)
-   for(let i=0;i<4;i++)b.rod(blue,[.206+i%2*.03,.899,.079+Math.floor(i/2)*.027],[.206+i%2*.03,.903,.079+Math.floor(i/2)*.027],.007)
-  }
- }else if(kind==='key'){
+  if(kind==='button')button(b)
+ }else if(kind==='key'||kind==='rearKey'){
   const brass=0xe6a348
   b.torus(brass,-.144,.884,0,.081,.017,new T.Euler(Math.PI/2,0,0),24)
   b.box(brass,.043,.883,0,.24,.028,.041)
   b.box(cream,.04,.899,-.01,.237,.005,.009)
   b.box(brass,.194,.884,.014,.112,.03,.042,new T.Euler(0,-.284,0))
   for(let i=0;i<3;i++)b.box(brass,.141+.041*i,.882,.042+.024*(i%2),.021,.031,.067)
-  b.rod(clay,[-.28,.867,-.178],[-.28,.873,-.178],.088,.088,12)
+  if(kind==='rearKey'){
+   b.panel(blue,-.25,.871,-.218,.189,.019,.099,.32)
+   const tag=sign('RETRO',.155,.053,'#fff0c8','#203652','bold')
+   tag.rotation.x=-Math.PI/2
+   tag.position.set(-.25,.882,-.229);root.add(tag)
+  }else b.rod(clay,[-.28,.867,-.178],[-.28,.873,-.178],.088,.088,12)
   b.torus(0xbcbcc2,-.212,.89,-.103,.091,.005,new T.Euler(1.42,0,0))
  }else{
+  if(kind==='jacket')jacket(b)
   b.rod(0x82b9ab,[0,.868,0],[0,1.248,0],.156,.156,24)
   b.rod(0xf4cc87,[0,.9,0],[0,1.118,0],.16,.16,24)
   b.rod(0xa63d27,[0,1.253,0],[0,1.319,0],.176,.176,24)

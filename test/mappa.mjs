@@ -1,5 +1,17 @@
 import assert from 'node:assert/strict'
 import {mapGestures,mapScale} from '../dist/mappa.js'
+import {districtLabels} from '../dist/ui.js'
+
+// Two adjacent coastal kitchens and one at the edge of the viewport.
+for(const w of [440,636,860]){
+ const starts=[{x:70,z:105},{x:75,z:109},{x:w-10,z:113}]
+ const labels=districtLabels(starts,w,220,(x,z)=>z<110)
+ assert.equal(labels.length,3)
+ for(const [i,p] of labels.entries()){
+  assert.ok(p.x>=24&&p.x<=w-24&&p.z>=24&&p.z<110)
+  for(const other of labels.slice(0,i))assert.ok(Math.hypot(p.x-other.x,p.z-other.z)>=46)
+ }
+}
 
 const raf=new Map()
 let serial=0

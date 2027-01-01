@@ -170,7 +170,7 @@ export class Controls{
 }
 
 // A touch can finish on the captured brake but produce a compatibility
-// click on a *new* button at the same coordinates (notably "Al piano").
+// click on a *new* button at the same coordinates (notably "A piedi").
 // Discard that click only. A second finger can choose immediately.
 export function guardPedals(root){
  let released=null

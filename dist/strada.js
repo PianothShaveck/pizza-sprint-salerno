@@ -111,6 +111,7 @@ function encounter(r,person){
 }
 function crossing(r,s,x,z,dt){
  const dx=r.x-x,dz=r.z-z,u=sin(r.heading),v=-cos(r.heading)
+ const previous=s.warning
  s.warning=null
  for(const a of s.walkers.values()){
   if(!a.moving||a.hit||a.u==null){a.seen=a.wait=0;a.approached=false;continue}
@@ -127,13 +128,32 @@ function crossing(r,s,x,z,dt){
     }
    }else a.wait=0
    a.seen=(a.seen||0)+dt
-   const eta=min(2.4,gap/max(3,r.v))
-   const shift=((a.x-a.prevX)*v-(a.z-a.prevZ)*u)/dt
-   const conflict=abs((a.x-r.x)*v-(a.z-r.z)*u+shift*eta)<1.9
-   if((!s.warning||conflict&&!s.warning.conflict||gap<s.warning.m&&conflict===s.warning.conflict)){
-    s.warning={x:a.x,z:a.z,m:gap,conflict}
-   }
   }else if(gap>2||gap< -1)a.seen=0
+  // An early prediction must not count towards the collision grace
+  // period above. Use the same lane through a bend until the last
+  // five metres. Switching to the tangent earlier loses the walker
+  // halfway through the corner.
+  const pace=r.approachSpeed
+  if(gap>0&&gap<min(46,max(16,pace*(r.wet?2.48:2.35)))){
+   const e=a.p.e,projected=gap>5&&cos(r.heading-r.e.dir)>.85&&r.lookAhead().has(e)
+   if(projected||ahead){
+    const eta=min(2.5,gap/max(3,r.v+(pace-r.v)*min(1,gap/max(6,2*pace))))
+    let offset=(a.x-r.x)*v-(a.z-r.z)*u
+    let shift=((a.x-a.prevX)*v-(a.z-a.prevZ)*u)/dt
+    const steering=ahead&&(e===r.e||e.rev===r.e)&&gap<r.v&&abs(r.steer)>.2&&abs(offset+shift*eta)<.85
+    if(projected){
+     const lane=(r.z-r.e.a.z)*r.e.dx-(r.x-r.e.a.x)*r.e.dz
+     offset=a.side-(cos(e.dir-r.e.dir)>0?lane:-lane)
+     shift=((a.z-a.prevZ)*e.dx-(a.x-a.prevX)*e.dz)/dt
+    }
+    const bend=projected&&abs(sin(e.dir-r.e.dir))>.1
+    const margin=previous?.site===e.b.i&&previous.conflict?1.7:bend?1.45:1.2
+    const conflict=steering||abs(offset+shift*eta)<margin
+    if(!s.warning||conflict&&!s.warning.conflict||gap<s.warning.m&&conflict===s.warning.conflict){
+     s.warning={x:a.x,z:a.z,m:gap,conflict,site:e.b.i}
+    }
+   }
+  }
   if(s.chase||!(a.seen>=.9)||r.free&&r.tourTraffic===false||r.odometer<s.clearAt||r.v<1.9||abs(gap)>3||lateral>1.45||!Number.isFinite(a.prevX))continue
   // Sweep in relative coordinates against the scooter's front and
   // centre. Walking into a stationary wheel is not a rider collision.

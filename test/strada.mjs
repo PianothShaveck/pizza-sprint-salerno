@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {Ride,streets,field,rng,dist} from '../dist/corsa.js'
-import {load} from './driver.mjs'
+import {load,Driver} from './driver.mjs'
 import {roadField} from '../dist/pendenza.js'
 import {pinOn} from '../dist/giro.js'
 import {parking} from '../dist/ordini.js'
@@ -124,6 +124,113 @@ for(const hz of [30,60,90])for(const action of ['yield','help','flee','empty','t
   assert.equal(count('arrest'),1);assert.equal(r.money,0)
  }else assert(!r.road.collisions&&!r.road.chase)
 }
+// Compare the first HUD cue with the actual contact at full throttle.
+// For the two fixed fixtures, move the start and the obstacle 8 m back
+// from the stripes, switch off pedestrians and keep the same 45 m run.
+// Delay is in physics ticks after the cue, not after starting the ride.
+r.streetSeed=0
+function approach(kind,delay=Infinity){
+ const {e}=z,walking=kind==='pedone',s=e.l-8
+ start(walking?pin:pinOn(e,s-45))
+ r.seconds=21.2-z.offset
+ const target=walking?z:{kind,e,s,lane:0,x:e.a.x+e.dx*s,z:e.a.z+e.dz*s,dir:e.dir}
+ if(!walking){r.setTour(false,false);r.events=[target]}
+ let first=Infinity,metres,brakeAt
+ for(let tick=1;tick<=360;tick++){
+  const brake=tick>first+delay
+  if(brake&&brakeAt==null)brakeAt=r.odometer
+  r.step(1/60,{gas:!brake,brake})
+  const m=(target.x-r.x)*e.dx+(target.z-r.z)*e.dz
+  if(first===Infinity&&(walking?r.road.warning?.conflict&&r.v>1.8:r.hazardHint(true))){
+   first=tick;metres=m
+  }
+  if(r.crashes||target.contact||brake&&r.v===0||m<0){
+   // The front wheel plus the swept pedestrian radius require 1.21 m.
+   const safe=!r.crashes&&(walking?m>1.21:!target.contact||target.soft)
+   return {first,metres,lead:(tick-first)/60,m,safe,stopping:brakeAt==null?0:r.odometer-brakeAt}
+  }
+ }
+ assert.fail(kind+' non raggiunto')
+}
+for(const kind of ['pedone','buca','lavori'])for(const wet of [false,true]){
+ r.wet=wet
+ const hit=approach(kind),first=approach(kind,72),retry=approach(kind,42)
+ assert(!hit.safe&&hit.lead>=2&&hit.metres>=36,kind)
+ assert(first.safe&&retry.safe&&retry.m>first.m)
+ assert.equal(first.first,hit.first)
+ assert.equal(retry.first,hit.first)
+ let lo=72,hi=Math.ceil(hit.lead*60)
+ while(lo+1<hi){
+  const mid=(lo+hi)>>1
+  if(approach(kind,mid).safe)lo=mid
+  else hi=mid
+ }
+ assert(lo>=81,kind+' deve lasciare almeno 1,35 s per iniziare la frenata')
+ if(process.argv.includes('--misure'))console.log(kind,wet?'pioggia':'asciutto',{
+  metri:hit.metres.toFixed(2),secondi:hit.lead.toFixed(2),reazione:(lo/60).toFixed(2),
+  frenata:approach(kind,lo).stopping.toFixed(2),restanoPrimo:first.m.toFixed(2),restanoSecondo:retry.m.toFixed(2)
+ })
+}
+// Same crossing, but the actor will still be well clear when we pass.
+r.wet=true
+start(pin);r.seconds=20.2-z.offset
+for(let i=0;i<220;i++){
+ r.step(1/60,{gas:true})
+ assert(!r.road.warning?.conflict&&!r.crashes)
+}
+// Via Matteo Silvatico curves through four links. Follow the road
+// without reacting to the warning so that it must survive the bend.
+const nodes=[14959,12503,818,3525,3526,3527]
+const path=nodes.slice(1).map((id,i)=>net.nodes[nodes[i]].out.find(f=>f.b.i===id))
+const bend=net.lights.zebras.find(p=>p.e===path[3]),driver=new Driver()
+start(pinOn(path[0],path.slice(0,4).reduce((sum,f)=>sum+f.l,0)-45))
+r.seconds=21.4-bend.offset;driver.start(r,path)
+let firstWarning
+for(let i=0;i<260&&!r.road.chase;i++){
+ r.step(1/60,{gas:true,steer:driver.input(r).steer})
+ if(r.road.warning?.conflict)firstWarning??=r.seconds
+ if(firstWarning&&!r.road.chase)assert(r.road.warning?.conflict)
+}
+assert(r.road.collisions===1&&r.seconds-firstWarning>2)
+// Optional wider sample. Reconstruct the last 45 m where the approach
+// is unambiguous. Ignore every cue and measure actual separation.
+if(process.argv.includes('--misure')){
+ let passages=0,alerts=0,clear=0
+ const leads=[]
+ for(const p of net.lights.zebras){
+  const {e}=p,chain=[e]
+  let length=e.l
+  while(length<45){
+   const f=chain[0],links=f.a.inc.filter(g=>g!==f.rev&&Math.cos(g.dir-f.dir)>.85)
+   if(links.length!==1)break
+   chain.unshift(links[0]);length+=links[0].l
+  }
+  const angle=Math.acos(Math.cos(e.dir-chain[0].dir))
+  if(length<=45||angle<=.18||angle>=.7)continue
+  const next=e.b.out.find(f=>f!==e.rev&&Math.cos(e.dir-f.dir)>.9)
+  if(next)chain.push(next)
+  const origin=pinOn(chain[0],length-45)
+  for(let phase=30;phase<=67;phase++){
+   start(origin);r.seconds=17-p.offset+phase/10;driver.start(r,chain);passages++
+   let first,side=Infinity
+   for(let tick=1;tick<300;tick++){
+    r.step(1/60,{gas:true,steer:driver.input(r).steer})
+    const m=(p.x-r.x)*e.dx+(p.z-r.z)*e.dz,a=r.road.walkers.get(p)
+    if(m<2&&m>-1&&a?.moving)side=Math.min(side,Math.abs(a.side-((r.z-p.z)*e.dx-(r.x-p.x)*e.dz)))
+    if(r.road.chase){leads.push(first?(tick-first)/60:0);break}
+    if(r.road.warning?.conflict&&r.v>1.8)first??=tick
+    if(m< -2)break
+   }
+   if(first){alerts++;if(side>1.5)clear++}
+  }
+ }
+ console.log('Curve sul bagnato',{passaggi:passages,urti:leads.length,avvisi:alerts,liberi:clear,
+  sottoUnSecondo:leads.filter(t=>t<1).length,minimo:Math.min(...leads).toFixed(2),
+  media:(leads.reduce((a,b)=>a+b,0)/leads.length).toFixed(2)})
+}
+r.wet=false
+console.log('Preavvisi, frenata al primo e secondo tentativo, pioggia e attraversamento in curva OK')
+
 // A paid shift loses the current takings when fleeing. Debits use the
 // wallet, while the car follows the rider independently of the GPS.
 start()

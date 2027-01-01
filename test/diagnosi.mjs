@@ -19,7 +19,7 @@ for(let zone=0;zone<7;zone++)for(let n=0;n<5;n++)for(const seed of n?[827+n]:[82
    if(key==='parking')choice={step:r.done,job:r.job?.kind,patrol:q.report,wait:q.wait,pay:q.pay,walk:q.walk}
    if(key==='drop')bills.push([q.quality,q.extra,q.freeParking||false])
    if(!['bump','incidente','curb','lavori','buca','portiera'].includes(key))return
-   const warned=warnings.get(key)
+   const warned=warnings.get(r.events.find(o=>o.kind===key&&o.contact)?.id)
    hits.push({key,metres:Math.round(r.odometer),road:r.e.r[0],step:r.done,
     lead:key==='bump'||key==='curb'?null:warned&&r.seconds-warned.last<.25?+(r.seconds-warned.start).toFixed(2):0})
   })
@@ -28,9 +28,12 @@ for(let zone=0;zone<7;zone++)for(let n=0;n<5;n++)for(const seed of n?[827+n]:[82
   for(let j=0;j<36000&&!r.finished;j++){
    if(r.encounter)r.resolveParking(true)
    const q=r.hint
-   if(q&&q.m<Math.max(19,r.v*2.15)){
-    const prev=warnings.get(q.kind)
-    warnings.set(q.kind,{start:prev&&r.seconds-prev.last<.25?prev.start:r.seconds,last:r.seconds})
+   // The next hole may arrive while the previous one's notice is up.
+   // Never count that first hole's warning towards the second one.
+   const cue=r.hazardHint(true)
+   if(cue&&!r.road?.chase&&!(r.road?.warning?.conflict&&r.v>1.8)){
+    const prev=warnings.get(cue.id)
+    warnings.set(cue.id,{start:prev&&r.seconds-prev.last<.25?prev.start:r.seconds,last:r.seconds})
    }
    const input=d.input(r)
    if(style==='E'){

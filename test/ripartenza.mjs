@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {Ride,streets,field,rng,dist,wrap} from '../dist/corsa.js'
 import {load,Driver} from './driver.mjs'
-import {itinerary,service} from '../dist/itinerari.js'
+import {service} from '../dist/itinerari.js'
 import {roadField} from '../dist/pendenza.js'
 
 const net=streets(load('salerno')),ground=field(load('relief')),r=new Ride(net,ground)
@@ -113,14 +113,19 @@ for(const hz of [30,60,90,120,144]){
 // Two real approaches where the leading car used to wait for the scooter
 // behind it to pass, or alternate its indicator at the same construction site.
 const terrain=roadField(ground,net)
-for(const [zone,index,street] of [[0,2,'Via Indipendenza'],[6,32,'Via Belvedere']]){
+// Pin the original stops. Rotating customer addresses must not silently
+// move the fixture away from the construction site that caused the jam.
+for(const [zone,index,street,stops] of [
+ [0,2,'Via Indipendenza',[86,15302,674,10613]],
+ [6,32,'Via Belvedere',[1037,932,963,981]]
+]){
   const original=Math.random,seed=2719+index*11+zone*107
   try{
     Math.random=rng(seed)
     const driver=new Driver(13),ride=new Ride(net,terrain),kind=service(zone,index)
     Object.assign(ride,{intro:false,roundIndex:index,random:rng(seed),wet:index%4===2,
       tableOrder:kind==='table',offerDouble:kind==='double',patrolShift:index%3===1})
-    ride.reset(zone,false,null,itinerary(net,zone,index,true))
+    ride.reset(zone,false,null,stops.map(i=>net.nodes[i]))
     let waited=0,reached=false
     for(let i=0;i<5400&&!ride.finished;i++){
       if(ride.encounter)ride.resolveParking(true)
