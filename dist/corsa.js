@@ -1225,7 +1225,9 @@ export class Ride{
   const other=this.duo?.alt&&this.done===1&&dist(this,this.duo.alt)<=STOP_RADIUS;
   if((this.range<=STOP_RADIUS||other)&&this.v<1.6&&(!gas||brake)){
    this.park+=dt;
-   if(this.park>.27){
+   // The short hold distinguishes a stop from rolling through a
+   // junction. Never lose to that delay after coming to a full stop.
+   if(this.park>.27||this.v===0&&this.time<=.27){
     if(other)this.swapDoors(true);
     this.v=0;this.kick=this.slide=this.boost=0;this.pulling=false;
     if(this.done===this.meet&&!inBay(this)){

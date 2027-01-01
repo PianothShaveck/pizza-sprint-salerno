@@ -80,6 +80,27 @@ assert.equal(quality({...base,skill:'termico',damage:15},100),85)
 assert(walkingTime(0)>0&&walkingTime(0)<walkingTime(90)&&walkingTime(90)<walkingTime(1000))
 
 const data=load('salerno'),net=streets(data),ground=field(load('relief')),events=[]
+// Brake inside the circle before the last tick. The scooter must be
+// stationary, not just below the normal slow-roll threshold.
+for(const hz of [30,60,90])for(const mode of ['stop','roll','late','outside','parking']){
+ const r=new Ride(net,ground)
+ r.intro=false;r.random=rng(827);r.reset(3)
+ const d=new Driver()
+ for(let n=0;n<150*hz&&r.range>7&&!r.finished;n++)r.step(1/hz,d.input(r))
+ assert(r.range<=7&&r.done===0&&r.move)
+ r.meet=mode==='parking'?0:2
+ r.v=mode==='roll'?1.5:0
+ r.time=(mode==='late'?.5:1.5)/hz
+ if(mode==='outside')r.goal={...r.goal,x:r.x+25}
+ r.step(1/hz,{brake:true})
+ if(mode==='parking'){
+  assert(r.encounter&&r.resolveParking(true))
+ }
+ if(mode==='roll'||mode==='outside')r.step(1/hz,{brake:true})
+ const success=mode==='stop'||mode==='parking'
+ assert.equal(r.done,success?1:0,mode+' '+hz)
+ assert.equal(r.finished,!success,mode+' '+hz)
+}
 const hit=new Ride(net,ground,(name,value)=>events.push({name,value}))
 hit.intro=false;hit.random=rng(827);hit.reset(2)
 for(let i=0;i<60;i++)hit.step(1/60,{gas:true})
