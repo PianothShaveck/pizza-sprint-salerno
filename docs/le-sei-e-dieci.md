@@ -28,12 +28,12 @@ La simulazione ripetibile si avvia con `node tools/campagna.mjs`. Quattro profil
 
 | Mezzo e sosta | Turni | Minuti di guida | Km | Obiettivi | Saldo prima della firma | Prezzo |
 |---|---:|---:|---:|---:|---:|---:|
-| Serie, paga | 45 | 64,2 | 55,9 | 26 | 740,49 € | 490 € |
-| Potenziato, paga | 41 | 55,1 | 49,4 | 21 | 552,29 € | 515 € |
-| Serie, a piedi se possibile | 41 | 60,2 | 50,3 | 26 | 721,88 € | 490 € |
-| Potenziato, a piedi se possibile | 44 | 61,4 | 52,2 | 18 | 627,35 € | 530 € |
+| Serie, paga | 45 | 64,0 | 55,8 | 26 | 740,66 € | 490 € |
+| Potenziato, paga | 39 | 52,5 | 47,1 | 22 | 541,13 € | 510 € |
+| Serie, a piedi se possibile | 43 | 62,6 | 52,4 | 25 | 714,41 € | 495 € |
+| Potenziato, a piedi se possibile | 44 | 61,5 | 52,2 | 19 | 623,13 € | 525 € |
 
-Il pilota di serie che privilegia la camminata ha ripetuto un turno dopo aver esaurito il tempo. I 41 tentativi includono questa ripetizione. Sono tempi di simulazione senza filmati, preparazione e menu. Cambiano anche gli ordini e le sequenze di traffico. I dati non isolano l’effetto di un singolo acquisto e non misurano il divertimento o la durata per un giocatore reale.
+Il pilota di serie che privilegia la camminata ha ripetuto un turno dopo aver esaurito il tempo. I 43 tentativi includono questa ripetizione. Sono tempi di simulazione senza filmati, preparazione e menu. Cambiano anche gli ordini e le sequenze di traffico. I dati non isolano l’effetto di un singolo acquisto e non misurano il divertimento o la durata per un giocatore reale.
 
 Nella prima versione sottoposta a revisione, quattro turni completi in Chrome desktop headless con WebGL, viewport 390 × 760 e scala pixel 1, hanno prodotto 41.658 intervalli di rendering in guida. Il 95° percentile dei quattro turni varia tra 7,6 e 7,7 ms, il 99° tra 7,9 e 8,2 ms. Sono esclusi i dialoghi e le soste di consegna. L’avvio, il prologo e l’accesso alla guida sono stati provati anche disattivando WebGL. Manca una prova termica e di precisione dei comandi su telefono fisico.
 
@@ -63,7 +63,7 @@ Per Sonnet mancavano prove appaiate per stimare quanto premia l’abilità. Manc
 
 ### Controllo dell’effetto della guida
 
-Dopo la prima revisione, `node test/confronto-guida.mjs` ha ripetuto 70 itinerari con cinque strategie a parità di seme e dotazione. A uguale velocità obiettivo, la guida base ha prodotto in media 15,51 € e 2,67 urti, quella con correzioni preventive 19,50 € e 1,63 urti. Tutti i 350 turni sono terminati con tre consegne. È un confronto tra piloti automatici. Per valutare la difficoltà del tempo limite servono anche tentativi di principianti.
+Dopo la prima revisione, `node test/confronto-guida.mjs` ha ripetuto 70 itinerari con cinque strategie a parità di seme e dotazione. A uguale velocità obiettivo, la guida base ha prodotto in media 15,62 € e 2,76 urti, quella con correzioni preventive 19,00 € e 1,81 urti. Tutti i 350 turni sono terminati con tre consegne. È un confronto tra piloti automatici. Per valutare la difficoltà del tempo limite servono anche tentativi di principianti.
 
 ### Questioni aperte
 
@@ -78,6 +78,6 @@ La revisione puntuale di Neon ha portato a questi interventi.
 - L’obiettivo della storia compare alla partenza anche durante il tutorial. Gli avvisi di pericolo e le scelte interattive mantengono la precedenza durante la corsa.
 - Il pulsante di conferma dell’impasto si abilita dopo due settori riusciti, quando è possibile ottenere un bonus. Resta disponibile **Parti subito**.
 - A gomma sgonfia si illumina il freno. In Chrome, la riparazione da fermo ha portato il tempo disponibile da 76 a 73,5 secondi. Poi è tornato attivo il suggerimento sul gas.
-- Il controllo della posizione degli ostacoli riserva sei metri intorno ai 935 attraversamenti privi di semaforo, inclusi quelli senza pedoni animati.
+- Il controllo della posizione degli ostacoli riserva sei metri intorno ai 935 attraversamenti privi di semaforo, inclusi quelli senza pedoni animati. Una posizione riservata resta vuota senza generare un ostacolo sostitutivo. Il test copre 56 partenze e 112 aggiornamenti in sette quartieri.
 
 La [lista per la prossima sessione](prossima-sessione.md) parte dalle osservazioni di Sonnet. Restano da verificare anche la posizione delle soste in aree poco edificate, la transizione fra giro libero e banco del forno e l’equilibrio dei due itinerari del sesto capitolo.
