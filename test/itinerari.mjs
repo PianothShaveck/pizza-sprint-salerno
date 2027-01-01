@@ -84,6 +84,20 @@ function route(stops){
  }
  return edges
 }
+// Alternating kitchens in ordinary shifts should not change a course
+// already published in the Cup, even if both use the same district.
+for(let zone=0;zone<zones.length;zone++){
+ const origins=new Set(),first=key(itinerary(net,zone,1,true))
+ for(let i=0;i<=(extended?30:7);i++){
+  const fixed=key(itinerary(net,zone,i))
+  const stops=itinerary(net,zone,i,true)
+  origins.add(stops[0].i)
+  assert.equal(key(itinerary(net,zone,i)),fixed)
+  if(i)route(stops)
+ }
+ assert(origins.size>=3,zones[zone][0])
+ assert.equal(key(itinerary(net,zone,1,true)),first)
+}
 let previous=new Set(),completed=0
 for(const {zone,index,stops} of rounds){
  if(!extended&&index>1&&!(zone===3&&(index===2||index===8)))continue

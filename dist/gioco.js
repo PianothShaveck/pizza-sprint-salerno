@@ -239,7 +239,7 @@ function start(replay=false,sky='',plan=replay?activePlan:null,shipment=plan?rid
   (ride.roundIndex%2===1||zone===5&&!ride.roundIndex||zone===4&&ride.roundIndex%3===2);
  if(night)orders=nightOrders(net);
  else if(plan)orders=shipment.stops;
- else if(!free&&shop<0)orders=itinerary(net,zone,ride.roundIndex);
+ else if(!free&&shop<0)orders=itinerary(net,zone,ride.roundIndex,!cup&&!ride.intro);
  ride.tourTraffic=config.tourTraffic;ride.tourPeople=config.tourPeople;
  const completed=Object.values(config.wins).reduce((a,b)=>a+b,0);
  if(!replay)ride.patrolShift=!!night||!daily&&!ride.intro&&!free&&!cup&&completed%3===1;
