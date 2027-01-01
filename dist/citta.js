@@ -930,6 +930,9 @@ export class City{
      continue
     }
     const shop=F(random()*8),main=id%count;
+    // Leave room for unlettered windows beside the entrance. A single
+    // shop occupies several bays, especially outside the historic centre.
+    const spacing=classic||seafront?2:beach?3:4;
     let exposed=false;
     if(q===2&&l>3&&l<114){
      let [d]=nearWay((x+X)/2+nx*1.5,(z+Z)/2+nz*1.5,t.roads);
@@ -943,10 +946,12 @@ export class City{
     if(urban||industry){
      for(let j=0;j<count;j++){
       let u=j/count,v=(j+1)/count,x1=x+u*dx,z1=z+u*dz,x2=x+v*dx,z2=z+v*dz;
-      const shopfront=commercial&&j!==main&&((j+id)%5!==0);
-      const n=civic?(j===main?9:civic[2]):industry?13:j===main?8+id%4:shopfront?(shop+F(j/2))%8:12+id%2;
+      const bay=j+(id%spacing)
+      const shopfront=commercial&&w>2.5&&j!==main&&bay%spacing===1;
+      const window=classic||seafront||(id+j)%4!==2?14+((id+F(bay/spacing))%2):12+id%2
+      const n=civic?(j===main?9:civic[2]):industry?13:j===main?8+id%4:shopfront?(shop+3*F(bay/spacing))%8:window;
       doors.quad([x1,floor(u),z1],[x2,floor(v),z2],[x2,start,z2],[x1,start,z1],col,-dir*.248,.248,(n%4+(dir>0?1:0))*.25+dir*.001,.751-F(n/4)*.25);
-      if(exposed&&shopfront&&j%3!==0){
+      if(exposed&&shopfront&&(j+id)%3!==0){
        const xc=(x1+x2)/2,zc=(z1+z2)/2,bot=min(start-.55,floor((u+v)*.5)+2.95);
        const pt=(s,L,y)=>[xc+dx/l*s+nx*L,y,zc+dz/l*s+nz*L];
        for(let n=0;n<7;n++){

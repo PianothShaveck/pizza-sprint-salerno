@@ -373,10 +373,21 @@ export function facade(shop=false,dusk=false,material=null){
   poly('#d6ffff20',0,138,39,80,74,80,0,190);
   rect(0,215,124,5,brass);rect(0,225,124,18,'#10252e4f');
   c.restore();
-  rect(24,22,208,55,paint);rect(25,24,206,3,brass);rect(25,71,206,3,brass);
-  c.font='900 25px sans-serif';c.textAlign='center';c.fillStyle='#fffae3';
-  c.fillText(signs[a],128,58,176);
-  for(const n of [37,219])dot(n,49,3,3,brass)
+  const vintage=a===0||a===5||a===6
+  if(vintage){
+   rect(22,28,212,51,'#f8e9be');rect(22,73,212,5,paint);
+   for(const n of [34,222])dot(n,50,5,5,paint);
+   c.font='bold 30px Georgia, serif';c.fillStyle=paint
+  }else if(a===2||a===4){
+   rect(24,32,208,45,paint);dot(128,44,68,31,paint)
+   rect(30,66,196,3,'#f6dfc9')
+   c.font='italic bold 27px sans-serif';c.fillStyle='#fff9da'
+  }else{
+   rect(24,22,208,55,paint);rect(25,24,206,3,brass);rect(25,71,206,3,brass);
+   c.font='900 25px sans-serif';c.fillStyle='#fffae3'
+   for(const n of [37,219])dot(n,49,3,3,brass)
+  }
+  c.textAlign='center';c.fillText(signs[a],128,58,166)
  }
 
  function portal(a){
