@@ -11,9 +11,7 @@
  #hud.leftHand #combo{right:calc(var(--edge) + 57px)}
 }
 @media(orientation:landscape) and (min-width:810px){
- #hud.leftHand #notice{left:calc(50% + 51px)}
- #hud.oneHand #notice.pedalTip{left:calc(50% + 51px);right:auto}
- #hud.oneHand.leftHand #notice.pedalTip{right:calc(50% + 51px);left:auto}
+ #hud.leftHand #notice{right:calc(50% + 51px);left:auto}
 }
 
 /* Each half of the screen holds two keys, an 8px gap and at least 7px
@@ -74,8 +72,12 @@
  #hud.bigKeys #notice{max-width:calc(50vw - var(--edge) - 2 * var(--key-w) - 72px)}
  #hud.bigKeys #lesson{min-width:0;overflow-wrap:anywhere}
 }
-@media(orientation:landscape) and (max-height:350px){
+@media(orientation:landscape) and (max-height:350px) and (max-width:809px){
  #hud.bigKeys:not(.leftHand) #notice{right:calc(var(--edge) + var(--d) + 8px)}
+}
+
+@media(orientation:landscape) and (max-height:350px) and (max-width:809px){
+ #hud.bigKeys.leftHand:not(.oneHand) #notice{left:calc(var(--edge) + 120px);max-width:30vw}
 }
 
 /* Gesture cues live inside the gas pedal. Keep the special launch and

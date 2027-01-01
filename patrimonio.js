@@ -5,6 +5,74 @@ const {sin,cos,min,max,floor,PI}=Math
 const marble=0xffeed1,stone=0xc6b49b,wood=0x613d2e,tile=0xa35036,
  slate=0x273b4d,sea=0x166c86,gold=0xf5c15d,glass=0x497380,white=0xf8f8ef
 export function patrimonio({walls,arch,gable,crest,door,label,church,palace,hospital,sport,campus}){
+ // The Barra wraps around a recessed forecourt. Keep both projecting
+ // wings aligned with the street, including the side facing the start.
+ function barra(s){
+  const stucco=0xfff1d8,belt=0xf6dfbd,iron=0x354554
+  walls(s,(f,w,i)=>{
+   const main=i===3,street=i<=6
+   const bays=main?19:max(1,Math.round(w/3.62)),span=w/bays
+   f.panel(0,-4,.02,w,4.59,0xab9b88)
+   f.panel(0,.59,.03,w,3.98,belt)
+   if(street)for(let k=1;k<7;k++)f.panel(0,.59+k*.56,.045,w,.036,0xe2c5a5)
+   f.box(0,4.57,.12,w,.25,.49,stucco)
+   f.panel(0,4.28,.075,w,.12,0xcfac8c)
+   f.box(0,s.height-.31,.1,w,.34,.78,stucco)
+   f.panel(0,s.height-.74,.07,w,.19,belt)
+   for(const side of [-1,1])f.panel(side*(w/2-.23),4.61,.058,.46,9.28,stucco)
+   for(let j=0;j<bays;j++){
+    const x=(j-(bays-1)/2)*span
+    if(main&&Math.abs(x)<4.4)continue
+    const [X,,Z]=f.xyz(x,0,.2)
+    const step=street?min(1.14,max(0,s.Y(X,Z)+.20)):0
+    for(let k=0;k<3;k++){
+     const rise=k?0:step,y=1+k*4.25+rise
+     f.panel(x,y-.1,.08,1.97,3.04-rise,stucco)
+     f.panel(x,y,.10,1.6,2.77-rise,iron)
+     f.panel(x,y+.10,.12,1.4,2.5-rise,glass)
+     if(!street)continue
+     f.panel(x,y,.14,.08,2.71-rise,0xab9481)
+     f.panel(x,y+1.62-rise*.55,.15,1.48,.078,0xc1ac94)
+     const shutter=(.28+((i+3*j+2*k)%5)*.24)*(1-rise*.28)
+     f.panel(x,y+2.73-rise-shutter,.17,1.54,shutter,0xddd8c9)
+     f.panel(x,y+2.7-rise-shutter,.18,1.56,.04,0x826957)
+     f.panel(x,y-.19,.22,2.11,.15,stucco)
+     if(k===1){
+      f.panel(x,y+2.91,.24,2.25,.16,stucco)
+      gable(s,f,x,y+3.06,2.2,.46,stucco,.32)
+      gable(s,f,x,y+3.07,1.66,.28,0xdbaf92,.33)
+     }
+    }
+   }
+   if(!main)return
+   f.panel(0,0,.2,9.98,13.7,belt)
+   for(const x of [-3.34,0,3.34]){
+    arch(s,f,x,-.32,2.64,4.5,stucco,.26)
+    arch(s,f,x,-.30,2.3,4.27,iron,.29)
+    door(f,x,2.1,2.88,.32)
+    arch(s,f,x,4.65,2.38,4,stucco,.26)
+    arch(s,f,x,4.67,2.05,3.79,glass,.3)
+    f.panel(x,4.72,.35,.08,3.68,stucco)
+    f.panel(x,9.35,.27,2.16,3.35,stucco)
+    f.panel(x,9.54,.29,1.83,2.95,iron)
+   }
+   for(const x of [-4.78,-1.67,1.67,4.78]){
+    f.box(x,2.05,.51,.5,4.19,.66,stucco)
+    f.box(x,3.95,.74,.72,.45,1.02,stucco)
+    f.box(x,8.96,.28,.44,8.85,.54,stucco)
+   }
+   f.box(0,4.39,.8,10.43,.39,1.71,stucco)
+   f.box(0,5.47,1.55,10.38,.13,.26,stucco)
+   for(let k=-15;k<=15;k++)f.panel(k*.33,4.55,1.6,.14,.9,stucco)
+   label(s,f,'G. BARRA',0,4.27,4.2,1.13,stucco,iron,1.72)
+   for(const a of [-1,1]){
+    const [x,y,z]=f.xyz(a*1.83,5.33,1.45),[X,,Z]=f.xyz(a*2.88,7.77,2.69)
+    s.b.pole(x,y,z,.048,2.44,iron,.034,X,Z)
+    const point=(k,d)=>f.xyz(a*(2.88+k*.44),7.77-d-k*.21,2.69+sin(k*1.65)*.23)
+    for(let k=0;k<3;k++)s.b.quad(point(k,0),point(k+1,0),point(k+1,1.37),point(k,1.37),a<0?[0x168055,white,0xd13631][k]:0x254882)
+   }
+  })
+ }
  function gallery(s,main,title,style,rose=false){
   const h=s.height,tufo=style==='tufo',portico=style==='portico'
   walls(s,(f,w,i)=>{
@@ -296,7 +364,7 @@ export function patrimonio({walls,arch,gable,crest,door,label,church,palace,hosp
  return [
   [93532950,[14.8,0xe0b57d,s=>modern(s,9,0xa15638,'spire')]],
   [103494312,[17,0xe0ae74,s=>gallery(s,13,'PINACOTECA','museum')]],
-  [109260649,[14.4,0xf5c777,s=>palace(s,3,'G. BARRA',2,'school')]],
+  [109260649,[14.4,0xf6b59c,barra]],
   [109260652,[22,0xffdca2,s=>palace(s,2,'SORGENTE DEGLI UBERTI',4,'liberty')]],
   [109261164,[19.63,0xe2bc82,s=>gallery(s,3,'MUSEO DIOCESANO','museum')]],
   [109261324,[17.6,0xe7d8bd,s=>palace(s,11,'GENIO CIVILE',3,'post')]],

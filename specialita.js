@@ -33,7 +33,15 @@ export function turboSeconds(r){
 }
 // Maiolica shows the inner ring while learning the braking technique,
 // before the rider has bought the regenerative kit.
-export const preciseStop=r=>r.free?0:r.exam?r.exam.metric==='stopsClose'?6:r.setup?.stopTarget??0:r.cup&&r.zone===1?6:r.job?.kind==='precision'?r.job.target:r.setup?.stopTarget??0;
+export function preciseStop(r){
+ if(r.free)return 0
+ if(r.exam)return r.exam.metric==='stopsClose'?6:r.setup?.stopTarget??0
+ if(r.cup&&r.zone===1)return 6
+ if(r.job?.kind==='precision')return r.job.target
+ // A shift can ask for precise stops even when this customer wants heat.
+ if(r.storyJob?.stat==='stopsClose'&&r.stopsClose<r.storyJob.target)return 6
+ return r.setup?.stopTarget??0
+}
 
 // Both are manoeuvres already verified by Ride. A clean corner needs
 // a steady exit and can be earned only once per junction in a shift.

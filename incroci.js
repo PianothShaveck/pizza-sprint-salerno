@@ -5,7 +5,9 @@ import {pointKey} from './viabilita.js'
 const {abs,min,max,cos,sin,hypot,sqrt}=Math
 const green=3.1,amber=1.5,half=5,period=half*2
 // Rider clocks pause at an earned red light. Traffic keeps its own time.
-export const trafficSeconds=r=>r.seconds+(r.signalWait||0)
+// The service surcharge affects deadlines but cannot skip a light phase
+// or move a pedestrian across the road in a single frame.
+export const trafficSeconds=r=>r.seconds+(r.signalWait||0)-(r.road?.repairPenalty||0)
 export function waitAtRed(r,dt,gas){
  const q=r.light,a=r.road?.waitFor
  if(r.cool||r.v>=1.4||gas)return 0
@@ -191,7 +193,13 @@ function lantern(e){
   b.rod(0x3a4e56,[side,5.83,0],[side-.68,6.52,0],.04)
   b.box(0xf2e5bf,x,5.59,0,.92,1.83,.16)
   b.box(ink,x,5.59,.086,.81,1.735,.23)
+  // Back of the suspended signal as seen just beyond the stop line.
+  // The connecting spine is carried by the arm above the three cases.
+  b.box(0x39474a,x,5.59,-.079,.86,1.77,.035)
+  b.box(0x718082,x,5.68,-.182,.088,1.84,.086)
   for(const y of Object.values(lensY)){
+   b.box(0x253339,x,y,-.119,.67,.507,.064)
+   b.box(0x526265,x,y,-.163,.495,.357,.048)
    b.rod(0x0b161f,[x,y,.18],[x,y,.238],.262,.262,12)
    b.box(ink,x,y+.243,.297,.498,.042,.26)
   }
@@ -227,18 +235,43 @@ function walker(id){
    const limb=leg.finish()
    limb.position.set(.103*s,.87,0)
    legs.push(limb)
-   b.box(navy,.053*s,1.515,.132,.025,.028,.022)
+   b.oval(white,.047*s,1.511,.116,.026,.023,.013,null,6,4)
+   b.oval(navy,.047*s,1.512,.125,.014,.018,.009,null,6,4)
+   b.rod(hair,[s*.025,1.546,.128],[s*.07,1.54,.103],.006)
+   b.oval(skin,.126*s,1.493,0,.022,.035,.022,null,6,4)
   }
   const right=batch()
   right.rod(shirt,[0,0,0],[.063,-.164,0],.093,.079,6)
   right.rod(skin,[.063,-.164,0],[.097,-.465,.08],.064,.05,6)
+  right.oval(skin,.097,-.479,.08,.063,.078,.057,null,6,4)
   const sleeve=right.finish()
   sleeve.position.set(.178,1.244,0)
   b.skin(shirt,[[.767,.185,.134,0],[1.129,.187,.134,0],[1.281,.218,.14,0],[1.35,.082,.08,0]],1)
-  b.rod(white,[-.157,1.277,.129],[.161,.823,.151],.018)
-  b.panel(0x9a5031,.172,.84,.13,.224,.205,.149)
+  if(key===1){
+   // Backpack fixed to the torso. Its loops follow the shoulders, leaving
+   // the front of the shirt clear when the pedestrian bends to check a knee.
+   const leather=0x663121
+   b.oval(leather,0,1.065,-.151,.179,.235,.113,null,8,6)
+   b.panel(0xb96c39,0,1.062,-.213,.296,.302,.107)
+   b.panel(0x86412a,0,1.111,-.266,.285,.118,.043)
+   b.box(0xf8c672,0,1.056,-.29,.041,.039,.012)
+   for(const side of [-1,1]){
+    const x=.119*side
+    b.rod(leather,[x,1.22,-.156],[x,1.33,-.033],.021)
+    b.rod(leather,[x,1.33,-.033],[x,1.294,.145],.021)
+    b.rod(leather,[x,1.294,.145],[x,1.172,.143],.021)
+    b.rod(leather,[x,1.172,.143],[side*.184,1.012,.085],.021)
+    b.rod(leather,[side*.184,1.012,.085],[side*.15,.986,-.136],.021)
+   }
+  }else if(key===0){
+   b.oval(0x4a2d24,0,.905,0,.195,.037,.147,null,10,4)
+   b.panel(0x824228,.052,.864,.155,.225,.134,.082)
+   b.box(0xffc257,.052,.883,.2,.047,.021,.012)
+  }
   b.rod(skin,[0,1.31,0],[0,1.463,0],.067)
   b.oval(skin,0,1.506,0,.134,.172,.138,null,8,6)
+  b.oval(skin,0,1.479,.13,.017,.024,.022,null,6,4)
+  b.rod(0x752f28,[-.023,1.448,.12],[.023,1.448,.12],.005)
   b.oval(hair,0,1.605,-.027,.149,.111,.148,null,8,5)
   if(key===1)b.oval(hair,0,1.434,-.109,.141,.201,.115,null,8,5)
   if(key===2)b.box(white,0,1.601,.142,.252,.035,.157)
@@ -382,6 +415,48 @@ function animateWalker(item,r,Y,now){
  }
 }
 
+// When riding under an overhead light, its housing may pass between the
+// camera and the HUD. Fade only the near lamp, never its pedestrian or
+// the next crossing. Keep the unmodified materials for all farther lights.
+const lensPoint=new T.Vector3(),fades=new WeakMap(),opaque=new WeakMap()
+function dim(mesh,step){
+ if(!opaque.has(mesh))opaque.set(mesh,mesh.material)
+ const base=opaque.get(mesh)
+ if(step===10){mesh.material=base;return}
+ let bank=fades.get(base)
+ if(!bank){bank=[];fades.set(base,bank)}
+ if(!bank[step]){
+  const m=base.clone()
+  m.transparent=true;m.opacity=step/10
+  bank[step]=m
+ }
+ mesh.material=bank[step]
+}
+export function lampStep(distance,screenY){
+ const proximity=1-T.MathUtils.smoothstep(distance,7.6,11.5)
+ return Math.round(10*(1-proximity*T.MathUtils.smoothstep(screenY,.51,.84)))
+}
+function clearView(item,cam){
+ const m=item.lamp
+ let step=10
+ if(cam){
+  const {p,root}=item,{e}=p,lateral=e.lane||.34
+  lensPoint.set(p.x-e.dz*lateral+e.dx*1.25,root.position.y+5.59,p.z+e.dx*lateral+e.dz*1.25)
+  const distance=lensPoint.distanceTo(cam.position)
+  if(distance<11.5){
+   lensPoint.project(cam)
+   if(lensPoint.z<1)step=lampStep(distance,lensPoint.y)
+  }
+ }
+ if(step===(item.step??10))return
+ item.step=step
+ m.visible=step>0
+ if(step){
+  dim(m,step)
+  for(const lens of m.children)dim(lens,step)
+ }
+}
+
 export class Signals{
  constructor(scene,Y,lights){
   this.scene=scene
@@ -406,8 +481,9 @@ export class Signals{
   }
   this.scene.add(root)
  }
- update(r){
+ update(r,cam=null){
   let count=0
+  if(cam)cam.updateMatrixWorld()
   if(r.road&&!r.timeTrial&&(!r.free||r.tourPeople!==false))for(const item of r.road.walkers.values()){
    const p=item.p
    if(!p.plain||(r.x-p.x)**2+(r.z-p.z)**2>=48**2)continue
@@ -432,6 +508,7 @@ export class Signals{
    }
    if(!item.root)this.build(item)
    item.root.visible=true
+   if(item.step<10||d<22**2)clearView(item,cam)
    const state=color(phase(p,trafficSeconds(r)))
    if(item.state!==state){
     item.state=state

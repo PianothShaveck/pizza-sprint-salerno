@@ -620,18 +620,52 @@ export function monumenti(){
       const s=R[2];
       return [[34*t,-3.66,s*.56],[37*t,1.96,s*.67],[39*t,H-.8,s*.85],[46*t,H-.2,s*1.36],[46*t,H+.16,s*1.36],[R[0],H+.18,R[2]],foot(R,-.49)]
     }
-    function join(A,B,n){
+    // The approach along the pier is almost entirely below the eaves.
+    // Follow the sloping shell with the lobby glazing and the soffit.
+    const blend=(a,b,t)=>a.map((v,k)=>v+(b[k]-v)*t)
+    const raised=(a,h)=>[a[0]*1.003,a[1]+h,a[2]*1.008]
+    function join(A,B,n,end=false){
+      const windows=!end&&n>2&&n<25
       for(let j=0;j<6;j++){
+        if(j===1&&windows)continue
         const col=j===5?(n%3===0?0x28617b:0x25546c):j===0?(n%3?0x4c727c:0x4d666b):[side,trim,side,ivory,ivory][j];
         quad(A[j],B[j],B[j+1],A[j+1],col);
       }
       const m=(a,b)=>a.map((v,k)=>v+.067*(b[k]-v));
       const off=p=>[p[0]*1.003,p[1],p[2]*1.005];
       quad(off(A[5]),off(m(A[5],B[5])),off(m(A[6],B[6])),off(A[6]),0x143240)
+      // Glazed bays with a continuous transom, narrow mullions and
+      // reflections of the water. Retain the solid tapered ends.
+      if(windows){
+        // Tile the twisted face once. Coplanar decals fall behind its
+        // diagonal on bends and flicker in the mobile depth buffer.
+        const point=(u,t)=>blend(blend(A[1],A[2],t),blend(B[1],B[2],t),u)
+        const rows=[0,.07,.43,.46,.78,1],cols=[0,.035,.495,.525,.985,1]
+        for(let i=0;i<5;i++)for(let j=0;j<5;j++){
+          const a=cols[i],b=cols[i+1],h=rows[j],H=rows[j+1]
+          const col=j===0||j===4?side:i%2===0||j===2?0x243f51:
+            j===1?n%4===0?0x4c8792:0x406d80:n%4===1?0x58959e:0x629ba8
+          quad(point(a,h),point(b,h),point(b,H),point(a,H),col)
+        }
+      }
+      // Deck rail above the white lip. The lower shadow line and
+      // inlaid lights track its curve, including around the bow.
+      const rail=(a,b,h,H,col)=>{
+        const p=(u,v)=>raised(blend(A[4],B[4],u),v)
+        quad(p(a,h),p(b,h),p(b,H),p(a,H),col)
+      }
+      rail(0,1,.68,.75,0xacc2c5)
+      rail(0,1,.24,.276,0x69888e)
+      rail(0,.026,0,.7,0x415e6c)
+      const underside=(u,t)=>foot(blend(blend(A[2],B[2],u),blend(A[3],B[3],u),t),-.045)
+      const strip=(a,b,h,H,col)=>quad(underside(a,h),underside(b,h),underside(b,H),underside(a,H),col)
+      strip(0,1,.915,.966,0xa0aaa6)
+      strip(0,.012,.02,.915,0xb1baba)
+      if(n%2===0)strip(.27,.73,.69,.76,0xffedb5)
     }
     for(const s of [-1,1]){
       for(let i=0;i<28;i++)join(hull(i/14-1,s),hull((i+1)/14-1,s),i);
-      for(let i=0;i<8;i++)join(hull(s,i/4-1),hull(s,(i+1)/4-1),i)
+      for(let i=0;i<8;i++)join(hull(s,i/4-1),hull(s,(i+1)/4-1),i,true)
     }
     // Access ramp and the two solid, tapered end balustrades.
     for(const s of [-1,1]){
@@ -639,6 +673,12 @@ export function monumenti(){
       quad([26,6.42,0],[26,6.42,z],[71,.11,z],[71,.11,0],trim);
       quad([26,7.3,z],[26,-4,z],[71,-4,z],[71,1.03,z],silver);
       quad([26,7.3,z],[26,7.3,z+s*.34],[71,1.03,z+s*.34],[71,1.03,z],ivory)
+      const edge=(x,h)=>[x,7.3-(x-26)*6.27/45+h,z+s*.35]
+      quad(edge(26,-.32),edge(71,-.32),edge(71,-.17),edge(26,-.17),0x6e8d95)
+      for(let i=0;i<15;i++){
+        const x=26+3*i
+        quad(edge(x,-6),edge(x+.028,-6),edge(x+.028,-.32),edge(x,-.32),0xafb9b9)
+      }
     }
     done('Stazione Marittima',14.7519905,40.6743636,19,1.228)
   }
@@ -947,9 +987,53 @@ export function monumenti(){
     const stone=0xffedd2,ochre=0xffb16d,red=0xe58258,dark=0x3a4850;
     box(0,-5,0,14.6,20.7,37.5,ochre);
     box(0,14.95,0,15.31,.91,38,stone);
-    box(0,-4,18.3,13.4,14.7,1.3,red);
+    box(0,-4,18.3,13.4,11.67,1.3,red);
     for(let i of [-5.45,-4.93,4.93,5.45])box(i,-2,19.2,.43,17.1,.64,stone);
-    arch(0,.01,19.15,4,7,dark,stone,.42);arch(0,9.3,19.18,3.8,4.4,dark,stone,.26);
+    // Embossed copper leaves, two vacant marble niches and medallion.
+    // The frontage is over a metre below the centre of the nave.
+    for(let i=0;i<8;i++){
+      const y=.035-.17*i,w=4.98+.13*i,z=19.26+.323*i;
+      box(0,-1.69,z,w,1.72-.17*i,.333,0xbfa993);
+      box(0,y-.05,z+.014,w+.055,.055,.345,stone)
+    }
+    rect(0,0,19.05,4.1,4.86,0x26373a);
+    for(const side of [-1,1]){
+      box(side*2.18,0,19.13,.42,4.8,.47,stone);
+      box(side*2.18,0,19.17,.54,.56,.52,0xcdbca7);
+      box(side*2.18,4.34,19.17,.57,.35,.55,stone);
+      rect(.95*side,.045,19.075,1.86,4.48,0x527069);
+      for(let j=0;j<4;j++)for(let k=0;k<2;k++){
+        const x=side*(.515+.87*k),y=.2+1.06*j;
+        rect(x,y,19.095,.795,.975,0x2d4645);
+        rect(x,y+.092,19.114,.65,.82,(j+k)%2?0x477470:0x50736a);
+        quad([x-.31,y+.49,19.136],[x,y+.86,19.136],[x+.31,y+.49,19.136],[x,y+.12,19.136],0x769281)
+      }
+      box(side*.114,1.14,19.17,.063,.54,.094,0xd3a459);
+      const u=side*3.59;
+      arch(u,1.2,19.03,1.12,2.7,0xa76449,stone,.19);
+      arch(u,1.2,19.066,.9,2.48,0xd58c63);
+      box(u,1.06,19.14,1.62,.22,.46,stone)
+    }
+    box(0,4.56,19.14,4.96,.29,.51,0xd3b69a);
+    box(0,4.84,19.2,5.27,.17,.62,stone);
+    const roundel=(i,r,z)=>[cos(i*P/10)*r,6.17+sin(i*P/10)*r,z];
+    for(let i=0;i<20;i++){
+      tri([0,6.17,19.05],roundel(i,.91,19.05),roundel(i+1,.91,19.05),0xb48f75);
+      quad(roundel(i,.9,19.13),roundel(i,1.08,19.13),roundel(i+1,1.08,19.13),roundel(i+1,.9,19.13),stone)
+    }
+    tri([-.73,6.61,19.09],[-.18,6.18,19.09],[-.46,5.98,19.09],stone);
+    tri([-.24,6.37,19.09],[-.05,5.68,19.09],[-.58,5.68,19.09],stone);
+    tri([.27,6.22,19.09],[.61,5.66,19.09],[.04,5.66,19.09],stone);
+    for(const d of [-1,1])arch(d*.22,6.285-d*.084,19.11,.22,.21,stone)
+    arch(0,9.3,19.18,3.8,4.4,dark,stone,.26);
+    arch(0,9.46,19.205,3.47,4.09,0x597881);
+    for(let i=-1;i<=1;i++)rect(i*.85,9.46,19.23,.085,2.38,dark)
+    for(let i=1;i<=3;i++)rect(0,9.41+i*.8,19.24,3.55,.09,dark)
+    for(let i=1;i<6;i++){
+      const point=(r,w)=>[r*cos(i*P/6)+w,11.8+r*sin(i*P/6),19.24]
+      quad(point(0,-.055),point(0,.055),point(1.76,.055),point(1.76,-.055),dark)
+    }
+    box(0,9.11,19.18,4.43,.21,.56,stone);
     for(let y of [7.4,15.5])box(0,y,18.76,14.3,.51,1.89,stone);
     tri([-7,16,19],[7,16,19],[0,19.3,19],stone);
     tri([-5.4,16.3,19.1],[5.4,16.3,19.1],[0,18.63,19.1],red);

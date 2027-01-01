@@ -2,7 +2,11 @@
 // follow the actual line ridden, including detours, never the GPS polyline.
 import {redAt,stepWalkers,trafficSeconds} from './incroci.js'
 const {abs,min,max,hypot,sin,cos,atan2}=Math
-export const PUMP_TIME=2.5
+// Duration of the gesture vs. total time spent in the game.
+export const PUMP_TIME=2.5,REPAIR_SECONDS=8
+// Reinforced tyres absorb small impacts at a higher speed. A fast
+// hit (54 km/h) can still puncture even a fully upgraded tyre.
+export const potholeLimit=(level=0)=>30+level*4
 export const FINE=250
 export const ARREST_COST=500
 export function streetRules(r){
@@ -11,7 +15,7 @@ export function streetRules(r){
  return {
   roll(){seed=(Math.imul(seed,1664525)+1013904223)|0;return (seed>>>0)/4294967296},
   walkers:new Map,yielded:new Set,trace:[],chase:null,warning:null,
-  flat:!r.free&&!!r.hasFlat?.(),pump:0,holes:0,reds:0,fines:0,fineCount:0,
+  flat:!r.free&&!!r.hasFlat?.(),flatAt:0,pump:0,repairPenalty:0,holes:0,reds:0,fines:0,fineCount:0,
   helped:0,collisions:0,escaped:0,arrest:0,clearAt:0,notice:'',ttl:0
  }
 }
@@ -25,7 +29,7 @@ export function riskAtDoor(r){
 export function damageWheel(r,reason){
  const s=r.road
  if(!s||s.flat||r.free)return false
- s.flat=true;s.pump=0;s.holes=0
+ s.flat=true;s.flatAt=r.seconds;s.pump=0;s.holes=0
  r.boost=r.kick=0;r.pulling=false
  r.emit('wheel',{flat:true,reason})
  return true
@@ -39,15 +43,23 @@ export function hardHole(r){
  if(++s.holes>=limit)damageWheel(r,'buca')
  else if(s.holes===limit-1)r.emit('rim',{count:s.holes,limit})
 }
+// A repair must leave the rider time to continue. The portion already
+// spent holding the brake counts towards the same eight seconds.
+export const repairFits=r=>r.time+r.road.pump>REPAIR_SECONDS+1e-8
 export function pump(r,dt,gas,brake){
  const s=r.road
  if(!s?.flat)return
- if(brake&&r.v<.7&&!s.chase){
+ if(brake&&r.v<.7&&!s.chase&&repairFits(r)){
   s.pump+=dt
   if(s.pump+1e-8>=PUMP_TIME){
+   // The previous steps already charged their time. Count only the
+   // unspent part on completion, including the final partial step.
+   const remaining=REPAIR_SECONDS-(s.pump-dt)
+   s.repairPenalty+=remaining-dt
    s.flat=false;s.pump=0;r.emit('wheel',{flat:false})
+   return remaining
   }
-  return true
+  return dt
  }else if(gas||r.v>1.5||!brake)s.pump=0
 }
 

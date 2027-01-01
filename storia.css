@@ -22,6 +22,15 @@
 .commission.last.complete i{color:#102746}
 .commission svg,.leaf svg{width:17px;height:17px}
 .commission em{color:#ffdf91;font:800 .77rem/1.2 Nun,sans-serif}
+.localList .commission{gap:9px;padding-block:7px;min-height:56px}
+.localList .commission.complete{border-color:#62e5cb60}
+.localList .commission i{position:relative;width:clamp(34px,11vw,46px);height:auto;aspect-ratio:1}
+.localList .commission i svg{width:100%;height:auto;border-radius:50%}
+.localList .commission strong{position:absolute;bottom:-3px;right:-3px;display:grid;place-items:center;width:20px;height:20px;border:2px solid #16314f;border-radius:50%;background:var(--aqua);color:#152d46;font:900 12px/1 Nun,sans-serif}
+@media(min-width:620px){
+ #card.storyCard.customersCard{width:min(780px,100%)}
+ .localList{display:grid;grid-template-columns:1fr 1fr;column-gap:9px;align-items:stretch}
+}
 .commission:active,.leaf button:active{background:#146b72}
 .ledger,.receiptGoal,.shiftTitle{display:flex;align-items:center;justify-content:space-between;gap:6px;color:#ffe091;padding:7px 4px 0;font-weight:900}
 .receiptGoal,.shiftTitle{justify-content:center;text-align:center}
@@ -124,3 +133,24 @@ body.cinema #panel{background:linear-gradient(#04122bba,transparent 23%,transpar
 }
 
 .recipe .primary:disabled{background:#1b4058;color:#afd1e3;box-shadow:none;border:1px solid #ffffff36;cursor:default}
+
+.bill b,.ledger b{white-space:nowrap}
+.bill div{gap:6px}
+@media(min-width:535px) and (max-height:550px){
+ #card.storyCard.resultsCard{width:min(650px,100%);padding:9px 14px}
+ #card.storyCard.resultsCard #body{grid-template-columns:1fr 1.06fr;grid-template-rows:auto auto auto;gap:0 12px}
+ .shiftBill{grid-column:1;grid-row:1/4}
+ .shiftSummary{grid-column:2;grid-row:1}
+ #card.storyCard.resultsCard .end{margin:0;align-self:center;position:static}
+ #card.storyCard.resultsCard .end button{min-height:44px}
+ #card.storyCard.resultsCard .bill{padding-inline:3px}
+ .shiftBill .ledger{padding-top:2px}
+ .shiftSummary .shiftTitle,.shiftSummary .receiptGoal{padding-top:3px;text-wrap:balance}
+}
+
+@media (min-aspect-ratio:117/100) and (max-width:760px){
+ #launch,.brand{left:max(26.5%,calc(var(--edge) + 187px))}
+}
+@media (min-aspect-ratio:117/100) and (max-height:460px){
+ #launch,.brand{left:max(26.5%,calc(var(--edge) + 140px))}
+}

@@ -1,5 +1,6 @@
+import {portrait} from './ritratti.js'
 import {preciseStop} from './specialita.js'
-import {HOT_QUALITY} from './ordini.js'
+import {HOT_QUALITY,HANDOFF} from './ordini.js'
 import * as T from './three.module.js'
 import {Part,tela,texture} from './forme.js'
 import {clamp,mix,sin,cos,PI} from './corsa.js'
@@ -67,6 +68,20 @@ export class StopZone {
  }
 }
 
+// The direct pass, a low pass from one side and a higher look over
+// the lid share a single grip. Pick once per door, independent of the
+// rendering clock. Each pass couples the eye line to the offer.
+const lowPass={side:1,gesture:'beckon',offer:.108,arm:.314,pan:.475,height:1.46,margin:.315}
+const highPass={side:-1,gesture:'invite',offer:-.094,arm:-.301,pan:-.417,height:1.962,margin:.265}
+const passes=[null,lowPass,highPass]
+function deliveryShot(ride){
+ if(!ride?.customer||ride.customer.guest||ride.bill?.boxes===2)return null
+ const first=(ride.roundIndex||0)+(ride.storyJob?0:ride.zone||0)
+ // A parking exchange can pick the kerb before the count advances.
+ const door=Math.max(0,(ride.done||0)-(ride.hold>0?1:0))
+ return passes[(first+door)%passes.length]
+}
+
 // Choose a visible kerb outside the union of the road strips, not the
 // centreline of an arbitrary incident edge. Keep out of walls at junctions.
 export function meetingSpot(r,city){
@@ -95,13 +110,24 @@ export function meetingSpot(r,city){
  const angle=Math.atan2(r.x-x,r.z-z);
  // Choose once. Keep the camera clear of a wall and avoid framing
  // a lamp post or palm immediately over the customer's head.
+ const shot=deliveryShot(r)
+ let fallback
  spot.yaw=spot.side*.23;
  for(const bias of [.23,-.12,.51,-.42,0]){
   const yaw=spot.side*bias,dx=sin(angle+yaw),dz=cos(angle+yaw);
   if(city.clearance(x,z,dx,dz,2.4)<2.2||city.curbBlocked(x+dx*1.8,z+dz*1.8))continue;
   if([1,2.3,3.7,5.1,6.6].some(d=>city.curbBlocked(x-dx*d,z-dz*d)))continue;
-  spot.yaw=yaw;break
+  if(shot){
+   // Also check the outward edge of the swing. Prefer a clean angle
+   // over turning the camera through a wall on a narrow pavement.
+   fallback??=yaw
+   const outer=angle+yaw+shot.side*.26
+   if(city.clearance(x,z,sin(outer),cos(outer),2.4)<2.33)continue
+  }
+  spot.yaw=yaw
+  return spot
  }
+ if(fallback!=null)spot.yaw=fallback
  return spot
 }
 
@@ -176,20 +202,41 @@ function ease(t){
 // A failed timed request below 50% is not evidence that the rider was late.
 // The receipt can withhold the bonus for damage alone.
 function reaction(quality,ride){
- if(quality<50)return ride?.damage>0?'damaged':'cold'
+ // Story contacts comment on the food or the help, not on a missed
+ // optional timer. Follow the priorities of answer() and nightLine().
+ const contact=ride?.customer?.line
+ if(contact&&ride.road?.helped)return 'hot'
+ if(quality<(contact?45:50))return ride?.damage>0?'damaged':'cold'
  // The double bonus is settled at the second door only. Stage sees
  // the updated delivery count after the receipt is issued.
  const kind=ride?.job?.kind
- if((kind==='time'||kind==='double'&&ride.done===3)&&ride.bill?.extra===0)return 'late'
+ const due=kind==='time'||kind==='double'&&ride.done===3
+ if(due&&!contact&&!ride.customer?.night&&ride.bill?.extra===0)return 'late'
  return quality>=HOT_QUALITY?'hot':'warm'
 }
 
+// Story and night dialogue can stay on screen for several seconds.
+// Let the recipient take the pizza first. The special guest keeps the
+// original delay for his reply and does not lose his clasped-hands pose.
+export function handoffProgress(r,spot){
+ if(!r.customer?.guest&&(r.customer?.line||r.customer?.night)){
+  if(spot.start==null||spot.receipt!==r.bill){
+   spot.receipt=r.bill
+   spot.start=r.hold
+  }
+  return clamp((spot.start-r.hold)/HANDOFF,0,1)
+ }
+ return clamp(1-r.hold/HANDOFF,0,1)
+}
+
 // Customer coordinates, metres. Both pairs of wrists follow this path.
-// Only change the carry pose once the courier has let go. Keep both
-// cartons level, even when the recipient peers around a damaged corner.
+// Chest, wrists and carton turn together over the planted feet. Start
+// carrying away only after release and keep the lid level throughout.
 function transfer(t,acting){
  const reach=ease((t-.025)/.42),release=ease((t-.51)/.32),tuck=ease((t-.59)/.34);
- const parcel={reach,release,tuck,across:0,
+ const shot=acting?.shot
+ const angle=shot?-shot.side*(.076+.06*reach+.152*tuck):0
+ const parcel={reach,release,tuck,shot,angle,across:0,
   along:.765-.255*reach-.073*tuck,
   up:1.108+.035*reach+.031*sin(PI*reach)-.028*tuck+.019*sin(PI*tuck)}
  switch(acting?.mood){
@@ -199,6 +246,12 @@ function transfer(t,acting){
   case 'cold':parcel.up-=.09*tuck;parcel.along+=.01*tuck;break
   case 'damaged':
    parcel.along+=.063*tuck;parcel.up+=.048*tuck;parcel.across=acting.side*.075*tuck
+ }
+ if(shot){
+  const offered=1-reach
+  parcel.across+=shot.offer*offered
+  parcel.up+=.032*offered
+  parcel.along-=(shot===lowPass?.07:.105)*offered
  }
  return parcel
 }
@@ -276,8 +329,9 @@ function arm(side,top,accent,skin,rider=false){
   upper.quaternion.setFromUnitVectors(down,direction.subVectors(elbow,shoulder).normalize());
   lower.quaternion.setFromUnitVectors(upAxis,direction.subVectors(wrist,elbow).normalize())
  }
- if(rider)root.userData.offer=({along,up,across,reach,release})=>{
-  shoulder.set(side*(.313+.03*release),.952-.14*release,along+z+.49+.09*reach+.36*release);
+ if(rider)root.userData.offer=({along,up,across,reach,release,shot})=>{
+  const offset=shot?.arm||0
+  shoulder.set(side*(.313+.03*release)+offset,.952-.14*release,along+z+(shot?.438:.49+.09*reach)+.36*release);
   root.userData.sleeve.position.copy(shoulder);
   wrist.set(side*(x+.186*release)+across,up+y-.49*release,along+z+.54*release);
   hand.rotation.set(-release*.22,side*release*.31,-side*release*.41);
@@ -294,7 +348,8 @@ function arm(side,top,accent,skin,rider=false){
    pose(0)
    return
   }
-  const ready=ease(t/.27),close=ease((t-.22)/.225);
+  const leads=parcel.shot?.side===-side
+  const ready=ease(t/(leads?.17:.27)),close=ease((t-(leads?.15:.22))/(leads?.295:.225));
   // Start with a readable silhouette. Clear the lid before bringing
   // the palms in under it, including on a two-carton order.
   let wide=.305,high=.909,front=.176,tilt=.33,roll=.62,lift=0
@@ -310,6 +365,14 @@ function arm(side,top,accent,skin,rider=false){
    tilt=.12;roll=-.32
   }else if(greet==='cap'&&side>0){
    wide=.226;high=1.559+.014*wave;front=.195;tilt=.3;roll=-.93;lift=1
+  }else if(greet==='beckon'){
+   if(side<0){
+    wide=.33;high=1.342+.041*wave;front=.28;tilt=.86;roll=-.33
+   }else{
+    wide=.211;high=.973;front=.093;tilt=.33;roll=.52
+   }
+  }else if(greet==='invite'){
+   wide=side<0?.342:.404;high=side<0?1.371+.05*wave:1.168;front=.21;tilt=.38;roll=-.5
   }else if(greet==='ready'||greet===3){
    high=1.103
   }
@@ -329,14 +392,17 @@ const ivory=0xfff3d9,ink=0x1d2634;
 // Lip corners, opening and teeth in metres. A closed mouth still needs
 // a dark edge several pixels thick on a phone. Keep a single geometry
 // per person, including when a cached model gets a different order.
+// A shy grin, a full smile or a raised corner. Keep bad news unambiguous.
+const smiles=[
+ [.011,.014,.006,.007],[.019,.024,.009],[.012,.011,0],[.016,.016,.006,-.005]
+]
 const expressions={
- hot:[.023,.025,.011],
- warm:[.006,.004,0],
+ warm:[.006,.004,0,.009],
  cold:[-.023,.004,0],
  late:[-.008,.005,0],
  damaged:[-.018,.033,0]
 }
-function expression(){
+function expression(variant){
  const lips=new Part()
  for(let i=-6;i<6;i++){
   const p=(j,row)=>[.009*j,-row*.01,(row>=2?.0015:0)-.008*(j/6)**2]
@@ -350,10 +416,10 @@ function expression(){
   // The guest replaces the face and supplies his own dialogue animation.
   if(geometry!==mouth.geometry||last===mood)return
   last=mood
-  const [curve,gap,teeth]=expressions[mood]
+  const [curve,gap,teeth,tilt=0]=mood==='hot'?smiles[variant%4]:expressions[mood]
   for(let i=0;i<attr.count;i++){
    const x=attr.getX(i)/.054,row=rows[i]
-   const top=curve*x*x+(mood==='warm'?.009*x:0)
+   const top=curve*x*x+tilt*x
    const depth=row>=2?.004+(row-2)*teeth*(1-x*x):row*(.007+gap*(1-x*x))
    attr.setY(i,top-depth)
   }
@@ -364,271 +430,29 @@ function expression(){
  return mouth
 }
 
-// The evening uniforms are sewn onto the same torso and leg batches.
-// Keep pockets and equipment close to the shirt, behind the carton.
-function uniform(id,body,legs,top,accent,skin){
- const steel=0xbbd2dc,navy=0x142542
- if(id===16){
-  // Sea-green scrubs with a bound V neck, clipped staff ID and pen.
-  // Follow the break in the shoulder profile at y=1.35.
-  body.quad([-.064,1.416,.073],[.064,1.416,.073],[.083,1.393,.105],[-.083,1.393,.105],skin)
-  body.quad([-.083,1.393,.105],[.083,1.393,.105],[.054,1.35,.139],[-.054,1.35,.139],skin)
-  body.tri([-.054,1.35,.139],[.054,1.35,.139],[0,1.29,.155],skin)
-  for(const s of [-1,1]){
-   body.quad([s*.083,1.393,.105],[s*.108,1.38,.103],[s*.081,1.35,.139],[s*.054,1.35,.139],accent)
-   body.quad([s*.054,1.35,.139],[s*.081,1.35,.139],[0,1.252,.159],[0,1.29,.155],accent)
-   body.box(s*.116,.901,.113,.113,.119,.021,top,-s*.44)
-   body.box(s*.116,1.01,.115,.114,.017,.024,accent,-s*.44)
-  }
-  // Place the badge high enough to be seen above the raised carton.
-  body.box(.115,1.241,.124,.103,.08,.019,0x075256,-.42)
-  body.pole(.145,1.309,.12,.007,.057,0xff9458,.007,.149,.115)
-  body.box(.101,1.224,.146,.094,.104,.011,ivory,-.34)
-  body.box(.101,1.309,.152,.094,.019,.011,accent,-.34)
-  body.box(.103,1.323,.151,.02,.023,.012,steel)
-  body.oval(.081,1.276,.161,.014,.017,.006,0x508dac)
-  for(const y of [1.255,1.271])body.box(.119,y,.151,.035,.005,.006,ink,-.31)
-  // Tubing over the collar, silver ear pieces and a round diaphragm.
-  const tube=0x12263f
-  for(const s of [-1,1]){
-   body.pole(s*.159,1.253,.116,.012,.124,tube,.013,s*.121,.097,8)
-   body.pole(s*.121,1.377,.097,.013,.028,tube,.012,s*.103,-.015,8)
-  }
-  body.pole(-.099,1.231,.151,.013,.025,tube,.012,-.159,.116,8)
-  body.oval(-.099,1.23,.151,.042,.042,.012,navy,10)
-  body.oval(-.099,1.23,.159,.036,.036,.012,steel,10)
-  body.oval(-.099,1.23,.169,.024,.024,.006,0x476786,10)
-  body.pole(.084,1.1,.168,.01,.155,tube,.012,.159,.116)
-  for(const x of [.043,.122]){
-   body.pole(.084,1.1,.168,.007,.066,steel,.006,x,.17)
-   body.oval(x,1.166,.17,.011,.014,.011,tube,6)
-  }
-  return
- }
- const police=id===17
- const yoke=police?navy:0x273b4d
- body.loft(0,0,0,[[1.281,.226,.159],[1.35,.21,.145],[1.406,.09,.094]],yoke,10)
- body.loft(0,0,0,[[1.356,.132,.113],[1.418,.099,.098]],yoke,10)
- body.loft(0,0,0,[[.876,.221,.157],[.937,.224,.16]],ink,10)
- body.box(0,.886,.155,.069,.041,.012,steel)
- for(const s of [-1,1]){
-  body.box(s*.165,.875,.097,.078,.099,.059,navy,-s*.61)
-  body.box(s*.167,1.351,0,.097,.026,.148,top)
-  body.oval(s*.138,1.371,.034,.012,.009,.012,steel,6)
-  body.box(s*.111,1.136,.129,.103,.087,.015,yoke,-s*.4)
-  body.box(s*.111,1.204,.133,.107,.026,.018,top,-s*.4)
-  body.oval(s*.107,1.197,.141,.008,.008,.005,steel,6)
- }
- if(police){
-  // Pale reflective bands continue around the blue tunic.
-  for(const [y,h,col] of [[1.239,.046,accent],[1.248,.026,ivory],[1.02,.022,ivory]]){
-   const offset=col===ivory?.004:0,w=(y>1.2?.227:.218)+offset
-   body.loft(0,0,0,[[y,w,.16+offset],[y+h,w,.16+offset]],col,10)
-  }
-  body.box(0,.945,.164,.014,.383,.01,navy)
-  body.quad([-.077,1.396,.113],[.077,1.396,.113],[.046,1.35,.147],[-.046,1.35,.147],ivory)
-  body.tri([-.046,1.35,.147],[.046,1.35,.147],[0,1.299,.159],ivory)
-  body.box(-.11,1.286,.132,.069,.021,.015,steel,.41)
-  for(const s of [-1,1])legs.pole(s*.11,.225,s*.063,.078,.033,accent,.081,s*.109,s*.063,8)
- }else{
-  // Slate service jacket, shoulder radio, breast pen and keys on a belt.
-  body.box(0,.941,.151,.011,.414,.011,steel)
-  body.box(0,1.3,.16,.022,.038,.009,ink)
-  body.box(.121,1.201,.138,.076,.109,.046,ink,-.38)
-  body.pole(.146,1.296,.132,.006,.136,ink,.005,.162,.102)
-  for(const y of [1.236,1.251,1.266])body.box(.122,y,.166,.055,.006,.007,steel,-.38)
-  body.box(.12,1.281,.166,.038,.016,.009,accent,-.38)
-  body.pole(-.141,1.219,.123,.007,.055,accent)
-  body.box(-.104,1.267,.138,.063,.021,.011,steel,.42)
-  body.oval(-.142,.894,.133,.021,.027,.014,steel,8)
-  for(const s of [-1,1]){
-   body.pole(-.142+s*.018,.813,.143,.006,.075,steel,.008,-.142,.143)
-   body.box(-.139+s*.017,.814,.142,.019,.013,.01,steel)
-   legs.box(s*.181,.603,.046,.069,.128,.088,yoke,-s*.67)
-   legs.box(s*.181,.709,.047,.076,.027,.091,top,-s*.67)
-  }
- }
-}
-
-function eveningHair(face,id,hair,accent){
- if(id===16){
-  face.oval(0,.111,-.085,.134,.147,.079,hair)
-  face.oval(.045,.278,-.081,.093,.069,.086,accent)
-  face.oval(.064,.334,-.103,.108,.107,.105,hair,10)
-  face.oval(-.054,.227,.084,.084,.049,.048,hair,10)
- }else if(id===17){
-  // Two-tone peaked cap with a plain brass stud.
-  face.loft(0,0,0,[[.205,.149,.149],[.26,.158,.155]],ink,12)
-  face.loft(0,0,0,[[.252,.174,.168],[.302,.18,.17],[.351,.121,.121],[.357,0,0]],ivory,12)
-  face.oval(0,.213,.129,.149,.015,.096,ink,10)
-  face.oval(0,.256,.17,.021,.022,.01,0xffcf54)
- }else{
-  face.oval(-.039,.266,.046,.109,.058,.084,hair,10)
-  for(const s of [-1,1]){
-   face.oval(s*.125,.173,.005,.022,.068,.071,0xadb1ae)
-   face.oval(s*.024,.094,.135,.026,.008,.008,hair)
-  }
- }
-}
-
-// Six city regulars used to share the exact face and clothes of the
-// family. Keep the cast recognisable from the film to their doorstep.
-const neighbours={
- 0:[0xbb7552,0x231e21,0x0b6466,0xf5c85a,0x39314e],
- 2:[0xf6bf92,0xffeee0,0x802337,0xeac690,0x3e3647],
- 4:[0xe2a276,0x913320,0x578434,0xffecab,0x2a3642],
- 5:[0x945139,0x271e26,0x1d7d94,0x81f1d8,0x322449],
- 9:[0xf7b484,0xa35321,0xc5404d,0xfee1c2,0x534273],
- 14:[0xc9855c,0x4b2b26,0xe9a138,0x344961,0x2e4149]
-}
-// Gio touches his cap, Rino opens his arms, Vera waves with both hands,
-// Lia greets with a hand on her heart and Mimì raises his left hand.
-const familyGreeting={0:'cap',2:'open',5:'both',9:'heart',14:'left'}
-const streetGreeting=['wave','left','ready','open']
-// Keep the film costumes at the door, sewn into the moving torso/head
-// batches. The apron, pockets and pendant stay behind the nearest lid.
-function costume(id,body,face){
- if(id===2||id===9){
-  const c=id===2?0xffe6be:0xec7152
-  body.box(0,.944,.17,.284,.36,.025,c)
-  for(const s of [-1,1])body.pole(s*.125,1.22,.159,.017,.141,c,.017,s*.109,.121)
-  body.box(0,.759,.16,.33,.23,.034,c)
-  body.box(0,.918,.184,.324,.033,.011,0x9b3b2e)
-  body.box(.055,1.046,.186,.114,.069,.011,0xc87851)
-  if(id===9)face.oval(.017,.302,-.026,.167,.029,.186,c,12)
- }else if(id===14){
-  for(const s of [-1,1]){
-   body.box(s*.127,1.11,.144,.086,.084,.026,0xffc460)
-   body.box(s*.127,1.164,.157,.093,.017,.016,0xe4cfaf)
-  }
-  body.box(.126,1.169,.145,.024,.094,.023,0xb3221b)
-  face.oval(0,.274,.007,.176,.088,.184,0x2e4157,12)
-  face.oval(0,.219,.119,.135,.012,.09,0x1b2f3e)
- }else if(id===5){
-  for(const s of [-1,1])body.pole(0,1.191,.17,.011,.162,0xeec976,.011,s*.11,.126)
-  body.oval(0,1.197,.177,.024,.034,.016,0x54f0ca)
-  face.oval(-.116,.24,.087,.033,.033,.025,0x54f0ca)
- }else if(id===0){
-  body.box(0,1.155,.156,.41,.035,.023,0xf5c13c)
-  body.box(0,1.086,.158,.39,.032,.019,0xfff0cc)
- }
-}
 export function customer(variant,ordinary=false){
- const local=ordinary&&neighbours[variant]
- const [skin,hair,top,accent,jeans]=local||[
-  [0xe8a274,0x542a22,0x854633,0xffe6be,0x24364e],
-  [0xc6825d,0x3c2525,0xc43259,0xffda73,0x1b4051],
-  [0xe9ad80,0xcac0b2,0x315580,0xd86044,0x6a483d],
-  [0xf3b682,0xa13d28,0xffac29,0x197e93,0x2d4863],
-  [0xc77f50,0x39211b,0x174d87,0x71d7e8,0x32353a],
-  [0xf1ba8c,0x392233,0x7d3470,0xffb040,0x213859],
-  [0x965136,0x302724,0x379569,0xd7f0e2,0x3f3542],
-  [0xdf976b,0x4b291a,0xe76429,0xf6d670,0x133754],
-  [0xe29b6a,0x873a1d,0xc93232,0xfae185,0x302b34],
-  [0x84462c,0x221933,0x0b7f91,0xeadc96,0x432733],
-  [0xe5a982,0x5c3025,0xa4314e,0xefe9d7,0x263855],
-  [0xf0af84,0xeb964b,0x1e5864,0xff7c58,0x363140],
-  [0xe6a66f,0x2d1f24,0xf1e3ba,0x233d71,0x39516c],
-  [0xba7a58,0x47312b,0x7c2651,0x8be4dd,0x252942],
-  [0xd59172,0xb7af98,0x14445e,0xf19b45,0x504342],
-  [0xffc399,0x61351c,0x55af84,0xffed96,0x263e5a],
-  [0xe3a377,0x472536,0x007575,0x86ead2,0x13555b],
-  [0xb97251,0x281e28,0x254e8f,0xdbfa58,0x152b49],
-  [0xe2a375,0x565052,0x476070,0xf3bd59,0x243346]
- ][variant];
- const group=new T.Group(),chest=new T.Group(),legs=new Part(),body=new Part(),face=new Part(),arms=[];
- const evening=variant>=16,woman=evening?variant===16:variant%2===1,old=variant===2||variant===14;
- const glasses=local?variant===9:old||[4,5,11,13,18].includes(variant);
- const curls=local?[0,5].includes(variant):[4,6,7,9,10,12,15].includes(variant);
- for(const s of [-1,1]){
-  let x=.116*s,z=s*.055;
-  legs.box(x,.01,z+.045,.139,.043,.26,0x354352);
-  legs.oval(x,.088,z+.05,.077,.066,.136,evening?(woman?ivory:ink):top);
-  legs.pole(x,.097,z,.067,.365,jeans,.079,x*.94,z+.021,8);
-  legs.pole(x*.94,.448,z+.021,.08,.431,jeans,.109,x*.76,0,8);
-  legs.pole(x,.107,z,.071,.049,0x496580,.073);
- }
- legs.loft(0,0,0,[[.745,.182,.123],[.85,.201,.132],[.95,.162,.13]],jeans);
- body.loft(0,0,0,[[.845,.21,.145],[.928,.218,.153],[1.04,woman?.182:.21,.148],[1.28,.222,.155],[1.35,.206,.139],[1.405,.084,.09]],top,10);
- body.pole(0,1.37,0,.076,.124,skin,.073);
- if(!evening)body.pole(0,1.365,0,.143,.049,accent,.11,0,0,10);
- const family=!ordinary&&familyGreeting[variant],side=variant%2?-1:1
- if(evening)uniform(variant,body,legs,top,accent,skin);
- else if(family)costume(variant,body,face)
- else if(!woman){
-  body.box(0,.881,.151,.018,.48,.012,ivory);
-  body.box(-.103,1.192,.143,.093,.076,.012,accent)
- }else{
-  body.box(.062,1.203,.156,.059,.172,.037,accent);
-  body.box(.102,1.276,.14,.037,.106,.017,accent)
- }
- face.oval(0,.131,.013,.126,.159,.129,skin,10);
- face.oval(0,.212,-.018,.142,.118,.145,hair,10);
- if(evening)eveningHair(face,variant,hair,accent);
- else if(local&&old){
-  for(const s of [-1,1])face.oval(s*.046,.081,.134,.05,.016,.013,hair);
-  if(variant===14){
-   face.oval(0,.248,-.01,.161,.102,.164,accent,10)
-   face.oval(0,.213,.108,.155,.018,.116,top,10)
-  }else for(let i=0;i<4;i++)face.oval(-.093+i*.05,.248,.055,.055,.071,.061,hair)
- }else if(curls){
-  for(let i=0;i<11;i++){
-   const a=i*PI/5.5;
-   face.oval(.108*sin(a),.238+.028*sin(3*a),.094*cos(a)-.01,.058,.075,.061,hair)
-  }
-  if(variant===9||variant===15)face.oval(.015,.307,-.038,.16,.12,.17,hair,10);
-  if(!woman&&variant!==4)face.oval(0,.021,.036,.11,.08,.08,hair);
- }else if(woman){
-  face.oval(0,.069,-.088,.154,.229,.101,hair);
-  if(variant===1||local)face.oval(.039,.32,-.051,.1,.095,.089,hair)
- }else if(!old){
-  face.loft(0,0,-.018,[[.207,.15,.152],[.269,.142,.144],[.324,.104,.105],[.349,0,0]],top,10);
-  face.oval(0,.219,.124,.148,.016,.101,accent,10)
- }else{
-  face.oval(0,.04,.067,.1,.093,.077,hair);
- }
- if(glasses)face.box(0,.143,.148,.046,.01,.009,ink);
- if(variant===8||variant===12||local&&variant===4){
-  for(let k=-2;k<=2;k++)body.box(0,1.04+k*.057,.149,.38,.018,.012,accent);
- }
- if(variant===3||variant===13)for(let k=-3;k<=3;k++)body.oval(k*.034,1.263+.007*k*k,.151,.015,.015,.014,ivory);
- face.oval(0,.105,.137,.018,.016,.018,skin,8);
- const eyes=new Part(),brows=new Part();
- for(const s of [-1,1]){
-  face.oval(.126*s,.119,0,.024,.044,.026,skin,6);
-  if(woman){
-   face.oval(.116*s,.177,.045,.035,.089,.056,hair);
-   face.oval(.134*s,.084,.024,.015,.022,.015,accent,6)
-  }
-  if(glasses)face.oval(.054*s,.141,.129,.043,.039,.013,ink);
-  if(glasses)face.oval(.054*s,.141,.133,.035,.032,.016,0xe5f0e2,10);
-  const lens=glasses?.151:.136;
-  eyes.oval(.052*s,0,lens,.014,.019,.009,ink,10);
-  eyes.oval(.052*s-.004,.007,lens+.007,.004,.0045,.003,0xffffff,6);
-  const browZ=glasses?.15:.136
-  const color=old?0x593e37:ink
-  brows.quad([.023*s,.002,browZ],[.058*s,-.003,browZ-.005],
-   [.058*s,.013,browZ-.005],[.023*s,.018,browZ],color)
-  brows.quad([.058*s,-.003,browZ-.005],[.083*s,-.016,browZ-.014],
-   [.083*s,-.005,browZ-.014],[.058*s,.013,browZ-.005],color)
-  arms.push(arm(s,top,accent,skin))
- }
+ const group=new T.Group(),chest=new T.Group()
+ const {legs,body,face,eyes,brows,skin,top,accent,side,glasses,family,old,greeting}=portrait(variant,ordinary)
+ const arms=[arm(-1,top,accent,skin),arm(1,top,accent,skin)]
  const head=face.mesh(),torso=body.mesh();
  chest.position.y=.86;torso.position.y=-.86;head.position.set(0,.58,.012);
  head.name='head';chest.add(torso,head);
- const mouth=expression(),gaze=eyes.mesh(),brow=brows.mesh();
- mouth.position.set(0,.065,old?.149:.139);head.add(mouth,gaze,brow);
+ const mouth=expression(variant),gaze=eyes.mesh(),brow=brows.mesh();
+ const width=[.78,.87,.82,.92][variant%4]
+ mouth.position.set(0,.065,variant===2&&!ordinary?.14:.133);head.add(mouth,gaze,brow);
  const shadow=new T.Mesh(new T.CircleGeometry(.33,12),new T.MeshBasicMaterial({
   color:0x151323,transparent:true,depthWrite:false,opacity:.32
  }));
  shadow.rotation.x=-PI/2;shadow.position.y=.018;
  group.add(shadow,legs.mesh(),chest,...arms);
- const greeting=family||(evening?['wave','ready','open'][variant-16]:streetGreeting[variant%4])
  const acting=group.userData.acting={side,family}
- group.userData.animate=(t,receive,quality,speaking,ride)=>{
+ group.userData.animate=(t,receive,quality,speaking,ride,reduced=false)=>{
+  if(reduced)t=0
   const line=speaking===true?acting.dialogue:null
   const mood=acting.mood=line?.mood||reaction(quality,ride)
+  acting.speaks=!!(ride?.customer?.line||ride?.customer?.night)
   acting.heading=ride?.heading
+  const shot=acting.shot=ride?.hold>0&&speaking==null&&!reduced?deliveryShot(ride):null
   const parcel=transfer(receive,acting),{reach,tuck}=parcel;
   const wave=sin(t*(old||variant===18?4.8:6.4)+variant)
   let greet=greeting
@@ -637,21 +461,20 @@ export function customer(variant,ordinary=false){
   const idle=1-reach,blink=Math.abs(((t+variant*.53)%3.7)-1.2)
   // The head follows the box, then the customer and courier make eye
   // contact. A damaged order holds the gaze on one side of the lid.
-  chest.rotation.x=.122*reach-.109*tuck
-  chest.rotation.z=side*.025*idle*wave
+  chest.rotation.set(.122*reach-.109*tuck,0,side*.025*idle*wave,'YXZ')
   head.rotation.set(.028*sin(t*2.7)*idle+.17*glance,.1*sin(t*2.8)*idle,0)
   gaze.position.set(0,.141-.008*glance,0)
-  gaze.scale.y=clamp(blink*15,.1,1)
+  gaze.scale.y=reduced?1:clamp(blink*15,.1,1)
   brow.position.y=(glasses?.19:.184)+.005*glance
   brow.rotation.z=0;brow.scale.y=.74
   mouth.userData.setExpression(mood)
-  mouth.position.y=local&&old?.056:.064
-  mouth.scale.set(.89,1,1)
+  mouth.position.y=old||variant===18?.056:.063
+  mouth.scale.set(width,1,1)
   switch(mood){
    case 'hot':
     gaze.scale.y*=1-.56*nod**4
     brow.scale.y=.7
-    mouth.scale.set(.8+.25*reach,.52+.45*reach+.28*nod,1)
+    mouth.scale.x+=.103*reach;mouth.scale.y=.48+.45*reach+.25*nod
     head.rotation.x+=.28*nod-.085*reach
     head.rotation.z=side*(family?.21:.09)*nod
     if(variant===0||variant===14)chest.rotation.x+=.082*nod
@@ -691,11 +514,38 @@ export function customer(variant,ordinary=false){
     brow.scale.y=-1.24
     break
   }
+  // Story and night contacts speak while holding the order. The second
+  // diner follows the box with their eyes but doesn't mouth the same line.
+  if(ride?.hold>0&&!reduced){
+   if(speaking===false){
+    head.rotation.x+=.12+.053*sin(t*3.1)
+    gaze.position.y-=.005
+   }else if(speaking==null&&(ride.customer?.line||ride.customer?.night)){
+    const voice=ease((receive-.24)/.42)*ease(ride.hold/.42)
+    const syllable=Math.abs(sin(t*(old?11:14))*cos(t*5.2))
+    mouth.scale.y*=1+voice*(.56*syllable-.21)
+    head.rotation.y+=voice*.084*sin(t*3.8+variant)
+    head.rotation.x+=voice*.041*sin(t*6.2)
+   }
+  }
+  if(shot){
+   // Look towards the rider, then follow the moving carton.
+   head.rotation.y+=shot.side*(.22-.15*glance)
+   head.rotation.x+=(shot===lowPass?.072:-.13)*(1-glance)
+   head.rotation.y-=parcel.angle*(.86-.43*glance)
+   if(mood==='hot'||mood==='warm')greet=shot.gesture
+  }
   if(variant===16)head.rotation.z-=.12*idle;
   if(variant===17)head.rotation.x+=.075*idle;
   if(variant===18)head.rotation.y-=.14*idle;
   const beat=speaking==null?wave:sin(t*3.1+variant)
-  for(const a of arms)a.userData.receive(chest,parcel,receive,line?.gesture||greet,beat,line?.gesture?undefined:speaking)
+  // Solve the arms in the same space as the box, then turn the
+  // complete assembly. A cached model must also reset this on approach.
+  for(const a of arms){
+   a.userData.receive(chest,parcel,receive,line?.gesture||greet,beat,line?.gesture?undefined:speaking)
+   a.rotation.y=parcel.angle
+  }
+  chest.rotation.y=parcel.angle
  };
  return group
 }
@@ -716,7 +566,9 @@ export function companion(client,city,Y){
  // the companion's mark. Leave room for both pairs of elbows there.
  const hd=client.userData.acting.heading
  const advance=hd==null?0:.32*sin(hd+a)
- for(const back of [.35,.05])for(const side of [1,-1]){
+ // Put the companion on the left when possible. This leaves the meal
+ // in the unobstructed half of the screen on landscape phones.
+ for(const back of [.35,.05])for(const side of [-1,1]){
   const across=side*(.81+Math.max(0,-side*advance))
   const X=x+across*cos(a)-back*sin(a),Z=z-across*sin(a)-back*cos(a)
   const h=Y(X,Z),d=Math.hypot(X-x,Z-z)
@@ -737,14 +589,21 @@ export function handoff(cam,client,pizza,hands,progress,landscape,side=0,reduced
  const parcel=transfer(progress,acting),{reach,release,along,up,across}=parcel;
  const angle=client.rotation.y,dx=sin(angle),dz=cos(angle);
  const {x,y,z}=client.position;
- const {mood,side:turn,family,partner}=acting
+ const {mood,side:turn,family,partner,shot}=acting
  const close=reduced||side?0:ease((progress-.42)/.51)
  const overhead=mood==='damaged'||mood==='cold'
  const start=(side?0:overhead?-.08:family?.092:0)*clamp((cam.aspect-.35)/.16,0,1)
- const pan=turn*mix(start,overhead?-.245:mood==='warm'?.23:family?.173:.073,close)
- const depth=landscape?1.715:1.745+maxNarrow(cam.aspect);
- const high=1.535-.03*reach-.071*release+mix(-start*.71,overhead?.24:mood==='warm'?.12:0,close);
- const back=depth+.165*(1-reach)+.07*release+(side&&!landscape?.24:0);
+ const swing=overhead?-.245:mood==='warm'?.23:family?.173:.073
+ const pan=shot?shot.pan-shot.side*.096*close:turn*mix(start,swing,close)
+ // If the pavement only fits a companion on the right, a standard
+ // two-shot would put the cartons under the dialogue on the left.
+ // Keep the lens on the recipient and step back, within the 2.2 m
+ // clearance checked by meetingSpot.
+ const widePair=landscape&&side>0
+ const depth=landscape?(widePair?2.005:1.715):1.745+maxNarrow(cam.aspect);
+ const lift=shot?.036*close:mix(-start*.71,overhead?.24:mood==='warm'?.12:0,close)
+ const high=(shot?.height??1.535)-.03*reach-.071*release+lift
+ const back=depth+(shot?.08:0)+.165*(1-reach)+.07*release+(side&&!landscape?.24:0);
  const sway=(.045-.029*release)*clamp((cam.aspect-.32)/.14,0,1)+pan;
  // Measure the partner in the customer's plane. A deep pavement lets
  // the two faces share a tighter frame than a shallow strip of kerb.
@@ -753,24 +612,40 @@ export function handoff(cam,client,pizza,hands,progress,landscape,side=0,reduced
   const u=partner.x-x,v=partner.z-z
   span=clamp(side*(u*dz-v*dx)*back/(back-u*dx-v*dz),.69,1.3)
  }
- const aim=side?side*span*.37:(reduced?0:across)-pan*mix(.75,.39,close)
- const focus=(landscape?1.28+.041*close:1.148+.07*close)-(overhead?.093*close:0)
+ let aim=(reduced?0:across)-pan*mix(.75,.39,close)
+ if(side)aim=widePair?0:side*span*.37
+ else if(shot)aim=-pan*.28+.73*along*sin(parcel.angle)+.72*parcel.tuck*across
+ let focus=(landscape?1.28+.041*close:1.148+.07*close)-(overhead?.093*close:0)
+ if(shot===highPass)focus-=.12*(1-reach)
+ // In portrait, the reply panel sits below the box. Keep the near
+ // corner above the panel even when the customer lowers a cold meal.
+ if(acting.speaks&&!landscape&&!side){
+  focus-=.125*(1-.96*reach)
+  if(shot===highPass)focus-=.148*reach*(1-.68*release)
+  focus-=parcel.tuck*(overhead?.165:mood==='warm'?.07:0)
+ }
  const portrait=Math.max(overhead?51:family?45:mood==='warm'?56:49,Math.atan(.245/cam.aspect)*360/PI)
  if(side){
-  const width=landscape?.61:.24+.2*span
+  const width=landscape?(widePair?1.06:.665):.24+.2*span
   cam.fov=Math.max(landscape?48:57,Math.atan(width/cam.aspect)*360/PI)
  }else if(landscape)cam.fov=47-(overhead?3:5)*close
  else cam.fov=mix(Math.max(61,Math.atan(.22/cam.aspect)*360/PI),portrait,close)
- const margin=side?.19*clamp((cam.aspect-1.17)/.46,0,1):.25
+ if(shot&&!landscape)cam.fov+=3+4*close
+ if(acting.speaks&&!side){
+  const clearance=landscape?Math.atan(.696/cam.aspect)*360/PI:mood==='hot'?51:67
+  cam.fov=Math.max(cam.fov,clearance)
+ }
+ const margin=widePair?.14:side?.18:shot?.margin??(acting.speaks?.325:.25)
  const panel=landscape?Math.atan(margin*Math.tan(cam.fov*PI/360)*Math.min(cam.aspect,2.4)):0
  cam.position.set(x+dx*back+dz*sway,y+high,z+dz*back-dx*sway);
  cam.rotation.set(-Math.atan2(high-focus,back),angle+Math.atan2(sway-aim,back)+panel,0,'YXZ');
  cam.updateProjectionMatrix();
- pizza.rotation.set(0,angle,0);
- pizza.position.set(x+dx*along+dz*across,y+up,z+dz*along-dx*across);
+ const turnTo=angle+parcel.angle,u=sin(turnTo),v=cos(turnTo)
+ pizza.rotation.set(0,turnTo,0);
+ pizza.position.set(x+u*along+v*across,y+up,z+v*along-u*across);
  for(const a of hands){
   a.visible=release<1;
-  a.position.copy(client.position);a.rotation.y=angle;
+  a.position.copy(client.position);a.rotation.y=turnTo;
   a.userData.offer(parcel)
  }
 }

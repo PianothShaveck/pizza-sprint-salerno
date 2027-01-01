@@ -10,14 +10,18 @@ import {creaParcheggiatore} from './parcheggio.js'
 import {City} from './citta.js'
 import {Batch,sky,tela,texture} from './forme.js'
 import {mix,sin,cos,min,max,dist,PI,wrap,clamp,HANDOFF,STOP_RADIUS} from './corsa.js'
-import {StopZone,customer,frameExchange,meetingSpot,patrolSpot,companion,courierHands,handoff} from './consegna.js'
+import {StopZone,customer,frameExchange,meetingSpot,patrolSpot,companion,courierHands,handoff,handoffProgress} from './consegna.js'
 import {Rain} from './pioggia.js'
 import {Signals} from './incroci.js'
 import {Gulls} from './golfo.js'
 const palette=[0xf1dfbc,0xc34037,0x3569ab,0xcbd6da,0x20465f,0xe89e33,0x7bb8ab];
-function targetTexture(outside=false){
+function targetTexture(outside=false,side=0){
  let c=tela(192);c.fillStyle='#ff4737';c.strokeStyle='#fffbeb';c.lineWidth=7;
+ c.save()
+ if(side){c.translate(96,96);c.rotate(-side*PI/2);c.translate(-96,-96)}
  c.beginPath();c.arc(96,71,63,2.52,6.91);c.lineTo(96,182);c.closePath();c.fill();c.stroke();
+ c.restore()
+ if(side)c.translate(-side*25,25)
  c.fillStyle='#fff7d9';c.beginPath();c.arc(96,71,42,0,Math.PI*2);c.fill();
  c.fillStyle='#a03625';c.beginPath();
  if(outside){
@@ -29,11 +33,57 @@ function targetTexture(outside=false){
  c.fill();
  return texture(c)
 }
+const pinRotation=new T.Quaternion()
+// A pin crossing the left or right edge should point out of frame.
+// Work in camera space so slopes and camera roll need no extra offsets.
+export function positionPin(pin,cam,size,height){
+ const p=pin.position
+ p.sub(cam.position).applyQuaternion(pinRotation.copy(cam.quaternion).invert())
+ if(p.z>=-cam.near){pin.visible=false;return 0}
+ const h=-p.z*Math.tan(cam.fov*PI/360),w=h*cam.aspect
+ const scale=min(size,h*.26)
+ const edge=w-scale*.5-2*h*5/height
+ const side=Math.abs(p.x)>edge?Math.sign(p.x):0
+ if(side){
+  p.x=edge*side
+  p.y=clamp(p.y,-h*.25,h*.26)
+ }
+ p.applyQuaternion(cam.quaternion).add(cam.position)
+ pin.quaternion.copy(cam.quaternion)
+ pin.scale.setScalar(scale)
+ return side
+}
 function target(){
  let m=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:targetTexture(),alphaTest:.47,side:T.DoubleSide,depthTest:false,depthWrite:false,fog:false}));
  m.renderOrder=50;return m
 }
 import {Incontri} from './incontri.js'
+
+const ease=u=>u*u*(3-2*u)
+
+// With a stationary rider both half circles lead to the same heading.
+// Check the walls once at reversal, then shorten the boom before it
+// swings into the narrowest part. Prefer space over a fixed turn side.
+function pivot(city,r,theta,offset){
+ const turn=wrap(r.heading-theta)
+ // A second tap can reverse the rider again while the camera is still
+ // catching up. In that case retrace the short arc, never a full orbit.
+ const sweeps=[turn]
+ if(Math.abs(turn)>2.65)sweeps.push(turn-Math.sign(turn)*2*PI)
+ let best
+ for(const sweep of sweeps){
+  let room=offset,total=0
+  for(let i=1;i<=12;i++){
+   const a=theta+i*sweep/12
+   const d=city.clearance(r.x,r.z,-sin(a),cos(a),offset+.6)-.55
+   room=min(room,d)
+   total+=d
+  }
+  const score=room+total/48
+  if(!best||score>best.score)best={sweep,room:max(1.25,room),score,offset,age:0}
+ }
+ return best
+}
 
 export class Stage{
  async init(canvas,r,map,Y){
@@ -144,15 +194,23 @@ export class Stage{
   this.orbit=clamp(wrap(Math.atan2(view.x-r.x,r.z-view.z)-r.heading),-1.42,1.42)
   this.rise=view.rise??.134
  }
- render(dt,home,braking=false){
-  let r=this.r,cam=this.cam,bike=this.bike,Y=this.Y,t=this.t+=dt;
-  if(this.oven)serviceCounter(this,r,t)
-  let landscape=this.aspect>1.17;
+ driveView(dt,home,reset){
+  const {r,cam,Y,t}=this,landscape=this.aspect>1.17
   let f=home?1:0;this.look=this.last===null?f:mix(this.look,f,min(1,dt*5.2));
-  let l=this.look,hd=r.heading;this.theta+=wrap(hd-this.theta)*(1-Math.exp(-dt*12.7));
-  if(this.last===null||this.last!==r.zone||dist(this.prev||r,r)>70){this.theta=hd;this.city.update(r,true)}else this.city.update(r);
-  this.prev={x:r.x,z:r.z};this.last=r.zone;
-  this.city.metro.run(this.scene,r,t)
+  let l=this.look,hd=r.heading;
+  const reverse=!reset&&Math.abs(wrap(hd-this.prev.heading))>2.65&&r.v<2.1
+  if(reset||reverse&&this.effects.reduced){
+   this.theta=hd;this.pivot=null;this.offset=undefined
+   this.pitch=Math.atan(r.slope);this.surge=this.ahead=0
+  }else if(home||r.hold||r.encounter||this.freeLook||this.freePitch||this.lookMode||this.framing||this.effects.reduced)this.pivot=null
+  else if(reverse)this.pivot=pivot(this.city,r,this.theta,this.offset)
+  let arm=Infinity
+  if(this.pivot){
+   const p=this.pivot,u=min(1,(p.age+=dt)/.42)
+   this.theta=hd-p.sweep*(1-ease(u))
+   if(u<.65)arm=mix(p.offset,p.room,ease(min(1,u*2.85)))
+   if(u===1)this.pivot=null
+  }else this.theta+=wrap(hd-this.theta)*(1-Math.exp(-dt*12.7))
   if(home||!r.free||r.v>.12||this.freeLook||this.freePitch||this.lookMode||this.effects.reduced||this.sprint)this.framing=false;
   if(!this.framing)this.orbit=mix(this.orbit,home||r.hold||r.encounter?0:this.freeLook,1-Math.exp(-dt*15));
   // Look through a bend using the bars, never the navigation route.
@@ -160,32 +218,46 @@ export class Stage{
    (r.steer*.118+r.slide*.07)*clamp((r.v-2)/7,0,1);
   this.ahead=mix(this.ahead||0,aim,1-Math.exp(-dt*8.6));
   let yaw=this.theta+this.ahead+this.orbit+l*((landscape?.385:.308)+sin(t*.22)*.078)+r.roll*.206*(1-l);
+  const rate=reset||!dt?0:wrap(yaw-this.prev.yaw)/dt
+  this.prev={x:r.x,z:r.z,heading:hd,yaw};this.last=r.zone;
   this.pitch=mix(this.pitch||0,Math.atan(r.slope),min(1,dt*7));
   let h=this.pitch*cos(this.orbit),forward=sin(yaw),front=-cos(yaw),right=cos(yaw),side=sin(yaw);
   const rush=clamp(r.v/24,0,1);
   this.surge=mix(this.surge||0,this.effects.reduced?0:min(1,r.boost*2.7+(r.pulling?.64:0)+r.draft*.15),1-Math.exp(-dt*8));
   const high=this.far?this.city.highView(r.x,r.z):0
   let distCam=mix((landscape?5.79:5.72)+high*2.9+rush*.27+this.surge*.16,landscape?4.48:4.99,l);
-  let height=mix((landscape?3.24:3.55)+high*2.48-rush*.19,landscape?1.93:2.2,l);
   this.shake=max(0,this.shake-dt*1.5);
   let clear=this.city.clearance(r.x,r.z,-forward,-front,distCam+.6)-.55;
-  let desired=max(1.25,min(distCam,clear));
+  // The long boom can clear a corner on one frame and hit the next
+  // facade several metres closer on the next. Predict only in a bend.
+  if(high&&r.v>2&&Math.abs(rate)>.25&&!home&&!this.freeLook&&!this.freePitch&&!this.lookMode&&!this.pivot){
+   const a=yaw+clamp(rate*.20,-.51,.51),u=r.v*.20
+   const room=this.city.clearance(r.x+sin(hd)*u,r.z-cos(hd)*u,-sin(a),cos(a),distCam+.6)-.55
+   clear=min(clear,max(4.8,this.offset-18*dt,room))
+  }
+  let desired=max(1.25,min(distCam,clear,arm));
   this.offset=home?distCam:this.offset===undefined?desired:min(desired,mix(this.offset,desired,min(1,dt*4)));
-  // Match framing to the *actual* distance through the slow return
-  // from a wall. Looking at clearance alone makes the horizon jump.
+  // Descend with the boom in alleys, including when high view is on.
+  // Otherwise the camera looks straight down and hides the next street.
+  const lift=home?0:high*clamp((this.offset-4.8)/max(.1,distCam-4.8),0,1)
+  let height=mix((landscape?3.24:3.55)+lift*2.48-rush*.19,landscape?1.93:2.2,l)
   const tight=home?0:clamp((4.8-this.offset)/3.35,0,1);
   if(!home){
-   height*=.86+.14*this.offset/distCam;distCam=this.offset
+   height=mix(height,2.52,tight);distCam=this.offset
   }
   let X=r.x-forward*distCam,Z=r.z-front*distCam;
   let up=max(Y(X,Z)+1.03,r.y+height-h*distCam)+this.shake*Math.sin(t*42)*.107;
   let pan=l*(landscape?1.17:0);
-  cam.fov=mix((landscape?56:69)+r.v*.235+this.surge*5.4+tight*(landscape?12:8),landscape?44:56,l);cam.updateProjectionMatrix();
+  // Keep the near side of a street lamp from filling the phone on a
+  // bend. Restore the close plane for portraits, photos and cutaways.
+  const closeUp=home||r.encounter||r.hold||this.framing||this.lookMode||r.road?.chase
+  cam.near=closeUp ? .18 : clamp((distCam-2)*.34,.18,min(1.15,.84/this.aspect))
+  cam.fov=mix((landscape?56:69)+r.v*.235+this.surge*5.4+tight*(landscape?23:16),landscape?44:56,l);cam.updateProjectionMatrix();
   cam.position.set(X-right*pan,up,Z-side*pan);
   // Leave the bottom strip for the pedals and the first-ride hint.
   const shortScreen=!landscape&&!this.framing?clamp((590-innerHeight)/110,0,1)*.067:0
-  let pitch=mix((landscape?.289:.249+shortScreen)+high*.135-rush*.048,landscape?.165:.155,l)-h;
-  if(tight)pitch=mix(pitch,Math.atan((up-r.y-1.36)/distCam),tight);
+  let pitch=mix((landscape?.289:.249+shortScreen)+lift*.135-rush*.048,landscape?.165:.155,l)-h;
+  if(tight)pitch=mix(pitch,Math.atan((up-r.y-1.53)/distCam),tight);
   if(!this.framing)this.rise=mix(this.rise||0,home||r.encounter||r.hold?0:this.freePitch||0,1-Math.exp(-dt*12));
   pitch-=this.rise;
   // A wall behind the rider can push the camera almost overhead.
@@ -200,6 +272,27 @@ export class Stage{
    }
   }
   cam.rotation.order='YXZ';cam.rotation.set(-pitch,-yaw,-r.roll*.078,'YXZ');
+ }
+ // The chase camera eases into a hill. The tyres have to meet it now,
+ // particularly when the rider has just turned round on a steep grade.
+ poseBike(){
+  const {r,bike,Y,t}=this
+  const dir=r.heading+r.steer*.075+r.slide*.137,dx=sin(dir),dz=-cos(dir)
+  const front=Y(r.x+dx*.66,r.z+dz*.66),rear=Y(r.x-dx*.643,r.z-dz*.643)
+  const pitch=clamp(Math.atan2(front-rear,1.303),-.52,.52)
+  const lift=this.effects.reduced?0:r.ridge||0
+  bike.position.set(r.x,(front+rear)*.5+lift+.009+sin(t*11)*r.v*.00045,r.z)
+  bike.rotation.set(pitch+(this.effects.reduced?0:r.nose||0),-dir,-r.roll*.87,'YXZ')
+  bike.children[0].rotation.z=r.roll*.87
+ }
+ render(dt,home,braking=false){
+  const r=this.r,cam=this.cam,bike=this.bike,Y=this.Y,t=this.t+=dt;
+  if(this.oven)serviceCounter(this,r,t)
+  const landscape=this.aspect>1.17,hd=r.heading;
+  const reset=!this.prev||this.last===null||this.last!==r.zone||dist(this.prev,r)>70
+  this.city.update(r,reset)
+  this.city.metro.run(this.scene,r,t)
+  this.driveView(dt,home,reset)
   // Some pedestrian alleys are hidden behind a block of houses. Show
   // the courtyard from its entrance only during the parked preview.
   if(this.framing&&this.visit?.eye){
@@ -229,10 +322,7 @@ export class Stage{
    cam.lookAt(r.x-dx*.4,r.y+1,r.z-dz*.4)
   }
   this.lookMode?.frame();
-  const lift=this.effects.reduced?0:r.ridge||0;
-  bike.position.set(r.x,r.y+lift+.026+Math.sin(t*11)*r.v*.00045,r.z);
-  bike.rotation.set(this.pitch+(this.effects.reduced?0:r.nose||0),-hd-r.steer*.075-r.slide*.137,-r.roll*.87,'YXZ');
-  bike.children[0].rotation.z=r.roll*.87;
+  this.poseBike()
   bike.userData.animate(dt,r.v,clamp(r.roll*1.7,-1,1),braking,t);
   this.tray.visible=!!r.maxi&&!home;
   if(r.maxi){
@@ -289,10 +379,10 @@ export class Stage{
    const role=!guest&&r.customer?.line?'cast'+variant:variant
    if(!this.customers[role]){this.customers[role]=guest?ospite():customer(variant,role===variant);this.scene.add(this.customers[role])}
    const client=this.client=this.customers[role];client.visible=true;
-   const receive=this.pizza.visible?clamp(1-r.hold/HANDOFF,0,1):0;
+   const receive=this.pizza.visible?handoffProgress(r,this.spot):0;
    const cue=guest&&r.hold>HANDOFF&&!this.effects.reduced&&r.guestCue
    const elapsed=cue?cue.start-r.hold:0
-   client.userData.animate(t,receive,r.bill?.quality??100,!!cue&&elapsed<cue.duration,this.pizza.visible?r:null);
+   client.userData.animate(t,receive,r.bill?.quality??100,guest?!!cue&&elapsed<cue.duration:undefined,this.pizza.visible?r:null,this.effects.reduced);
    if(this.pizza.visible){
     const approach=(1-clamp(receive*2.25,0,1))**2;
     actor(client,approach,.041*sin(approach*PI*2));
@@ -304,7 +394,7 @@ export class Stage{
      friend.visible=true
      friend.position.set(mark.x,mark.y,mark.z)
      friend.rotation.y=mark.yaw
-     friend.userData.animate(t+.46,0,r.bill.quality,false,r)
+     friend.userData.animate(t+.46,0,r.bill.quality,false,r,this.effects.reduced)
     }
     handoff(cam,client,this.pizza,this.hands,receive,landscape,mark?.side,this.effects.reduced)
    }else{
@@ -314,10 +404,14 @@ export class Stage{
    }
   }
   if(this.sign.visible){
-   this.sign.material.map=atBuilding(r.net.buildings,g)?this.house:(this.personPin??=targetTexture(true))
+   const outside=!atBuilding(r.net.buildings,g)
    let sz=max(1.5,r.range*.086);
    this.sign.position.set(g.x,Y(g.x,g.z)+1.87+sz*.6+sin(t*3)*.17,g.z);
-   this.sign.quaternion.copy(cam.quaternion);this.sign.scale.setScalar(sz);
+   const side=positionPin(this.sign,cam,sz,innerHeight)
+   if(side){
+    const arrows=this.edgePins??=[]
+    this.sign.material.map=arrows[side+1+(outside?3:0)]??=targetTexture(outside,side)
+   }else this.sign.material.map=outside?(this.personPin??=targetTexture(true)):this.house
   }
   r.patrol=null;
   if(r.encounter&&!home&&this.man.userData.id!==r.encounter.attendant){
@@ -369,7 +463,7 @@ export class Stage{
   }
   this.incontri.enabled=people;
   this.nearGroup=this.incontri.update(t,r,this.lookMode?null:focus,home,this.effects?.reduced,braking);
-  this.signals.update(r);
+  this.signals.update(r,this.lookMode?null:cam);
   this.urgenza.update(r,t,home,this.effects.reduced);
   this.renderGhost(r,home);
   if(this.lookMode)this.effects.stream.mesh.visible=false;

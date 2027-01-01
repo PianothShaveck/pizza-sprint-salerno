@@ -33,7 +33,7 @@ const replays=[
  ['turbo','dodge','time'],
  ['time','turbo','curve']
 ];
-const names=['Ciro','Anna','Enzo','Rosa','Luca','Teresa','Peppe','Lucia','Nino','Irene','Marco','Sara','Rino','Giulia','Vito','Emma'];
+const names=['Ciro','Anna','Enzo','Rosa','Luca','Teresa','Peppe','Lucia','Nino','Irene','Marco','Sara','Piero','Giulia','Vito','Emma'];
 
 // Check for a suitable location at departure. The actual manoeuvre can
 // happen on any street, including a detour or an unplanned side road.
@@ -87,7 +87,13 @@ export function newOrder(r){
  if(r.free)return {job:null,customer:null};
  const shop=r.zone>=districts.length;
  const district=shop?r.trafficZone:r.zone,round=r.roundIndex||0;
- const id=((shop?r.stops[0].i:district)*3+r.done+round*5)%names.length;
+ // An address can draw a different neighbour on the next visit. Keep
+ // previews deterministic and never consume traffic or incident randomness.
+ const door=r.goal?.i||0
+ let id=((shop?r.stops[0].i:district)*3+r.done+round*5+door)%names.length
+ for(let n=0;n<names.length&&r.recentCustomers?.includes(id);n++){
+  id=(id+5)%names.length
+ }
  const customer={name:names[id],variant:id,order:'Margherita'};
  if(r.intro!==false&&r.zone===0&&!r.done)return {job:null,customer};
  const index=(r.done+(shop?r.stops[0].i:0)+Math.floor(round/2))%3;
@@ -143,6 +149,7 @@ export function objective(r){
  const ok=achieved(r,r.time);
  let state='active',text=j.label;
  if(j.kind==='time')text='Sprint '+Math.max(0,Math.ceil(j.deadline-((j.startTime??r.limit)-r.time)))+' s';
+ if(j.kind==='curve'&&!ok)text='Piega ≥18 km/h'
  if(j.kind==='turbo'&&j.progress>0&&!ok)text='Turbo '+Math.floor(j.progress)+'/45 m';
  if(j.kind==='precision'&&r.range<=STOP_RADIUS)text=ok?'Stop qui!':'Ancora '+Math.ceil(r.range-j.target)+' m';
  if(j.kind==='time'||j.kind==='clean'||j.kind==='express'){
@@ -177,7 +184,7 @@ export function receipt(r,fee=0,delay=0){
  const boxes=r.table&&r.done===1?2:1
  // One trip, with the second carton paid as a handling supplement.
  const fare=Math.round(((boxes===2?300:200)+r.initial*.11)*Math.max(0,Math.min(1,(grade-20)/30)))
- const bonus=r.bag+(r.storyJob?.own&&hot?100*boxes:0)+(r.sideOrder?.mark.hit?r.sideOrder.price:0)
+ const bonus=r.bag+(r.storyJob?.own&&hot?(r.storyJob.regular?200:100)*boxes:0)+(r.sideOrder?.mark.hit?r.sideOrder.price:0)
  fee=Math.min(fee,fare+tip+bonus)
  const net=fare+tip+bonus-fee
  // A delivered pizza earns its fare and the customer's tip even if

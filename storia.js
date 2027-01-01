@@ -1,8 +1,9 @@
 import {CHAPTERS,bit,canRun,count,ready,due,ending,deposit,PRICE,CREDIT} from './diario.js'
 import {chapters,endings,script} from './copione.js'
-import {commission,objective,kinds,kitchenShift} from './commissioni.js'
+import {commission,objective,goalDisplay,kinds,localShift} from './commissioni.js'
+import {districtStamp} from './cartoline.js'
 import {flags} from './smalti.js'
-import {icon,euro} from './ui.js'
+import {icon,euro,missedStop} from './ui.js'
 
 const money=n=>n%100?euro(n):(n/100)+' €'
 const bookend=(act,title,i,disabled,arrow)=>'<button data-act="'+act+'" data-id="'+i+'" aria-label="'+title+'"'+(disabled?' disabled':'')+'>'+icon(arrow)+'</button>'
@@ -13,7 +14,7 @@ const van='<svg viewBox="0 0 124 78" aria-hidden="true" class="van"><ellipse cx=
 function fund(cfg){
  const s=cfg.story,n=deposit(s)
  return '<div class="ovenFund">'+van+'<div><b>'+(s.owned?'Il tuo forno':money(due(s))+' da pagare')+'</b>'+
- '<small>'+(s.owned?endings[s.owned-1].place:'In tasca '+money(cfg.bank))+'</small>'+
+ '<small>'+(s.owned?endings[s.owned-1].place+' · '+s.shifts+(s.shifts===1?' turno':' turni')+' · +1 € per pizza calda':'In tasca '+money(cfg.bank))+'</small>'+
  (s.owned?'':'<div role="meter" aria-label="Fondo per il forno" aria-valuenow="'+Math.min(100,Math.floor(100*(cfg.bank+n)/PRICE))+'"><i style="width:'+Math.min(100,100*(cfg.bank+n)/PRICE)+'%"></i></div>')+'</div></div>'
 }
 export function archive(cfg){
@@ -31,7 +32,7 @@ function orders(s,i){
  let out='<p class="chapterHint">'+hint+'</p>'
  for(let j=0;j<4;j++){
   const job=commission(s,i,j),done=n&bit(j),won=s.merit[i]&bit(j),locked=j===3&&!ready(n)
-  const detail=[i===0?job.start:'',kinds[job.kind],job.sky==='rain'?'Pioggia':job.sky==='dusk'?'Tramonto':''].filter(Boolean).join(' · ')
+  const detail=[job.index===24&&job.kind==='night'?'':job.start,kinds[job.kind],job.sky==='rain'?'Pioggia':job.sky==='dusk'?'Tramonto':''].filter(Boolean).join(' · ')
   out+='<button class="commission'+(done?' complete':'')+(j===3?' last':'')+'" data-act="commission" data-id="'+j+'"'+(locked?' disabled':'')+'>'+
    '<i>'+(done?'✓':locked?icon('lock'):j===3?'★':String(j+1))+'</i>'+
    '<span>'+job.name+'<small>'+(locked?'Finale · '+(2-missing)+'/2':job.label)+'</small>'+(detail&&!locked?'<em>'+detail+'</em>':'')+'</span>'+
@@ -48,9 +49,9 @@ export function hub(cfg,i){
  if(shop){
   html+=fund(cfg)
   if(s.owned){
-   const job=kitchenShift(s)
-   html+='<p class="center">'+job.label+' · Turni completati '+s.shifts+'</p>'+
-    end(main('bake','Turno del forno'))+action('visitOven','Vai al furgone','pin','row')
+   html+=end(main('bake','Turno del forno'))+
+    action('customers','Clienti fissi · '+s.regulars.filter(Boolean).length+'/7','crowd','row')+
+    action('visitOven','Vai al furgone','pin','row')
   }else{
    const ask=due(s)
    html+='<div class="bill"><div>Forno su ruote<b>'+money(PRICE)+'</b></div><div>Obiettivi centrati<b>−'+money(deposit(s))+'</b></div>'+
@@ -71,6 +72,19 @@ export function hub(cfg,i){
  if(s.seen)html+=action('archive','Rivedi scene','film','archiveButton')
  return html
 }
+export function customers(s){
+ const total=s.regulars.filter(Boolean).length
+ const hint=total===7?'Tutte le zone sbloccate. Centra l’obiettivo per cambiare giro.':
+  total?'✓ Giri di zona · +2 € per pizza calda. Centra l’obiettivo per cambiare giro.':
+  'Centra l’obiettivo per sbloccare i giri di zona. Lì ogni pizza calda vale 2 € in più.'
+ return '<p class="chapterHint">'+hint+'</p><div class="localList">'+s.regulars.map((visits,id)=>{
+  const job=localShift(s,id)
+  const detail=[visits?'':job.start,kinds[job.kind],job.sky==='rain'?'Pioggia':job.sky==='dusk'?'Tramonto':''].filter(Boolean).join(' · ')
+  return '<button class="commission'+(visits?' complete':'')+'" data-act="localJob" data-id="'+id+'">'+
+   '<i>'+districtStamp(id)+(visits?'<strong aria-label="Zona sbloccata">✓</strong>':'')+'</i><span>'+job.name+'<small>'+job.label+'</small>'+
+   (detail?'<em>'+detail+'</em>':'')+'</span>'+icon('play')+'</button>'
+ }).join('')+'</div>'
+}
 export function contract(cfg){
  return fund(cfg)+'<p class="center">Paghi '+money(due(cfg.story))+' a Mimì. Ti resteranno '+money(cfg.bank-due(cfg.story))+'.</p>'+
  end(action('close','Annulla')+main('purchase','Firma','check'))
@@ -78,23 +92,34 @@ export function contract(cfg){
 export function resultPanel(cfg,job,r,result,account){
  const s=cfg.story,ok=r.done===3,net=r.money-r.pending
  let info='<div class="shiftTitle">'+job.name+'</div>'
- if(!ok)info+='<p class="center">Le consegne già pagate restano tue.</p>'
- else if(job.own)info+='<p class="center">Forno · '+(r.stopsHot===1?'1 calda':r.stopsHot+' calde')+' · +'+money(100*r.stopsHot)+'</p>'
+ if(!ok)info+='<p class="center">'+missedStop(r)+(r.done?'<br>Le consegne già pagate restano tue.':'')+'</p>'
+ else if(job.own){
+  if(job.local){
+   const {won}=objective(job,r)
+   const {label,value}=goalDisplay(job,r)
+   info+='<div class="receiptGoal">'+(won?'★ ':'')+label+' · '+value+'</div>'
+   if(result?.first)info+='<p class="center">Giri sbloccati · '+job.start+' · +2 € per pizza calda dal prossimo giro</p>'
+   else if(won)info+='<p class="center">Nuovo giro disponibile · '+job.start+'</p>'
+  }
+  else if(!r.stopsHot)info+='<p class="center">Nessuna pizza calda · Soglia 85%</p>'
+ }
  else{
-  const {won,progress}=objective(job,r)
+  const {won}=objective(job,r)
+  const {label,value}=goalDisplay(job,r)
   const flag=flags.find(f=>f[1]===s.chapters)
-  info+='<div class="receiptGoal">'+(won?'★ ':'')+job.label+' · '+(job.stat==='gentle'&&won?'Fatto':progress)+'</div>'
+  info+='<div class="receiptGoal">'+(won?'★ ':'')+label+' · '+(job.stat==='gentle'&&won?'Fatto':value)+'</div>'
   if(result?.credit&&(s.seen&bit(1)))info+='<p class="center">Forno −'+money(result.credit)+' · Restano '+money(due(s))+'</p>'
   else if(!won&&job.j===3&&!result?.advanced&&job.i===s.chapters)info+='<p class="center">Riprova o fai il terzo turno per proseguire.</p>'
   if(result?.district?.bike)info+='<p class="center">Nuovo scooter · '+result.district.bike.name+'</p>'
   else if(result?.district?.earned)info+='<p class="center">Quartiere · +'+result.district.earned+' ★</p>'
   if(result?.advanced&&flag)info+='<p class="center">Nuova bandiera · '+flag[0]+'</p>'
  }
- const next=!ok?main('restart','Riprova','restart'):job.own?main('bake','Nuovo turno'):
+ const next=!ok||job.local&&!result?.won?main('restart','Riprova','restart'):job.local?main('customers','Clienti fissi','crowd'):job.own?main('bake','Nuovo turno'):
   result?.advanced?main('continueStory',s.chapters===CHAPTERS?'Dal meccanico':'Prossimo capitolo'):
   main('toStory','Torna ai turni','film')
- return info+account+'<div class="ledger"><span>Questo turno</span><b>'+(net>0?'+':'')+euro(net)+'</b></div>'+
-  '<div class="ledger wallet"><span>Saldo</span><b>'+euro(cfg.bank)+'</b></div>'+
-  end(ok&&job.own||!ok?action('toStory','Storia','film'):action('restart','Riprova','restart'))+
+ return '<div class="shiftSummary">'+info+'</div><div class="shiftBill">'+account+'<div class="ledger"><span>Questo turno</span><b>'+(net>0?'+':'')+euro(net)+'</b></div>'+
+  '<div class="ledger wallet"><span>Saldo</span><b>'+euro(cfg.bank)+'</b></div></div>'+
+  end(job.local&&!result?.won?action('customers','Clienti fissi','crowd'):
+   job.own||!ok?action('toStory','Storia','film'):action('restart','Riprova','restart'))+
   end(next)
 }

@@ -1,7 +1,8 @@
+import {potholeLimit} from './strada.js'
 import {enamel} from './smalti.js'
 import {chips,readyForChip,owned} from './centraline.js'
 import {bikes,parts,price,totalStars,cardCount,unlocked,skills,canBuySkill,activeSkill} from './carriera.js'
-import {icon,euro} from './ui.js'
+import {icon,euro,missedStop} from './ui.js'
 
 const hex=color=>'#'+color.toString(16).padStart(6,'0');
 
@@ -111,7 +112,7 @@ function updateDescription(cfg,i){
   const brakes=14.8+(model.brake||0)+v*2.15,drag=.003;
   return (Math.log1p(drag*(60/3.6)**2/brakes)/(2*drag)).toFixed(1).replace('.',',')
  };
- const changes=[v=>speed(v)+' km/h',v=>meters(v)+' m a 60 km/h',v=>'+'+Math.round(v*11.5)+'% in curva',v=>'−'+v*20+'% danni'];
+ const changes=[v=>speed(v)+' km/h',v=>meters(v)+' m a 60 km/h',v=>'+'+Math.round(v*11.5)+'% in curva · Buche ≤ '+potholeLimit(v)+' km/h',v=>'−'+v*20+'% danni'];
  if(n===3)return changes[i](n);
  return i===1?meters(n)+' → '+changes[i](n+1):i===0?speed(n)+' → '+changes[i](n+1):changes[i](n+1)
 }
@@ -152,7 +153,7 @@ export function garage(cfg,tab,sprint=false,proPage=''){
    scooter(bike,cfg.styles?.[id])+'<b>'+bike.name+'</b><span>'+detail+'</span><strong>'+installed+(active?'In uso':ready?'Scegli':icon('lock')+goal)+'</strong></button>'
  }).join('')+'</div>'+(suggestShops?'<p class="center">Anche le pizzerie danno stelle.</p>':'');
  if(readyForChip(cfg))return top+specialty(cfg,sprint)+controllers(cfg,sprint)
- return top+specialty(cfg,sprint)+'<p class="center">Ricambi condivisi</p>'+parts.map(([name,desc,mark],i)=>{
+ return top+specialty(cfg,sprint)+'<p class="center partsTitle">Ricambi condivisi</p>'+parts.map(([name,desc,mark],i)=>{
   const lv=cfg.tune[i],cost=price(cfg,i),full=lv===3;
   return '<button data-act="buy" class="row upgrade '+(full?'maxed':'')+'" data-id="'+i+'" '+(full||cost>cfg.bank?'disabled':'')+'>'+icon(mark)+'<span>'+name+'<small>'+updateDescription(cfg,i)+'</small><em>'+[1,2,3].map(l=>'<i class="'+(lv>=l?'level':'')+'"></i>').join('')+'</em></span><b>'+(full?'MAX':euro(cost))+'</b></button>'
  }).join('')
@@ -162,7 +163,10 @@ export function summary(cfg,ride,result){
  // 272/3 is still below the 91% requirement for a third star.
  const average=Math.floor(ride.pts/Math.max(1,ride.done));
  const stats='<div class="results"><span>Qualità <b>'+average+'%</b></span><span>Serie <b>'+(ride.bestChain?'×'+ride.bestChain:'—')+'</b></span><span>Urti <b>'+ride.crashes+'</b></span></div>';
- if(!win)return stats;
+ if(!win){
+  const hint=missedStop(ride)
+  return (ride.done?stats:'')+(hint?'<p class="center">'+hint+'</p>':'')
+ }
  const unlock=result?.bike?'<button class="unlock" data-act="unlocked">'+scooter(result.bike)+'<span>Scooter sbloccato<b>'+result.bike.name+'</b></span>'+icon('right')+'</button>':'';
  let line=result?.newBest?'Nuovo record':'';
  if(result?.earned)line+=(line?' · ':'')+'+'+result.earned+' ★';
