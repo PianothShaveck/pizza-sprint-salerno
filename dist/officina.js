@@ -1,3 +1,4 @@
+import {chips,readyForChip,owned} from './centraline.js'
 import {bikes,parts,price,totalStars,cardCount,unlocked,skills,canBuySkill,activeSkill} from './carriera.js'
 import {icon,euro} from './ui.js'
 
@@ -120,6 +121,16 @@ function specialty(cfg,sprint){
  return '<button data-act="skill" class="row upgrade'+(owned?' maxed':'')+'" style="width:100%;margin-inline:0" '+(available?'':'disabled')+'>'+
   icon(mark)+'<span>'+bikes[cfg.bike].name+' · '+s.name+'<small>'+s.effect+'</small>'+goal+'</span><b>'+status+'</b></button>'
 }
+function controllers(c,sprint){
+ const note=sprint?'Sospese nello Sprint di serie':'Puoi cambiarla gratis dopo l’acquisto'
+ return '<h2 class="chipTitle">Centraline</h2><p class="center chipNote">'+note+'</p>'+
+  chips.map(({name,cost,help,icon:pic},i)=>{
+   const active=c.chip===i,have=owned(c,i),label=active?'In uso':have?'Monta':euro(cost)
+   return '<button class="row chip'+(active?' selected':'')+'" data-act="chip" data-id="'+i+'" aria-pressed="'+active+'" '+
+    (active||!have&&cost>c.bank?'disabled':'')+'>'+icon(pic)+'<span>'+name+'<small>'+help+'</small></span><b>'+label+'</b></button>'
+  }).join('')+'<p class="center">Ricambi condivisi · MAX</p>'
+}
+
 export function garage(cfg,tab,sprint=false,proPage=''){
  const top='<div class="garageBar"><b>★ '+totalStars(cfg)+'</b><span>'+icon('picture')+cardCount(cfg)+'</span><b>'+euro(cfg.bank)+'</b></div>'+
   '<div class="switches"><button data-act="parts" class="'+(tab||proPage?'':'selected')+'">Ricambi</button><button data-act="bikes" class="'+(tab?'selected':'')+'">Scooter</button>'+
@@ -137,6 +148,7 @@ export function garage(cfg,tab,sprint=false,proPage=''){
   return '<button data-act="paint" data-id="'+id+'" class="model '+(active?'active':'')+'" aria-pressed="'+active+'" '+(ready?'':'disabled')+'>'+
    scooter(bike)+'<b>'+bike.name+'</b><span>'+detail+'</span><strong>'+installed+(active?'In uso':ready?'Scegli':icon('lock')+goal)+'</strong></button>'
  }).join('')+'</div>'+(suggestShops?'<p class="center">Anche le pizzerie danno stelle.</p>':'');
+ if(readyForChip(cfg))return top+specialty(cfg,sprint)+controllers(cfg,sprint)
  return top+specialty(cfg,sprint)+'<p class="center">Ricambi condivisi</p>'+parts.map(([name,desc,mark],i)=>{
   const lv=cfg.tune[i],cost=price(cfg,i),full=lv===3;
   return '<button data-act="buy" class="row upgrade '+(full?'maxed':'')+'" data-id="'+i+'" '+(full||cost>cfg.bank?'disabled':'')+'>'+icon(mark)+'<span>'+name+'<small>'+updateDescription(cfg,i)+'</small><em>'+[1,2,3].map(l=>'<i class="'+(lv>=l?'level':'')+'"></i>').join('')+'</em></span><b>'+(full?'MAX':euro(cost))+'</b></button>'

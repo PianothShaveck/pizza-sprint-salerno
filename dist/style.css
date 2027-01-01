@@ -199,6 +199,11 @@ h1{font:1.95rem/1.15 Race;letter-spacing:-.025em;margin:0}p{margin:8px 0 12px;li
 #power{--p:360deg;position:absolute;bottom:calc(var(--bottom) + clamp(82px,21vw,100px));left:var(--edge);width:54px;height:54px;background:conic-gradient(#42fbe0 var(--p),#0f223da6 0);isolation:isolate;border:1.5px solid #fff9}
 #power:before{content:'';position:absolute;inset:4px;border-radius:100%;background:#102541;z-index:-1}
 #power svg{width:26px;height:26px;color:#8aa6be}
+#power.spare:after{content:'+1';position:absolute;right:-5px;bottom:-2px;border-radius:20px;padding:2px 6px;background:#ffe976;color:#0b2142;border:2px solid #142b48;font:1rem Bar}
+#power.spare:before{background:#ffcb33}
+#power.spare svg{color:#152841}
+#power.pulse:before{background:#42eedb}
+#power.pulse svg{color:#152841;transform:scale(.76)}
 #power.charged:before{background:#ffcb33}
 #power.charged svg{color:#152841}
 #power.burn{background:#fff;box-shadow:0 0 28px #23fffe}
@@ -744,3 +749,11 @@ h1{font:1.95rem/1.15 Race;letter-spacing:-.025em;margin:0}p{margin:8px 0 12px;li
  .garage .project{padding:3px 8px;margin:4px 0}
  .garage .project span{font-size:.76rem}
 }
+
+.chipTitle{font:1.35rem Race;margin:14px 0 0;text-align:center}
+#card .chipNote{margin:0 0 9px;font-size:.81rem}
+.chip small{display:block;color:#d0def0;font-size:.81rem;line-height:1.28;margin-top:3px}
+.chip.selected{opacity:1;color:#fff}
+.chip.selected b{color:#62ffe4}
+.chip.confirm{border-color:#ffca30;background:#52432b}
+.chip b{min-width:65px;text-align:right;font-size:.93rem}

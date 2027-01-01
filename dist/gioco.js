@@ -1,3 +1,4 @@
+import {mount,owned,partialBoost} from './centraline.js'
 import {offerAhead} from './bivi.js'
 import {PhysicsClock} from './passo.js'
 import {tests,projects,canFit,fit,record,reserve} from './collaudi.js'
@@ -141,6 +142,7 @@ function weather(){
 weather();
 function equip(){
  const model=stock()?0:config.bike;
+ ride.chip=stock()?0:config.chip;
  ride.pro=stock()?null:config.pro;ride.reserveBoost=stock()?0:reserve(config);
  ride.skill=stock()?null:activeSkill(config);
  ride.setup=bikes[model];ride.tune=stock()?[0,0,0,0]:config.tune;
@@ -359,7 +361,7 @@ function signal(k,value){
   if(track.time!=null)retryRun={from:track.from,to:track.to,traffic:track.traffic,wet:track.wet,expires:performance.now()+8000};
   audio.fx('finish');flash(label,4000,'good');return
  }
- if(k==='turbo'){audio.fx('turbo');usedPower=true;return}
+ if(k==='turbo'){audio.fx('turbo');if(value?.pulse)reward('Impulso',0);usedPower=true;return}
  if(k==='collect'){
   const {kind,amount,chain}=value;
   if(!free&&!stock()&&(kind==='pass'||kind==='curve'||kind==='dodge'))save();
@@ -380,7 +382,7 @@ function signal(k,value){
   stage.effects.burst(kind);
   audio.fx(kind==='turbo'||kind==='yield'?'bonus':kind,chain);
   const title=({yield:'Precedenza',pass:value.drafted?'Scia!':'Sorpasso',dodge:value.close?'A pelo!':'Schivata',curve:value.trail?'Staccata!':'Piega',turbo:'Carico!',bonus:'Bonus'})[kind]||'Bonus';
-  reward((value.skill?value.skill+' · ':'')+(kind==='bonus'&&!free?'':title),amount,learned);return
+  reward(value.banked?'Turbo di riserva':(value.skill?value.skill+' · ':'')+(kind==='bonus'&&!free?'':title),amount,learned);return
  }
  if(k==='finish'||k==='timeout'){
   audio.fx(k==='finish'?'finish':'late');
@@ -898,6 +900,24 @@ document.addEventListener('click',async e=>{
    }
    break
   }
+  case 'chip':{
+   if(modal!=='garage'||bikeTab||proTab||refreshPrices())break
+   const i=Number(el.dataset.id)
+   if(!owned(config,i)&&!el.classList.contains('confirm')){
+    const card=$('#card'),scroll=card.scrollTop
+    openPanel('garage');card.scrollTop=scroll
+    const buy=card.querySelector('[data-act="chip"][data-id="'+i+'"]')
+    buy.classList.add('confirm')
+    buy.querySelector('b').textContent='Compra'
+    buy.focus({preventScroll:true})
+    break
+   }
+   if(mount(config,i)){
+    const card=$('#card'),scroll=card.scrollTop
+    save();equip();audio.fx('drop');openPanel('garage');card.scrollTop=scroll
+   }
+   break
+  }
   case 'skill':{
    if(refreshPrices())break;
    if(modal==='garage'&&buySkill(config)){
@@ -1235,6 +1255,8 @@ function hud(t,brakeHeld){
  $('#uturn').hidden=!(r.v<2&&!r.hold&&!r.boundary?.turning&&(r.move||free||r.done||r.wrong));
  setText($('#speed strong'),Math.round(r.v*3.6));$('#speedbar').style.strokeDashoffset=100-min(100,r.v*100/(r.maxSpeed+7));
  $('#power').style.setProperty('--p',360*r.charge+'deg');
+ $('#power').classList.toggle('spare',!!r.hasSpare);
+ $('#power').classList.toggle('pulse',partialBoost(r));
  $('#power').classList.toggle('charged',r.charge>=.99);$('#power').classList.toggle('burn',r.boost>0);
  $('#rush').classList.toggle('on',r.boost>0||r.pulling);
  $('#nav').classList.toggle('streetOnly',free&&!r.waypoint);
