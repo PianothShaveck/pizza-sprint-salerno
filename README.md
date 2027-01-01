@@ -2,13 +2,14 @@
 
 [**Gioca nel browser**](https://PianothShaveck.github.io/pizza-sprint-salerno/) · [Collaudi e verifiche](docs/collaudi.md) · [Giro libero, turni e Coppa](GUIDA-3.2.md) · [Verifiche e limiti della 3.2](SESSIONE-3.2.md) · [Confronto in cieco](CONFRONTO.md) · [Revisioni precedenti](REVISIONI.md)
 
-Tre consegne per turno su 419,6 km di strade di Salerno. Puoi cambiare strada, mettere una tappa sulla mappa, spegnere il GPS o partire senza ordini. La partita e i progressi restano sul dispositivo.
+Tre pizze per turno su 419,6 km di strade di Salerno. Puoi cambiare strada, mettere una tappa sulla mappa, spegnere il GPS o partire senza ordini. La partita e i progressi restano sul dispositivo.
 
 [![Pizza Sprint Salerno sul Lungomare](docs/copertina.png)](https://pianothshaveck.github.io/pizza-sprint-salerno/)
 
-## Due scelte mentre guidi
+## Mentre guidi
 
-- **Extra**. Dopo il tutorial, qualche bivio offre una seconda strada in oro. La distanza con il + indica i metri in più. Svolta e passa sulla busta per ricaricare il turbo e incassare 2 o 3 € alla consegna. L’orologio continua a scorrere. Se preferisci arrivare prima, prosegui sul percorso normale.
+- **Extra** · Dopo il tutorial, qualche bivio offre una seconda strada in oro. I secondi indicano il tempo in più stimato. Svolta e passa sulla busta per ricaricare il turbo. A Casa Manzo puoi trovare un ritiro lungo la strada, rallenta a 25 km/h o meno sulla busta. Completa il turno per incassare i 2 o 3 € di premio.
+- **Tavolata** · Nei quartieri già percorsi, alcuni turni prevedono due fermate per tre pizze. Alla seconda porta consegni due scatole allo stesso tavolo. La qualità dell’ultima tratta pesa il doppio nella media. Per il premio servono entrambe almeno all’85%.
 - **Dossi**. Sulle bande gialle e nere puoi tenere il gas e proseguire. Per ottenere lo slancio, rilascialo quando compare l’invito e ridai gas al segnale. La manovra ricarica anche parte del turbo.
 
 ## Hai già tutti i ricambi al massimo?
@@ -16,6 +17,8 @@ Tre consegne per turno su 419,6 km di strade di Salerno. Puoi cambiare strada, m
 Apri **Officina → Collaudi** e scegli Motore, Freni, Gomme o Box. Ogni reparto si apre quando il relativo ricambio raggiunge il livello 3. Con un vecchio salvataggio al massimo le 28 prove sono già accessibili.
 
 In ogni prova completa le tre consegne e l’obiettivo per un punto ◆. Batti anche il tempo indicato per ottenere due punti in totale. Puoi migliorare il record contro il tuo fantasma. I punti restano nel reparto e non si consumano. A 2, 6 e 10 punti puoi montare un nuovo livello per 32, 49 e 74 €. Guarda [gli effetti sullo scooter e le prove di guida](docs/collaudi.md).
+
+Quando tutti e quattro i ricambi base sono al massimo puoi anche scegliere una **centralina** in officina. Impulso permette uno scatto da metà carica, Volano recupera energia lasciando il gas sopra i 36 km/h e Staffetta mette da parte un turbo ogni due manovre in serie. Puoi cambiare gratuitamente tra quelle acquistate e quella di serie.
 
 ## Un giro senza consegne
 
@@ -34,7 +37,7 @@ Tieni il pedale giallo per accelerare. Tocca brevemente una freccia per schivare
 - **Staccata** · Inizia la piega frenando, poi raddrizza e dai gas. Un bordo turchese sul freno indica che stai caricando la staccata. Quando compare la freccia sul gas, accelera per sfruttare lo slancio. Anche la scia dorata dà una spinta se superi il veicolo senza toccarlo.
 - **Slalom** · Tre spicchi in fila ricaricano il turbo e valgono 1 € in consegna. Per usare il turbo scorri in alto sul gas o tocca il fulmine. Il freno interrompe lo scatto.
 - **Mappa** · Trascina e ingrandisci con due dita. Un tocco imposta una tappa. Negli ordini doppi puoi scegliere il primo dei due clienti. In Giro libero puoi anche scegliere una strada per nome e cambiare il verso di partenza sulle strade a doppio senso.
-- **Carriera** · Sette quartieri e 39 pizzerie. Una pizza almeno all'85% vale una mancia extra. Per tre stelle servono il 91% medio, al massimo un urto e una richiesta riuscita. Stelle e cartoline sbloccano sei scooter. Puoi cambiare mezzo tra due consegne, prima di dare gas.
+- **Carriera** · Sette quartieri e 39 pizzerie. Una pizza almeno all’85% vale una mancia extra. Consegna e mancia vengono pagate a ogni fermata, i premi delle manovre e dei ritiri a fine turno. Per tre stelle servono il 91% medio, al massimo un urto e una richiesta riuscita. Stelle e cartoline sbloccano sei scooter. Puoi cambiare mezzo tra due consegne, prima di dare gas.
 - **Turni speciali** · Dopo tre consegne puoi scegliere l’ordine delle fermate in **Tre al volo** o servire il turno di notte dal Ruggi a Fuorni. Vincendo un turno di quartiere sblocchi la relativa prova di **Coppa**. Con due stelle entri gratis. Con una stella puoi riprovare il turno o pagare 24 € per partecipare subito.
 - **Turno Maxi** · Dopo tre consegne puoi prenotare il portapizze in Turni o in Officina. Al primo gas del turno paghi 3 €. Un carico intatto all'arrivo vale 2,50 €. La barra in alto sul contatore delle pizze indica quanta stabilità rimane. Dopo un piccolo urto puoi salvare il carico raddrizzando lo scooter. Una collisione forte o una piega prolungata possono farlo cadere.
 - **Sprint di oggi** · Dalla schermata iniziale o dalla mappa scegli Di serie per correre senza potenziamenti, oppure Open per usare la tua configurazione. Tre pizze calde registrano il tempo e il fantasma personale della categoria. Percorso e record cambiano alla mezzanotte locale.
