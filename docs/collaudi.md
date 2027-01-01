@@ -62,9 +62,19 @@ Ogni profilo parte con 96 consegne, zero euro, ricambi base al massimo e special
 | Maiolica | 40 | 47 | 26 | 58 min 06 s |
 | Luci d’Artista | 28 | 36 | 27 | 43 min 42 s |
 
-Tutti i profili superano le 28 prove. Su Luci d’Artista il dodicesimo acquisto avviene con 21 ori, prima dell’ultimo tentativo. Granata resta più lenta, soprattutto nelle prove dove la sua resistenza agli urti non aiuta a prendere l’oro. La riserva completa per tutti gli scooter, la difficoltà per chi usa solo due pollici e il desiderio di riprovare nei giorni successivi restano da verificare.
+Tutti i profili superano le 28 prove. Su Luci d’Artista il dodicesimo acquisto avviene con 21 ori, prima dell’ultimo tentativo. Granata resta più lenta, soprattutto nelle prove dove la sua resistenza agli urti non aiuta a prendere l’oro. La difficoltà per chi usa solo due pollici e il desiderio di riprovare nei giorni successivi restano da verificare.
 
 Con Pomodoro base al livello 3 e senza pezzi dei Collaudi, 9 ori a velocità di crociera di 21 m/s e 25 a 24 m/s. Combinando le due strategie ogni oro è raggiungibile. A 17,5 m/s una prova manca il terzo ordine caldo. I tabulati a 30, 60 e 120 Hz con la stessa politica coincidono. La prova automatica di riferimento accelera sulle consegne calde. La carriera e le prove usano il fondo stradale interpolato come il browser.
+
+### Verifica successiva alla revisione finale
+
+Neon ha segnalato il divario tra scooter, il denaro in eccesso a fine carriera e l’assenza di prove tattili reali. Con l’opzione `--ori` il pilota prosegue la carriera sulle sole prove rimaste, varia la velocità di crociera e usa il turbo su alcuni rettilinei. Con queste strategie ha ottenuto **28 ori con ciascuno dei sei mezzi**. Rispetto alla tabella sono serviti 2 tentativi aggiuntivi con Limone, 6 con Granata, 3 con Maiolica e 6 con Luci d’Artista. I percorsi sono quindi completabili. Il vantaggio di alcuni mezzi e l’utilità dei guadagni oltre l’ultimo acquisto restano problemi aperti.
+
+Sul sito pubblicato da `5a1773a` la home e i 100 file distribuiti coincidono byte per byte con la copia locale. Al primo rilascio due moduli avevano restituito 404 durante il cambio versione. Dopo aver ripubblicato lo stesso contenuto, Chrome ha caricato otto luoghi in Giro libero, completato un Collaudo in 72,2 s con tre soste precise e riletto il fantasma. Su un profilo isolato il browser ha caricato tutte e 28 le tracce sintetiche dopo il riavvio della pagina (circa 304 kB di JSON). Su un altro profilo di prova ha memorizzato 99 risorse e percorso 32,7 m dopo una ricarica senza rete, senza errori registrati. I test usano Chrome desktop con touch emulato.
+
+### Uscita durante l’ultima consegna
+
+Neon ha segnalato un intervallo di 1,15 s fra il pagamento e il salvataggio del risultato. Per riprodurlo, termina un Collaudo valido e apri Pausa → Menu mentre il terzo cliente è ancora sullo schermo. Su Chrome il fantasma da 71,7 s rimaneva disponibile e il tempo del Collaudo tornava a zero. Ora il gioco assegna punti, stelle o Coppa insieme alla paga della terza consegna. A parità di comandi e di tempo, la stessa uscita conserva 71.700 ms nel profilo. Nel turno normale il contatore vittorie valeva uno sia durante l’animazione sia dopo il riepilogo. La scheda Collaudi appare al primo ricambio di livello 3 e il tutorial evita di suggerire il turbo a meno di 95 m da una svolta stretta.
 
 ### Ripetizione
 

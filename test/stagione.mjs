@@ -1,6 +1,8 @@
 // Long-form progression probe. Deliberately use the same GPS follower for
 // all scooters. Its results describe this policy, not human completion time.
-// Usage: node test/stagione.mjs [bike index] [starting balance in cents]
+// Usage: node test/stagione.mjs [bike index] [starting balance in cents] [--ori]
+// The optional additional runs retry missing gold medals with different
+// cruising speeds and short turbo bursts, preserving every prior result.
 import {roadField} from '../dist/pendenza.js'
 import assert from 'node:assert/strict'
 import {load,Driver} from './driver.mjs'
@@ -21,7 +23,9 @@ let raw=JSON.stringify({deliveries:96,bike,bank,tune:[3,3,3,3],
  kits:{[key]:true},mastery:{[key]:skills[bike].target}})
 const store={getItem:()=>raw,setItem:(_,s)=>{raw=s}}
 const rows=[]
-for(const cruise of [21,24,17.5]){
+const extras=process.argv.includes('--ori')?[23,22,25,24,21,26,20,22.5,23.5,24.5]:[]
+for(const [pass,cruise] of [21,24,17.5,...extras].entries()){
+ const turbo=pass>=3&&pass%2===1
  for(const exam of tests){
   const {config:c,save}=profile(store)
   assert.equal(c.bike,bike)
@@ -41,13 +45,14 @@ for(const cruise of [21,24,17.5]){
   for(let i=0;i<60*360&&!r.finished;i++){
    let input=preventivo(r,d.input(r))
    if(exam.metric==='stopsClose'&&r.range<9&&!r.hold&&r.range>5.5&&r.v<5)input={gas:true}
+   if(turbo&&input.gas&&r.v>10&&r.turboReady&&r.range>95&&!(r.instr?.m<52))r.turbo()
    r.step(1/60,input)
   }
   const grade=record(c,r)
   for(let i=0;i<4;i++)while(fit(c,i)){}
   save()
   assert.deepEqual(restore(raw),c)
-  rows.push({id:exam.id,cruise,grade,done:r.done,sec:Math.round(r.seconds*10)/10,
+  rows.push({id:exam.id,cruise,turbo,grade,done:r.done,sec:Math.round(r.seconds*10)/10,
    hits:r.crashes,earned:r.money-r.pending,balance:c.bank,parts:c.pro.slice(),reserve:reserve(c)})
  }
 }

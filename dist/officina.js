@@ -122,7 +122,8 @@ function specialty(cfg,sprint){
 }
 export function garage(cfg,tab,sprint=false,proPage=''){
  const top='<div class="garageBar"><b>★ '+totalStars(cfg)+'</b><span>'+icon('picture')+cardCount(cfg)+'</span><b>'+euro(cfg.bank)+'</b></div>'+
-  '<div class="switches"><button data-act="parts" class="'+(tab||proPage?'':'selected')+'">Ricambi</button><button data-act="bikes" class="'+(tab?'selected':'')+'">Scooter</button><button data-act="tests" class="'+(proPage?'selected':'')+'">Collaudi</button></div>'+
+  '<div class="switches"><button data-act="parts" class="'+(tab||proPage?'':'selected')+'">Ricambi</button><button data-act="bikes" class="'+(tab?'selected':'')+'">Scooter</button>'+
+   (cfg.tune.includes(3)?'<button data-act="tests" class="'+(proPage?'selected':'')+'">Collaudi</button>':'')+'</div>'+
   (sprint?'<p class="center">Specialità sospese nello Sprint di serie.</p>':'');
  if(proPage)return top+proPage;
  const suggestShops=tab&&!sprint&&totalStars(cfg)>=7&&!unlocked(cfg,bikes[3])&&

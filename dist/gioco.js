@@ -376,15 +376,6 @@ function signal(k,value){
  if(k==='finish'||k==='timeout'){
   audio.fx(k==='finish'?'finish':'late');
   $('#cameo').hidden=true;
-  if(k==='finish'&&ride.exam){
-   sync();grade=record(config,ride);save();equip()
-  }else if(k==='finish'&&cup){
-   if(obiettivo(ride)===cup.target){
-    sync();firstCup=winCup(config,zone);betterCup=recordCup(config,zone,ride.seconds);save();equip()
-   }
-  }else if(k==='finish'&&!sprint){
-   sync();result=earnStars(config,recordId(),ride);save()
-  }
   openPanel(k);return
  }
  if(k==='next'){
@@ -435,7 +426,20 @@ function signal(k,value){
   config.deliveries++;config.bestChain=max(config.bestChain,ride.bestChain);
   if(value.quality===100)config.perfect++;
   if(value.extra)config.requests++;
-  save();return
+  // Handoff animation can be interrupted by pause, reload or switching apps.
+  // Persist the result and the final payout together before showing it.
+  if(ride.done===3&&!sprint){
+   sync();
+   if(ride.exam)grade=record(config,ride);
+   else if(cup){
+    if(obiettivo(ride)===cup.target){
+     firstCup=winCup(config,zone);betterCup=recordCup(config,zone,ride.seconds)
+    }
+   }else result=earnStars(config,recordId(),ride)
+  }
+  save();
+  if(ride.done===3&&cup)equip();
+  return
  }
  if(k==='suspension'){
   audio.fx('soft')
@@ -1113,6 +1117,8 @@ function teach(r,stop,curve,turn){
   if((coach==='turnL'||coach==='turnR')&&(id!==coach||dismissed===coach))seenCurve=true;
   if((r.done>=2&&usedPower&&seenCurve||r.done>=3)&&!free&&!tutorialDone){config.school=9;save();tutorialDone=true;id=''}
  }
+ // A gentle approach can still be followed by a sharp turn.
+ if(id==='turbo'&&turn&&turn.m<=95&&abs(turn.angle)>.53)id='';
  lesson(id);
 
 }
