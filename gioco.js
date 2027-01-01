@@ -23,7 +23,7 @@ import {Album} from './album.js'
 import {createPlaces} from './luoghi.js'
 import {Controls,codes,guardPedals} from './comandi.js'
 import {Ride,STOP_RADIUS,POTHOLE_KMH,softCrossing,streets,field,zones,nearbyOrders,abs,min,max,dist,clamp} from './corsa.js'
-import {HOT_QUALITY,HOT_BONUS} from './ordini.js'
+import {HOT_QUALITY,HOT_BONUS,paidNow} from './ordini.js'
 import {brakePreview,inBay} from './sosta.js'
 import {Effects} from './effetti.js'
 import {itinerary,dailyChallenge,previewShift,service} from './itinerari.js'
@@ -406,10 +406,11 @@ function signal(k,value){
   $('.bargain .decide').hidden=false;
   $('#line').textContent='«'+value.line+'»';
   $('#fee').textContent='Paga '+euro(value.fee);
-  $('#paid').textContent='+'+euro(value.pay.net);$('#paidQuality').textContent=parkingGrade(value.pay);
+  const amount=option=>'+'+euro(paidNow(ride,option))+(ride.done+option.boxes<3?' ora':'');
+  $('#paid').textContent=amount(value.pay);$('#paidQuality').textContent=parkingGrade(value.pay);
   $('#delay').textContent=(value.report?'Segnala':'Al piano')+' · '+value.wait+'\u00a0s';
   $('[data-act=walk]').disabled=!value.walk;
-  $('#walked').textContent=value.walk?'+'+euro(value.walk.net):'Fuori tempo';
+  $('#walked').textContent=value.walk?amount(value.walk):'Fuori tempo';
   $('#walkedQuality').textContent=parkingGrade(value.walk);
   const ceiling=choice=>ride.rating(ride.pts+choice.quality+100*(2-ride.done),ride.jobsWon||choice.extra||ride.done<2,ride.bundle?ride.bundle.hot+Number(!!choice.hot)+2-ride.done:undefined);
   const different=!sprint&&!cup&&value.walk&&ceiling(value.pay)!==ceiling(value.walk);

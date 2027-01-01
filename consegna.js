@@ -159,7 +159,10 @@ export function frameExchange(cam,r,Y,actor,side,landscape,city){
  const dx=actor.x-x,dz=actor.z-z,dist=Math.hypot(dx,dz);
  const vertical=Math.max(landscape?.291:.329,(landscape?1.73:2.12)/dist,.96/(dist*cam.aspect));
  const horizontal=vertical*cam.aspect;
- const yaw=Math.atan2(dx,-dz)-side*Math.atan((landscape?.115:.178)*horizontal);
+ // On wide screens the parking choices occupy the left half, even
+ // when the attendant approaches from the left pavement.
+ const focus=landscape&&r.encounter ? .29 :side*(landscape?.115:.178);
+ const yaw=Math.atan2(dx,-dz)-Math.atan(focus*horizontal);
  const pitch=Math.atan2(y-actor.y-.9,dist)+Math.atan((landscape?.075:.155)*vertical);
  cam.position.set(x,y,z);cam.fov=Math.atan(vertical)*360/PI;cam.updateProjectionMatrix();
  cam.rotation.set(-pitch,-yaw,0,'YXZ');
