@@ -26,7 +26,7 @@ import {Ride,STOP_RADIUS,POTHOLE_KMH,softCrossing,streets,field,zones,nearbyOrde
 import {HOT_QUALITY,HOT_BONUS} from './ordini.js'
 import {brakePreview,inBay} from './sosta.js'
 import {Effects} from './effetti.js'
-import {itinerary,dailyChallenge} from './itinerari.js'
+import {itinerary,dailyChallenge,previewShift} from './itinerari.js'
 import {Planner,batchEntry,batchOrder} from './scaletta.js'
 import {Traccia} from './traccia.js'
 import {obiettivi,storico,premia} from './podio.js'
@@ -80,6 +80,7 @@ const tour=new TourMap({data,ride,sights,config,choose:tourChoice,toggle:toggleT
 const planner=new Planner(net,data);
 let planReturn='',activePlan=null;
 const points=zones.map(z=>net.near(z[1]));
+let zoneStarts=points;
 const places=[...new Map(data.pizzerie.filter(p=>p[2]).map(p=>[p[2],net.near(p)])).entries()].sort((a,b)=>a[0].localeCompare(b[0],'it'));
 let shop=-1,orders=null,daily=null,sprint=null,openClass=false,trial=null;
 const stock=()=>!!sprint&&!sprint.open;
@@ -676,8 +677,11 @@ function zoneList(){
   $('#list').innerHTML='<p>Tre consegne diverse a ogni turno.</p>'+places.map(([label],i)=>'<button data-act="shop" data-id="'+i+'" class="row">'+icon('pin')+'<span></span><b>'+((config.stars['p'+i]||0)?stars(config.stars['p'+i]):'')+'</b></button>').join('');
   all('#list .row span').forEach((el,i)=>el.textContent=places[i][0]);return
  }
+ const lessons=config.school<9
+ const shifts=zones.map((_,i)=>previewShift(net,i,lessons&&i===0?0:config.wins[i]||0,!lessons))
+ zoneStarts=shifts.map(s=>s.origin)
  const next=config.deliveries<3?'<p class="nextShift">'+icon('moon')+'<span>Notte e Tre al volo</span><b>'+config.deliveries+'/3 consegne</b></p>':'';
- $('#list').innerHTML=batchEntry(config)+entry(config)+(config.deliveries>=3?row('night','Turno di notte<small>Ruggi · Pattuglia · Fuorni</small>','moon','<b>'+stars(config.stars.notte||0)+'</b>'):'')+dayEntry()+next+(config.deliveries>=3?rackOption():'')+zones.map(([label],i)=>'<button data-act="zone" data-id="'+i+'" class="row '+(zone===i?'selected':'')+'"><span>'+(i+1)+' · '+label+'</span><b>'+stars(config.stars[i]||0)+'</b></button>').join('');
+ $('#list').innerHTML=batchEntry(config)+entry(config)+(config.deliveries>=3?row('night','Turno di notte<small>Ruggi · Pattuglia · Fuorni</small>','moon','<b>'+stars(config.stars.notte||0)+'</b>'):'')+dayEntry()+next+(config.deliveries>=3?rackOption():'')+zones.map(([label],i)=>'<button data-act="zone" data-id="'+i+'" class="row '+(zone===i?'selected':'')+'"><span>'+(i+1)+' · '+label+'</span>'+(shifts[i].length?'<small>≈'+metric(Math.round(shifts[i].length/50)*50)+'</small>':'')+'<b>'+stars(config.stars[i]||0)+'</b></button>').join('');
 }
 function paintAtlas(){
  if(!modal)return;
@@ -686,7 +690,7 @@ function paintAtlas(){
  let c=$('#atlas');if(!c)return;
  c.cancelGesture?.();
  c.width=c.clientWidth*2;c.height=c.clientHeight*2;
- drawMap(c,data,ride,{...cartography,gps:config.guide,view,atlas:modal==='zones',full:shop>=0,places:shop>=0?places:null,points,id:zone,origin:shop>=0?places[shop][1]:null});
+ drawMap(c,data,ride,{...cartography,gps:config.guide,view,atlas:modal==='zones',full:shop>=0,places:shop>=0?places:null,points:zoneStarts,id:zone,origin:shop>=0?places[shop][1]:null});
  if(modal==='gps'){
   c.cancelGesture=mapGestures(c,next=>{
    view=next;

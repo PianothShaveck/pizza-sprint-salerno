@@ -1,7 +1,7 @@
 import {roadField} from '../dist/pendenza.js'
 import assert from 'node:assert/strict'
 import {Ride,streets,field,rng,zones,dist,wrap} from '../dist/corsa.js'
-import {dailyChallenge,itinerary} from '../dist/itinerari.js'
+import {dailyChallenge,itinerary,previewShift} from '../dist/itinerari.js'
 import {drive,load} from './driver.mjs'
 
 const extended=process.argv.includes('--esteso')
@@ -133,3 +133,10 @@ const unique=[...roads].reduce((sum,e)=>sum+e.l,0)
 console.log(rounds.length+' rivincite, '+doors.size+' destinazioni, '+dates.length+' date riproducibili')
 console.log(completed+' turni e '+dailyCount+' sfide completati, '+range(lengths)+' m, '+range(seconds)+' s, prime rivincite '+range(first)+' s')
 if(extended)console.log(Math.round(unique)+' m di strade distinte, '+Math.round(100*newMetres/total)+'% di tracciato diverso dal turno precedente')
+
+for(let z=0;z<7;z++)for(const turn of [0,1,7]){
+ const stops=itinerary(net,z,turn,true)
+ const {origin,length}=previewShift(net,z,turn,true)
+ assert.equal(origin,stops[0])
+ assert(length>300&&length<3200,'stima '+z+' '+turn+' '+length)
+}

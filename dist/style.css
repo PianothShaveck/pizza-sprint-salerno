@@ -758,3 +758,10 @@ h1{font:1.95rem/1.15 Race;letter-spacing:-.025em;margin:0}p{margin:8px 0 12px;li
 .chip.selected b{color:#62ffe4}
 .chip.confirm{border-color:#ffca30;background:#52432b}
 .chip b{min-width:65px;text-align:right;font-size:.93rem}
+
+#list .row[data-act=zone]{min-height:44px}
+#list [data-act=zone] small{font-size:.84rem;color:#c0d8ed;white-space:nowrap}
+@media(max-width:368px),(orientation:landscape) and (max-width:740px){
+ #list [data-act=zone]{padding-inline:7px;gap:5px;font-size:.88rem}
+ #list [data-act=zone] small{font-size:.8rem}
+}

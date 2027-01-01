@@ -160,3 +160,19 @@ export function dailyChallenge(net,places,date=new Date()){
  const route=orders(places[shop][1],rng(seed))
  return route?{key,shop,orders:route.stops,roundIndex:seed%6,seed}:null
 }
+
+// A zone marker shows this shift's origin. Quote the three base legs
+// without writing into the navigation graph. Optional second addresses,
+// errands and roads chosen by the player can all change the final length.
+export function previewShift(net,zone,index,rotate){
+ const area=district(net,zone,rotate)
+ if(area.preview?.index===index)return area.preview
+ const stops=itinerary(net,zone,index,rotate)
+ let length=0
+ for(let i=1;i<stops.length;i++){
+  const leg=paths(stops[i],2600,stops[i-1]).get(stops[i-1])
+  if(!leg){length=0;break}
+  length+=leg.metres
+ }
+ return area.preview={index,origin:stops[0],length}
+}
