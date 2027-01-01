@@ -1,0 +1,124 @@
+#launch .modes{grid-area:2/1/3/4;display:grid;grid-template-columns:1fr 1.16fr;gap:12px}
+#launch .modes button{min-width:0;grid-area:auto;min-height:45px;padding:7px 10px;font:1.16rem/1 Race,sans-serif;gap:6px;border-radius:26px;white-space:nowrap}
+.modes svg,#launch .modes #explore svg{width:21px;height:21px}
+#story{color:#fff3dc;border:2px solid #fff3da;background:linear-gradient(160deg,#e75241,#b52931);box-shadow:0 4px #76172b,0 6px 0 2px #122342,0 10px 24px #08163552}
+#launch .modes button:active{transform:translateY(3px);box-shadow:0 1px #112642}
+#card.storyCard{padding:16px;background:linear-gradient(156deg,#1d4867,#0b203b 80%);width:min(440px,100%)}
+#card.storyCard .title{margin-bottom:7px}
+#card.storyCard h1{font:1.65rem Lob,sans-serif;color:#ffdd88}
+.leaf{display:flex;align-items:center;text-align:center;justify-content:space-between;gap:4px;padding-block:6px;border-block:1px solid #8fccdd38}
+.leaf button{width:42px;height:44px;background:#0823466b;border-radius:15px}
+.leaf button[disabled]{opacity:.24}
+.leaf span,.archiveLine span,.commission span,.ovenFund>div{display:grid;gap:2px;min-width:0;flex:1}
+.leaf strong{font:1.22rem/1.03 Race,sans-serif;text-wrap:balance}
+.leaf small,.archiveLine small,.commission small,.ovenFund small{color:#b4d7e8;font:750 .825rem/1.18 Nun,sans-serif}
+#card.storyCard .chapterHint{margin:11px 0 8px;text-align:center;font-size:.86rem;text-wrap:balance;color:#e8f4ff}
+.commission{width:100%;margin-bottom:7px;text-align:left;background:#ffffff0b;border:1px solid #d5faff30;border-radius:16px;padding:9px 13px 9px 9px;min-height:58px;font:900 1rem/1.08 Nun,sans-serif;gap:12px}
+.commission i{display:grid;place-items:center;min-width:32px;height:32px;font:1.16rem Race,sans-serif;border-radius:50%;background:#102746}
+.commission.last{border-color:#ffdc79a8;background:#ffb1291c}
+.commission.last[disabled]{opacity:.7}
+.commission.complete i{color:#102746;background:var(--aqua)}
+.commission b,.commission.last i{color:#ffdc79;font-size:1.28rem}
+.commission.last.complete i{color:#102746}
+.commission svg,.leaf svg{width:17px;height:17px}
+.commission em{color:#ffdf91;font:800 .77rem/1.2 Nun,sans-serif}
+.commission:active,.leaf button:active{background:#146b72}
+.ledger,.receiptGoal,.shiftTitle{display:flex;align-items:center;justify-content:space-between;gap:6px;color:#ffe091;padding:7px 4px 0;font-weight:900}
+.receiptGoal,.shiftTitle{justify-content:center;text-align:center}
+.shiftTitle{color:white;font-size:1.18rem}
+#card.storyCard .small{margin:4px 0}
+#card.storyCard .end{margin-top:5px}
+#card.storyCard .end:has(+.end) button{padding:8px;min-height:42px}
+.archiveButton{display:flex;min-height:44px;margin:6px auto -5px;color:#e7f9ff}
+.archiveButton svg,.storyCard .end svg{width:21px;height:21px}
+.archiveLine b{color:#ffe19a;font:1.2rem Bar}
+.ovenFund{display:flex;align-items:center;gap:12px;padding:14px 0}
+.ovenFund .van{width:34%;height:auto}
+.ovenFund b{color:#ffdb78;font:1.26rem Race,sans-serif}
+.ovenFund div[role=meter]{height:7px;border-radius:8px;background:#061b32;margin-top:8px;overflow:hidden}
+.ovenFund i{display:block;height:100%;background:#58ebd1}
+body.cinema :is(#home,#shade,#attrib,#hud){display:none}
+body.cinema #panel{background:linear-gradient(#04122bba,transparent 23%,transparent 55%,#051322ee 97%);padding:0;backdrop-filter:none}
+#card.cinemaCard{width:100%;height:100%;border:0;box-shadow:none;padding:0;background:none;border-radius:0;overflow:hidden}
+.cinemaCard .title{display:none}
+.cinemaCard #body{position:relative;display:flex;flex-direction:column;justify-content:space-between;height:100%;padding:var(--top) var(--edge) var(--bottom);gap:8px}
+.cinemaCard #body *{touch-action:manipulation}
+.movieTop{display:flex;align-items:center;gap:6px;max-width:980px;width:100%;margin-inline:auto;text-shadow:0 1px 5px #081735cc}
+.movieTop div{flex:1;display:grid;min-width:0}
+.movieTop strong{font:clamp(1.05rem,4.8vw,1.56rem)/1.1 Race,sans-serif;text-wrap:balance}
+.movieTop small{font-weight:900;line-height:1.2;color:#fff4d8}
+.movieTop button{min-width:43px;min-height:44px;border-radius:23px;background:#071e39c4;font-weight:900;border:1px solid #ffffff63}
+.movieTop button:last-child{padding-inline:13px;font-size:.9rem}
+.movieTop svg{width:18px;height:18px}
+.movieNext{flex:1;min-height:1px}
+.lines{align-self:center;position:relative;width:min(596px,100%);padding:14px 37px 16px 18px;border:1px solid #e6f4ff4a;border-radius:22px;background:#071932ed;pointer-events:none}
+.lines b{display:block;font:1.22rem/1.1 Race,sans-serif;color:#ffdc85}
+#card .lines p{margin:5px 0 0;font:800 clamp(1.02rem,4.6vw,1.28rem)/1.29 Nun,sans-serif;color:#fff;text-wrap:pretty}
+.lines svg{position:absolute;bottom:19px;right:13px;width:16px;height:16px;color:#ffdf8d}
+.lines:has(.filmChoice){pointer-events:auto;padding-right:18px;margin-top:auto}
+.lines small{display:block;color:#cedff1;margin:7px 0;font-weight:700}
+.filmChoice,.reel{display:flex;gap:9px}
+.filmChoice button{background:#ffe5a7;color:#122541;min-height:47px;font-weight:1000;flex:1;line-height:1.13;border-radius:12px;padding:7px}
+.filmChoice button+button{background:#8ff2e2}
+.reel{align-self:center;width:min(520px,96%);gap:4px}
+.reel i{flex:1;background:#ffffff45;height:3px;border-radius:3px;overflow:hidden}
+.reel .current:before,.reel .past{background:#ffe09f}
+.reel .current{background:transparent;transform-origin:left}
+.reel .current:before{display:block;content:"";height:100%}
+@media(max-width:355px),(max-height:405px){
+ #launch .modes{gap:9px}
+ #launch .modes button{font-size:1.03rem;padding:5px;gap:4px}
+ .movieTop{gap:4px}.movieTop button:last-child{padding-inline:9px}
+ .movieTop small{font-size:.73rem}
+ .movieTop strong{font-size:1.06rem}
+ #card .lines p{font-size:1rem}
+ .lines{padding:10px 35px 11px 14px}
+ .lines b{font-size:1.07rem}
+ #card.storyCard{padding:12px}
+ .commission{gap:8px;padding:7px}
+}
+@media(max-height:415px) and (orientation:landscape){
+ .cinemaCard #body{padding-block:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-bottom))}
+ .movieTop div{display:flex;flex-wrap:wrap;align-items:center;gap:5px 12px}
+ .lines{width:min(650px,100%);padding-block:8px}
+ .lines:not(:has(.filmChoice)) b,#card .lines p{display:inline}
+ .lines b{margin-right:9px}
+ .lines small{margin:3px 0 5px}
+ .lines:has(.filmChoice){padding-block:8px}
+}
+
+
+#card.kitchenCard{padding:14px;background:linear-gradient(150deg,#254962,#0b2138);width:min(410px,100%)}
+#card.kitchenCard .title{margin-bottom:7px}
+.kitchenCard .worktop{border-radius:18px;overflow:hidden;background:#5b2b1f;margin:auto;width:min(100%,max(185px,100dvh - 315px))}
+#card .worktop canvas{display:block;width:100%;aspect-ratio:1;touch-action:none;cursor:crosshair}
+.recipe{display:flex;align-items:center;text-align:center;flex-direction:column;justify-content:center;min-height:180px;padding:8px 0 0}
+.recipe b{font:1.32rem Race,sans-serif;color:#ffdd7d}
+#card .recipe p{color:white;font-size:1rem;margin:6px 0 4px;line-height:1.17;text-wrap:balance}
+.recipe small{color:#5cecd3;font-weight:840}
+#card .recipe .primary{min-height:44px;min-width:170px;font-size:1.13rem;flex:none;padding:9px 16px}
+.recipe button:not(.primary){min-height:43px;padding:6px 16px;color:#d4e5f7}
+@media(min-aspect-ratio:13/10) and (max-height:590px){
+ #card.kitchenCard{width:min(672px,100%);padding:8px 14px}
+ .kitchenCard #body{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:center}
+ .kitchenCard .worktop{width:min(100%,100dvh - 113px)}
+ .recipe{padding:0}
+ #card .recipe p{font-size:.92rem}
+ .recipe b{font-size:1.13rem}
+}
+
+#saveWarning{padding:10px 14px;border:1px solid #ffc669;background:#512d22;color:#fff4d8;border-radius:14px;text-align:center;line-height:1.3;font-size:15px;margin-bottom:12px}
+#saveWarning button{display:block;color:#ffdd85;font-size:15px;margin:4px auto 0;min-height:44px;text-decoration:underline}
+
+.ledger.wallet{color:#c4dfed;font-size:.95rem;padding-top:1px}
+@media(orientation:landscape) and (max-height:490px) and (min-width:540px){
+ #card.storyCard.epilogue{width:min(710px,100%);padding:9px 14px}
+ #card.epilogue #body{display:grid;grid-template-columns:42% 1fr;align-items:center;gap:6px 16px}
+ #card.epilogue .leaf{grid-column:1;grid-row:1;padding:2px 0}
+ #card.epilogue .ovenFund{grid-column:1;grid-row:2;padding:4px 0}
+ #card.epilogue .ovenFund b{font-size:1.04rem}
+ #card.epilogue .archiveButton{grid-column:1;grid-row:3;margin:0 auto}
+ #card.epilogue :is(.bill,.row,.end,p.center){grid-column:2;margin:0}
+ #card.epilogue .bill{padding:4px 0}
+ #card.epilogue .end button{min-height:44px}
+}

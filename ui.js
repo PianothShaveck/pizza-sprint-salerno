@@ -1,4 +1,6 @@
 const lines={
+ film:'M3 3h18v18H3zM7 3v18M17 3v18M3 8h4m10 0h4M3 16h4m10 0h4M7 12h10',
+ check:'M4 13l5 5L20 6',
  trophy:'M6 3H18V8C18 17 6 17 6 8ZM6 5H2Q2 12 7 11M18 5H22Q22 12 17 11M12 15V19M7 21H17M10 19H14',
  eye:'M2 12Q12 -3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
  chat:'M20 17H10l-6 4v-5q-2-1-2-3V7q0-4 4-4h12q4 0 4 4v7q0 2-2 3ZM7 10h.2M12 10h.2M17 10h.2',
@@ -111,6 +113,16 @@ export function drawMap(canvas,d,r,opt={}){
  }
  const dot=(p,radius,col)=>{
   ctx.beginPath();ctx.arc(p.x,p.z,radius*m,0,7);ctx.lineWidth=3*m;ctx.strokeStyle='#11233b';ctx.stroke();ctx.fillStyle=col;ctx.fill()
+ }
+ if(!atlas&&r.road){
+  const patrol=r.road.chase?.car
+  // Keep nearby hazards just outside the rider arrow on the small dial.
+  const alertPoint=p=>{
+   const dx=p.x-r.x,dz=p.z-r.z,scale=mini?Math.max(1,38*m/(Math.hypot(dx,dz)||1)):1
+   return {x:r.x+dx*scale,z:r.z+dz*scale}
+  }
+  if(patrol){const p=alertPoint(patrol);dot(p,mini?15:9,'#fff');dot(p,mini?10:6,'#287eff')}
+  if(r.road.warning?.conflict)dot(alertPoint(r.road.warning),mini?10:6,'#ffb32f')
  }
  if(!atlas&&r.sideOrder&&!r.sideOrder.missed&&!r.sideOrder.mark.hit&&!r.hold){
   const {fork,mark,edges}=r.sideOrder

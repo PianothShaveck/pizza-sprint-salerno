@@ -1,3 +1,5 @@
+import {due,mergeStory} from './diario.js'
+import {tests} from './collaudi.js'
 import {chips,owned,reconcileChips} from './centraline.js'
 import {costs,fit} from './collaudi.js'
 import {register,hasPass,admission} from './tessera.js'
@@ -10,8 +12,13 @@ function merge(base,local,next){
   if(local[key]!==base[key])next[key]=local[key]
  }
  // Preserve changes in other neighbourhoods made by another tab.
- const changed=local.patrolled^base.patrolled
- next.patrolled=(next.patrolled&~changed)|(local.patrolled&changed)
+ for(const key of ['patrolled','flats']){
+  const changed=local[key]^base[key]
+  next[key]=(next[key]&~changed)|(local[key]&changed)
+ }
+ for(const [id,palette] of local.styles.entries()){
+  if(palette.some((v,i)=>v!==base.styles[id][i]))next.styles[id]=palette.slice()
+ }
  next.played ||= local.played
  next.bestChain=Math.max(next.bestChain,local.bestChain)
  Object.assign(next.found,local.found)
@@ -32,6 +39,7 @@ function merge(base,local,next){
  // Separate earnings and one-off rentals from permanent purchases, then
  // replay only upgrades still missing and affordable on the latest balance.
  let delta=local.bank-base.bank
+ if(!base.story.owned&&local.story.owned)delta+=due(local.story)
  for(let i=0;i<7;i++)if(hasPass(local,i)&&!hasPass(base,i))delta+=admission(local,i)
  for(const [i,level] of local.tune.entries()){
   for(let n=base.tune[i];n<level;n++)delta+=parts[i][3]*tierPrices[n]
@@ -47,6 +55,7 @@ function merge(base,local,next){
  for(const {key,cost} of skills)if(local.kits[key]&&!base.kits[key])delta+=cost
  for(let i=1;i<chips.length;i++)if(owned(local,i)&&!owned(base,i))delta+=chips[i].cost
  next.bank=Math.max(0,next.bank+delta)
+ mergeStory(base,local,next)
  for(const [i,level] of local.tune.entries()){
   for(let n=next.tune[i];n<level;n++)if(!buy(next,i))break
  }
@@ -71,7 +80,7 @@ function merge(base,local,next){
 export function profile(storage){
  const store=()=>storage??globalThis.localStorage
  function read(){try{return store().getItem(saveKey)}catch{}}
- let snapshot=read()
+ let snapshot=read(),stale=false
  const config=restore(snapshot)
  function reconcile(raw){
   if(raw==null||raw===snapshot)return false
@@ -81,6 +90,7 @@ export function profile(storage){
    if(!Number.isSafeInteger(bank)||bank<0)return false
   }catch{return false}
   const next=restore(raw)
+  if(next.epoch!==config.epoch){stale=true;return false}
   merge(restore(snapshot),config,next)
   const {tune,found,pro}=config
   Object.assign(pro,next.pro)
@@ -93,6 +103,7 @@ export function profile(storage){
   const raw=read()
   if(raw===undefined)return false
   reconcile(raw)
+  if(stale)return false
   try{
    const value=JSON.stringify(config)
    if(value!==raw)store().setItem(saveKey,value)
@@ -100,5 +111,33 @@ export function profile(storage){
    return true
   }catch{return false}
  }
- return {config,save,sync:()=>reconcile(read())}
+ return {config,save,sync:()=>reconcile(read()),expired(){reconcile(read());return stale}}
+}
+
+// Reset only the known game slots. Other applications can share the same
+// github.io origin. The offline installation and input preferences survive.
+const records=['giro-crono-v1','crono-v1','crono-v1-open','podio-v1','podio-v1-open',
+ ...tests.map(t=>'collaudo-v1-'+t.id)].map(k=>'pizza-sprint-'+k)
+const settings=['sound','music','oneHand','leftHand','bigKeys','dusk','rain','assist','far','guide','tourTraffic','tourPeople','tourGuide','ghost']
+export function resetProgress(scope,storage){
+ if(scope!=='all'&&scope!=='story')return false
+ let db,old
+ const removed=new Map
+ try{
+  db=storage??globalThis.localStorage
+  old=db.getItem(saveKey)
+  const latest=restore(old),fresh=restore()
+  const next=scope==='story'?{...latest,story:fresh.story}:fresh
+  for(const key of settings)next[key]=latest[key]
+  next.epoch=(latest.epoch%999999999)+1
+  if(scope==='all')for(const key of records){
+   const value=db.getItem(key)
+   if(value!=null){removed.set(key,value);db.removeItem(key)}
+  }
+  db.setItem(saveKey,JSON.stringify(next))
+  return true
+ }catch{
+  for(const [key,value] of removed)try{db.setItem(key,value)}catch{}
+  return false
+ }
 }

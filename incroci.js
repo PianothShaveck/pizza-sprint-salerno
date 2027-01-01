@@ -7,8 +7,10 @@ const green=3.1,amber=1.5,half=5,period=half*2
 // Rider clocks pause at an earned red light. Traffic keeps its own time.
 export const trafficSeconds=r=>r.seconds+(r.signalWait||0)
 export function waitAtRed(r,dt,gas){
- const q=r.light
- if(!q?.window||!q.won||!q.until||r.cool||r.v>=1.4||gas)return 0
+ const q=r.light,a=r.road?.waitFor
+ if(r.cool||r.v>=1.4||gas)return 0
+ if(a?.moving)return max(0,min(dt,a.thanks+3-trafficSeconds(r)))
+ if(!q?.window||!q.won||!q.until)return 0
  return max(0,min(dt,q.until-trafficSeconds(r)))
 }
 const phase=(p,t)=>(t+p.offset)%period
@@ -42,6 +44,7 @@ function footpath(net,e,shift){
 export class Crossings{
  constructor(map,net){
   this.points=[]
+  this.zebras=[]
   this.approach=new Map()
   const keys=new Set()
   for(const [x,z,sig] of map.cross||[])if(sig)keys.add(pointKey(x,z))
@@ -83,6 +86,18 @@ export class Crossings{
      f=prev[0]
     }
    }
+  }
+  // A subset of the painted OSM stripes has a clear pavement on
+  // both sides and no conflicting turn. Keep a gap between actors.
+  const stripe=new Set(map.cross.filter(q=>!q[2]).map(q=>pointKey(...q)))
+  for(const n of net.nodes){
+   if(!stripe.has(pointKey(n.x,n.z))||!n.inc.length||n.out.length>2||n.inc.length>2)continue
+   const e=n.inc[0],side=e.w*.5+.83
+   if(e.w<5.4||e.w>10.4||!n.out.some(f=>e.dx*f.dx+e.dz*f.dz>.97))continue
+   if(this.points.some(p=>(n.x-p.x)**2+(n.z-p.z)**2<43**2)||
+     this.zebras.some(p=>(n.x-p.x)**2+(n.z-p.z)**2<72**2))continue
+   if(pavement(net,e,side,0)<.69||pavement(net,e,-side,0)<.69)continue
+   this.zebras.push({x:n.x,z:n.z,e,plain:true,walk:{side,far:side,along:0},offset:n.i*3.77%17})
   }
  }
  // Keep braking space on the approach and the pedestrian markings clear.
@@ -236,26 +251,29 @@ function occupied(p,r,from,to,seconds){
   const t=max(0,min(seconds,-(u*dx+v*dz)/(dx*dx+dz*dz||1)))
   return (u+t*dx)**2+(v+t*dz)**2<radius*radius
  }
- if(intersects(r,r.heading??0,r.v||0,1.58))return true
+ // A walker can judge immediate danger, not a rider's course for
+ // an entire five-second crossing, especially around a bend.
+ if(hypot(r.x-x,r.z-z)<max(12,(r.v||0)*1.75+2)&&intersects(r,r.heading??0,r.v||0,1.58))return true
  for(const c of r.cars||[])if(intersects(c,c.dir,c.speed,c.length+.6))return true
  return false
 }
-function animateWalker(item,r,Y,now){
- const {p,person:actor,root}=item,{e,walk}=p
- const age=r.light?.p===p?now-r.light.at:Infinity
- const wave=age>=0&&age<2.1?min(1,age*4,(2.1-age)*3):0
- let stride=0,turn=-.63
- if(walk){
-  const t=phase(p,now),cycle=Math.floor((now+p.offset)/period)
+// Position is advanced at physics frequency. A skipped render must
+// never change which pedestrian stepped off the kerb.
+function walkStep(item,r,now){
+  const {p}=item,{e,walk}=p
+  // Keep the pedestrian signals synchronised. Ordinary crossings instead
+  // vary between departures, with the same timing on an immediate retry.
+  const shift=p.plain&&r.streetSeed?(Math.imul(r.streetSeed,e.b.i*2+1)>>>0)/4294967296*17:0
+  const interval=p.plain?17:period,clock=now+p.offset+shift,t=clock%interval,cycle=Math.floor(clock/interval)
   const delay=green+amber+.18+((e.b.i+cycle)%5)*.067
-  const duration=min(period-.29-delay,(walk.side+walk.far)/(1.46+e.b.i%4*.09))
+  const duration=min(interval-.29-delay,(walk.side+walk.far)/(1.46+e.b.i%4*.09))
   if(item.cycle!==cycle){
    if(item.departed){
     item.left=!item.left
     // Sometimes linger on the new pavement for a full cycle.
     item.rest=(cycle+e.b.i)%3===0
    }else item.rest=false
-   item.departed=false;item.cycle=cycle
+   item.departed=false;item.hit=false;item.cycle=cycle
   }
   const from=item.left?-walk.far:walk.side,to=item.left?walk.side:-walk.far
   if(!item.rest&&!item.departed&&t>=delay&&t<delay+duration){
@@ -263,24 +281,90 @@ function animateWalker(item,r,Y,now){
    // On first streaming into range a crossing may already be underway.
    // A blocked walker can retry briefly, without jumping into the road.
    const start=item.recent?elapsed:0
-   if(start<=.42&&!occupied(p,r,from,to,duration-start)){
+   if(start<=.42&&!r.ambulanza&&!occupied(p,r,from,to,duration-start)){
     item.departed=true;item.start=delay+start
    }
   }
   item.recent=true
   const u=item.departed?min(1,max(0,(t-item.start)/(delay+duration-item.start))):0
   const side=from+(to-from)*u,d=walk.along
-  const weight=min(1,u*13,(1-u)*13)
-  stride=sin((to-from)*u*4.45)*.43*weight
-  const face=side>0?-1:1,heading=item.left?1:-1
+  item.side=side;item.u=u;item.travel=(to-from)*u
+  item.prevX=item.x;item.prevZ=item.z
+  item.x=p.x-e.dz*side+e.dx*d;item.z=p.z+e.dx*side+e.dz*d
+  item.moving=u>0&&u<1&&abs(side)<e.w/2+.24
+}
+
+export function redAt(p,seconds){
+ return phase(p,seconds)>=green+amber
+}
+
+export function stepWalkers(r){
+ const {lights}=r.net,state=r.road
+ const now=trafficSeconds(r)
+ if(!lights)return
+ if(r.free&&r.tourPeople===false){state.walkers.clear();state.centre=null;return}
+ if(!state.centre||(r.x-state.centre.x)**2+(r.z-state.centre.z)**2>21**2){
+  state.centre={x:r.x,z:r.z}
+  for(const p of state.walkers.keys())if((p.x-r.x)**2+(p.z-r.z)**2>86**2)state.walkers.delete(p)
+  for(const sites of [lights.points||[],lights.zebras||[]]){
+   for(const p of sites)if(p.walk&&(p.x-r.x)**2+(p.z-r.z)**2<80**2&&!state.walkers.has(p)){
+    state.walkers.set(p,{p})
+   }
+  }
+ }
+ for(const item of state.walkers.values()){
+  if((item.p.x-r.x)**2+(item.p.z-r.z)**2>53**2){item.recent=false;item.moving=false;continue}
+  walkStep(item,r,now)
+ }
+}
+function animateWalker(item,r,Y,now){
+ const {p,person:actor,root}=item,{e,walk}=p
+ const age=r.light?.p===p?now-r.light.at:now-(r.road?.walkers.get(p)?.thanks??-Infinity)
+ let wave=age>=0&&age<2.1?min(1,age*4,(2.1-age)*3):0
+ let stride=0,turn=-.63,bend=0,flinch=0
+ if(walk){
+  let track=r.road?.walkers.get(p)
+  if(!track||track.u==null){
+   if(!r.road)walkStep(item,r,now)
+   track=r.road?{u:0,side:walk.side,travel:0}:item
+  }
+  let {side,u}=track
+  const d=walk.along,c=r.road?.chase
+  const startled=c?.person===track&&c.phase==='aid',aided=c?.person===track&&c.phase==='rescue'
+  const weight=aided||startled?0:min(1,u*13,(1-u)*13)
+  stride=sin(track.travel*4.45)*.43*weight
+  const face=side>0?-1:1,heading=track.left?1:-1
   turn=face*.63*(1-weight)+heading*1.57*weight
+  if(startled||aided){
+   // Move aside from the front wheel. The walker bends at the hip,
+   // checks a knee and only acknowledges the rider once upright.
+   const f=c.age,across=(r.z-p.z)*e.dx-(r.x-p.x)*e.dz
+   const gap=side-across
+   const clearance=max(0,.96-abs(gap))
+   side+=(gap<0?-1:1)*clearance*max(0,min(1,(2.75-hypot(r.x-track.x,r.z-track.z))*.88))
+   turn=Math.atan2(r.x-track.x,r.z-track.z)+e.dir
+   flinch=startled?max(0,1-f*2.7):0
+   bend=.76*(startled?1-flinch:max(0,min(1,(1.33-f)*1.6)))
+   wave=aided?min(1,max(0,(f-1.25)*4),(2.04-f)*4):0
+  }
   actor.position.set(side,Y(p.x-e.dz*side+e.dx*d,p.z+e.dx*side+e.dz*d)-root.position.y+.063*stride**2,-d)
  }
  const [hand,sleeve,a,b]=actor.children
  hand.rotation.z=-.04-wave*(2.36+.32*sin(now*15))
  hand.rotation.x=-stride*.76*(1-wave);sleeve.rotation.x=stride*.76
- a.rotation.x=stride;b.rotation.x=-stride
- actor.rotation.y=turn+.32*wave+.07*sin(now*2+e.b.i)
+ if(flinch){hand.rotation.z=-1.42*flinch;sleeve.rotation.z=flinch}
+ else sleeve.rotation.z=0
+ hand.rotation.x-=bend*.94
+ sleeve.rotation.x-=bend*1.32
+ const tilt=bend-.29*flinch
+ a.rotation.x=stride-tilt;b.rotation.x=-stride-tilt
+ actor.rotation.set(tilt,turn+.32*wave+.07*sin(now*2+e.b.i),0,'YXZ')
+ if(tilt){
+  actor.position.y+=.87*(1-cos(tilt))
+  const back=.87*sin(tilt)
+  actor.position.x-=sin(actor.rotation.y)*back
+  actor.position.z-=cos(actor.rotation.y)*back
+ }
 }
 
 export class Signals{
@@ -288,6 +372,7 @@ export class Signals{
   this.scene=scene
   this.Y=Y
   this.near=lights.points.map(p=>({p}))
+  this.extra=[]
  }
  build(item){
   const {p}=item,{e,x,z}=p,Y=this.Y,side=e.w*.5+.83
@@ -307,6 +392,22 @@ export class Signals{
   this.scene.add(root)
  }
  update(r){
+  let count=0
+  if(r.road&&!r.timeTrial&&(!r.free||r.tourPeople!==false))for(const item of r.road.walkers.values()){
+   const p=item.p
+   if(!p.plain||(r.x-p.x)**2+(r.z-p.z)**2>=48**2)continue
+   let view=this.extra[count]
+   if(!view){
+    const root=new T.Group(),person=walker(count+1)
+    root.add(person);this.scene.add(root)
+    this.extra.push(view={root,person})
+   }
+   count++;view.p=p;view.root.visible=true
+   view.root.position.set(p.x,this.Y(p.x,p.z),p.z)
+   view.root.rotation.y=-p.e.dir
+   animateWalker(view,r,this.Y,trafficSeconds(r))
+  }
+  for(;count<this.extra.length;count++)this.extra[count].root.visible=false
   for(const item of this.near){
    const {p}=item,d=(p.x-r.x)**2+(p.z-r.z)**2
    if(d>105**2){
@@ -324,7 +425,7 @@ export class Signals{
    const actor=item.person
    if(!actor)continue
    actor.visible=(!r.free||r.tourPeople!==false)&&d<48**2
-   if(!actor.visible){item.recent=false;continue}
+   if(!actor.visible){item.recent=false;item.moving=false;continue}
    animateWalker(item,r,this.Y,trafficSeconds(r))
   }
  }

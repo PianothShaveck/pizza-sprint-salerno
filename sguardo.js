@@ -68,15 +68,18 @@ export class Look{
   }
  }
  near(){
-  const {nearGroup:p,r,cam,Y}=this.stage,el=this.button
+  const {nearGroup,r,cam,Y,oven}=this.stage,el=this.button
+  const p=r.free&&!r.timeTrial&&r.v<1.6&&oven?.visible&&Math.hypot(oven.position.x-r.x,oven.position.z-r.z)<14?oven.position:nearGroup
+  const own=!!p&&p===oven?.position
+  this.atOven=own
   const spot=!!vicino(r)
   if(spot!==this.atSpot){
    this.atSpot=spot
    this.camera.classList.toggle('viewpoint',spot)
   }
-  el.hidden=!p||!r.free||r.tourPeople===false||!!r.boundary?.turning
+  el.hidden=!p||!r.free||(!own&&r.tourPeople===false)||!!r.boundary?.turning||!!r.road?.chase
   if(el.hidden)return
-  point.set(p.x,Y(p.x,p.z)+2.26,p.z).project(cam)
+  point.set(p.x,Y(p.x,p.z)+(own?3.15:2.26),p.z).project(cam)
   // Keep the tap target on the correct side as the rider goes past.
   const side=Math.sign((p.x-r.x)*cos(r.heading)+(p.z-r.z)*sin(r.heading))||1
   const x=point.z>1?side:point.x
@@ -85,7 +88,8 @@ export class Look{
   const top=clamp((1-point.y)*innerHeight/2-12,innerHeight*.34,innerHeight*.55)
   el.style.transform='translate('+Math.round(left-24)+'px,'+Math.round(top-24)+'px)'
   if(this.last!==p){
-   el.setAttribute('aria-label','Saluta · '+p.nome);this.last=p
+   el.innerHTML=icon(own?'slice':'chat')
+   el.setAttribute('aria-label',own?'Apri il forno':'Saluta · '+p.nome);this.last=p
   }
  }
  open(post,visite=0,config,save){

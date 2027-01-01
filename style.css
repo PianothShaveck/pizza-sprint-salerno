@@ -269,7 +269,7 @@ h1{font:1.95rem/1.15 Race;letter-spacing:-.025em;margin:0}p{margin:8px 0 12px;li
 #request[data-result=lost]{color:#e7edf3;background:#302f3de0}
 #request[data-result=lost] b{color:#ff9e7f}
 #combo b{font-weight:400}
-#kick{pointer-events:none;position:absolute;left:8%;bottom:37%;opacity:0;color:#ffed9f;font:clamp(1rem,4.7vw,1.58rem)/1 Race;filter:drop-shadow(0 3px 0 #122641);text-shadow:1px 1px 3px #122641,-1px -1px 3px #122641}
+#kick{pointer-events:none;position:absolute;left:8%;bottom:37%;opacity:0;color:#ffed9f;font:clamp(.93rem,4.1vw,1.34rem)/1 Race;filter:drop-shadow(0 3px 0 #122641);text-shadow:1px 1px 3px #122641,-1px -1px 3px #122641}
 #hud.drop #kick,#hud.meet #kick{display:none}
 #hud.drop #gas{animation:hint .68s infinite}
 @media(min-width:950px) and (pointer:fine){
@@ -780,3 +780,74 @@ h1{font:1.95rem/1.15 Race;letter-spacing:-.025em;margin:0}p{margin:8px 0 12px;li
  .mapcard .switches button{font-size:.82rem}
  #list .rack{gap:6px;padding-inline:8px;font-size:.88rem}
 }
+
+/* The boost gauge doubles as pump progress while the tyre is flat. */
+#power.flat{background:conic-gradient(#63ffdd var(--p),#eb8563 var(--p));box-shadow:none}
+#power.flat:before{background:#1b293e}
+#power.flat svg{display:none}
+#power.flat:after{content:'';position:absolute;inset:23% 24% 26%;border:4px solid #ffc689;border-bottom-width:6px;border-radius:50% 50% 28% 28%}
+#hud.incident :is(#albumMeter,#voice,[data-act=cam]){display:none}
+#hud.incident #radar{opacity:1}
+#brake.aid{outline:3px solid white;outline-offset:3px}
+#hud.pursuit:after{content:'';position:absolute;inset:0;pointer-events:none;box-shadow:inset 18px 0 28px -17px #007afa,inset -18px 0 28px -17px #ff392f}
+.custody{margin:8px auto 16px;max-width:310px;height:110px;border:6px solid #29405a;border-radius:65px 65px 8px 8px;overflow:hidden;position:relative;background:radial-gradient(circle at 65% 56%,#ffe8ae 0 13%,transparent 13.5%),linear-gradient(#705283,#ff866b 50%,#ffc587 75%,#49738d 75%,#234563)}
+.custody i,.custody:before,.custody:after{content:'';position:absolute;inset:0}
+.custody:before{background:#3e4666;clip-path:polygon(0 41%,14% 52%,17% 48%,26% 62%,32% 58%,42% 71%,60% 75%,0 75%)}
+.custody i{background:#182f4b;clip-path:polygon(0 72%,14% 72%,14% 55%,17% 45%,20% 55%,20% 68%,24% 68%,24% 63%,34% 64%,34% 74%,46% 75%,46% 78%,82% 84%,82% 71%,100% 59%,100% 100%,0 100%)}
+.custody:after{background:repeating-linear-gradient(90deg,transparent 0 13%,#0d2136 13% 15%)}
+
+/* Workshop • the spin area looks through to the existing WebGL canvas. */
+.styleEntry{display:flex;width:100%;min-height:45px;padding:0 12px;gap:12px;align-items:center;margin-bottom:10px;border-radius:14px;color:#fffbec;background:linear-gradient(100deg,#116b75,#1e4968);border:1px solid #68eced70}
+.styleEntry i{width:24px;height:24px;border:2px solid white;border-radius:50%;background:conic-gradient(#ffc233 33%,#22e2d4 33% 66%,#ff6755 66%)}
+.styleEntry svg{margin-left:auto;width:17px}
+body.styling :is(#home,#hud,#shade){display:none}
+body.styling #panel{background:linear-gradient(#071a3399,transparent 19%,transparent 70%,#071a33c9);backdrop-filter:none;padding:var(--top) var(--edge) var(--bottom)}
+#card.atelier{width:min(100%,560px);height:100%;display:flex;flex-direction:column;background:none;box-shadow:none;padding:0;border:none;border-radius:0;overflow:hidden}
+.atelier .title{margin:0 4px;flex-shrink:0}
+.atelier .title h1{text-shadow:0 2px 6px #051626}
+.atelier #body{display:flex;flex-direction:column;min-height:0;flex:1}
+#spin{flex:1;min-height:105px;display:flex;justify-content:space-between;align-items:center;touch-action:none;cursor:grab}
+#spin:active{cursor:grabbing}
+#spin .disc{--d:44px;background:#0a1f3fc7;border-color:#fff8}
+#spin svg{width:19px}
+.dyes{padding:10px 12px 8px;overflow:auto;background:linear-gradient(150deg,#1b3858f7,#0b2039);border-radius:24px;border:1px solid #b2eeff66;box-shadow:0 6px 21px #04112455}
+.dyeParts,.dyeButtons{display:flex;align-items:center;justify-content:space-between;gap:3px}
+.dyeParts button{min-width:0;min-height:44px;font:1.04rem/1 Bar;flex:1;color:#dcecff;white-space:nowrap;border-bottom:3px solid transparent}
+.dyeParts [aria-pressed=true]{color:var(--aqua);border-color:currentColor}
+#swatches{display:grid;grid-template-columns:repeat(6,1fr);justify-items:center;margin:10px 0 4px;gap:3px}
+#swatches button{width:100%;min-width:0;height:46px;display:grid;place-items:center}
+#swatches i{width:36px;aspect-ratio:1;border-radius:50%;background:var(--paint);box-shadow:inset 0 2px 4px #fffa,inset 0 -3px 4px #0005,0 3px 0 #030b18;display:grid;place-items:center}
+#swatches svg{width:19px;height:19px;color:white;filter:drop-shadow(0 1px 2px #001326)}
+#swatches [aria-pressed=true] i{outline:2px solid #fff;outline-offset:2px}
+#swatches .patch i{aspect-ratio:1.23;border-radius:5px}
+#swatches .none i{background:#365372}
+#swatches .chess i{background:repeating-conic-gradient(#101626 0 25%,#fff 25% 50%) 0 0/14px 14px}
+#swatches .tri i{background:linear-gradient(90deg,#00a375 33%,white 33% 66%,#ea3639 66%)}
+#swatches .wave i{background:linear-gradient(#164893 46%,#41e1dc 46%)}
+#swatches .sal i{background:linear-gradient(90deg,transparent 33%,#ffd268 33% 47%,transparent 47%),linear-gradient(#951532 28%,#ffd268 28% 46%,#951532 46%)}
+#swatches .fire i{background:radial-gradient(circle,#ffd651 20%,transparent 21%),linear-gradient(#183a61 75%,#ec512e 75%)}
+.dyeName{color:var(--aqua);text-align:center;font-size:.88rem;min-height:22px}
+.dyeButtons{gap:14px;margin:0 4px}
+.dyeButtons [data-default]{min-height:44px;min-width:32%}
+#card .dyeButtons .primary{padding:10px 18px;font-size:1.24rem;min-width:0}
+@media(min-aspect-ratio:6/5) and (min-width:530px){
+ #card.atelier{width:min(1060px,100%)}
+ .atelier #body{flex-direction:row;align-items:center;gap:12px}
+ #spin{height:100%}
+ .dyes{width:clamp(273px,41%,370px);max-height:100%}
+}
+@media(max-width:365px),(max-height:430px){
+ .dyes{padding:4px 7px;border-radius:16px}
+ .dyeParts button{font-size:.94rem}
+ #swatches{margin:4px 0;gap:0}
+ #swatches button{height:44px}
+ #swatches i{width:32px}
+ #card .dyeButtons .primary{margin:3px 0 7px}
+}
+
+.forgetLink{grid-column:1/-1;width:100%;min-height:44px;color:#ffb1a3;font-size:.92rem}
+.resetText{line-height:1.55}
+.resetButtons{display:flex;gap:12px}
+.resetButtons button{flex:1;min-height:48px;border-radius:16px;background:#355473;font-weight:850}
+.resetButtons [data-act=confirmReset]{background:#ab332f;color:#fff}
+#resetError:empty{display:none}

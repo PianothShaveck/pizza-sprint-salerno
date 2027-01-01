@@ -1,3 +1,4 @@
+import {serviceCounter} from './forno.js'
 import {ospite} from './ospite.js'
 import {Urgenza} from './urgenza.js'
 import {Imprevisti} from './imprevisti.js'
@@ -134,6 +135,7 @@ export class Stage{
  }
  render(dt,home,braking=false){
   let r=this.r,cam=this.cam,bike=this.bike,Y=this.Y,t=this.t+=dt;
+  if(this.oven)serviceCounter(this,r,t)
   let landscape=this.aspect>1.17;
   let f=home?1:0;this.look=this.last===null?f:mix(this.look,f,min(1,dt*5.2));
   let l=this.look,hd=r.heading;this.theta+=wrap(hd-this.theta)*(1-Math.exp(-dt*12.7));
@@ -195,6 +197,26 @@ export class Stage{
    cam.lookAt(x,Y(x,z)+6.65,z)
    cam.fov=landscape?74:88;cam.updateProjectionMatrix()
   }
+  const chase=r.road?.chase
+  if(!home&&chase?.phase==='rescue'){
+   // Cut back to the crossing while the rider stays with the pedestrian.
+   const a=chase.person,{dx,dz}=a.p.e
+   const gap=dist(a,r),side=dx*(r.z-a.z)>dz*(r.x-a.x)?1:-1
+   const retreat=min(3.35,this.city.clearance(a.x,a.z,-dz*side,dx*side,4)-.25)
+   const x=a.x-dz*side*retreat,z=a.z+dx*side*retreat
+   if(gap>2&&retreat>1.55){
+    cam.position.set(x,max(Y(x,z),Y(a.x,a.z))+1.68,z)
+    cam.lookAt(a.x,Y(a.x,a.z)+1.08,a.z)
+    cam.fov=landscape?57:67;cam.updateProjectionMatrix()
+   }
+  }
+  if(!home&&chase?.phase==='caught'&&chase.car){
+   // Cut to the front of the stopped scooter looking back at the patrol.
+   const {car}=chase,dx=r.x-car.x,dz=r.z-car.z,d=Math.hypot(dx,dz)||1
+   const x=r.x+dx/d*3,z=r.z+dz/d*3
+   cam.position.set(x,Math.max(Y(x,z),r.y)+2.8,z)
+   cam.lookAt(r.x-dx*.4,r.y+1,r.z-dz*.4)
+  }
   this.lookMode?.frame();
   const lift=this.effects.reduced?0:r.ridge||0;
   bike.position.set(r.x,r.y+lift+.026+Math.sin(t*11)*r.v*.00045,r.z);
@@ -250,11 +272,12 @@ export class Stage{
    mesh.rotation.y=Math.atan2(r.x-x,r.z-z)+this.spot.yaw;
    frameExchange(cam,r,Y,mesh.position,side,landscape,this.city)
   };
-  if(g&&!home&&r.range<80&&!r.encounter){
+  if(g&&!home&&(this.pizza.visible||r.range<80)&&!r.encounter){
    const guest=r.customer?.guest;
    const variant=guest?'guest':r.customer?.variant??0;
-   if(!this.customers[variant]){this.customers[variant]=guest?ospite():customer(variant);this.scene.add(this.customers[variant])}
-   const client=this.client=this.customers[variant];client.visible=true;
+   const role=!guest&&r.customer?.line?'cast'+variant:variant
+   if(!this.customers[role]){this.customers[role]=guest?ospite():customer(variant,role===variant);this.scene.add(this.customers[role])}
+   const client=this.client=this.customers[role];client.visible=true;
    const receive=this.pizza.visible?clamp(1-r.hold/HANDOFF,0,1):0;
    client.userData.animate(t,receive,r.bill?.quality??100,guest&&r.hold>HANDOFF&&!this.effects.reduced);
    if(this.pizza.visible){
@@ -263,7 +286,7 @@ export class Stage{
     const mark=this.secondBox.visible&&(this.spot.friend??=companion(client,this.city,Y));
     if(mark){
      const idx=(variant+7)%16
-     if(!this.customers[idx]){this.customers[idx]=customer(idx);this.scene.add(this.customers[idx])}
+     if(!this.customers[idx]){this.customers[idx]=customer(idx,true);this.scene.add(this.customers[idx])}
      const friend=this.friend=this.customers[idx]
      friend.visible=true
      friend.position.set(mark.x,mark.y,mark.z)

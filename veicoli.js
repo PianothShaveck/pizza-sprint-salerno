@@ -654,10 +654,40 @@ function hardware({b,tail},[engine,regen,tyres,shell],reserve){
   }
 }
 
-function equipment(model,colors,count,champion,parts,reserve){
+function pennant(b,id){
+  const pole=0x33394d
+  b.rod(pole,[-.21,.789,.862],[-.377,.871,.871],.018)
+  b.rod(chrom,[-.377,.871,.871],[-.405,1.595,.914],.009,.006,6)
+  b.oval(0xffcb38,-.405,1.59,.914,.017,.017,.017,null,6,4)
+  // Two bends in the cloth catch the sun at different angles. Paint
+  // both faces so the emblem survives a full orbit in the workshop.
+  const themes=[
+   null,[0x141d2e,0xfff4de],[0x00a270,0xfff5eb,0xe83939],
+   [0x114489,0x20dddb,0xffffff],[0x911439,0xffc745,0xffffff],
+   [0x11345f,0xf84a39,0xffca4e]
+  ]
+  const palette=themes[id]
+  if(!palette)return
+  let x=-.405,z=.914
+  const w=.041,h=.039
+  for(let i=0;i<6;i++){
+   const yaw=i<2?.53:i<4?-.24:.27
+   const dx=Math.cos(yaw)*w,dz=Math.sin(yaw)*w
+   for(let j=0;j<4;j++){
+    const c=id===1?(i+j)%2:id===2?i>>1:id===3?(j>1?1:j===1&&i>1&&i<5?2:0):
+     id===4?(i===2||j===1?1:0):j===3?1:(i===2||i===3)&&(j===1||j===2)?2:0
+    b.box(palette[c],x-dx/2,1.553-h*j-.009*i,z+dz/2,w+.002,h+.002,.008,e(0,yaw,-.18))
+   }
+   x-=dx;z+=dz
+  }
+}
+function equipment(model,colors,count,champion,parts,reserve,flag){
   const kit={b:batch(),tail:batch(),h:batch(),colors,champion};
   const design=[pomodoro,limone,golfo,granata,maiolica,luci][model];
+  if(colors.length>=11)kit.colors=colors.slice(8)
   design(kit);
+  kit.colors=colors
+  if(flag)pennant(kit.b,flag)
   hardware(kit,parts,reserve);
   if(count)cupPlate(kit.b,count,champion);
   if(champion)sunset(kit.b);
@@ -848,11 +878,11 @@ export function creaScooter(){
     }
     if(spans.length)meshColors.push({col,spans})
   });
-  let current=-1,enamel=[],garland=null,districts=0,champion=false;
-  group.userData.paint=(palette,model=0)=>{
+  let current=-1,flag=0,enamel=[],garland=null,districts=0,champion=false;
+  group.userData.paint=(palette,model=0,marker=0)=>{
     if(!Number.isInteger(model)||model<0||model>5)model=0;
-    if(current===model&&enamel.every((color,i)=>palette[i]===color))return;
-    current=model;enamel=palette.slice();
+    if(current===model&&flag===marker&&palette.length===enamel.length&&enamel.every((color,i)=>palette[i]===color))return;
+    current=model;flag=marker;enamel=palette.slice();
     repaint();
   };
   let parts=[0,0,0,0],reserve=0
@@ -874,7 +904,7 @@ export function creaScooter(){
       }
       col.needsUpdate=true
     }
-    const kit=equipment(model,palette,districts,champion,parts,reserve);
+    const kit=equipment(model,palette,districts,champion,parts,reserve,flag);
     if(body.geometry!==frame)body.geometry.dispose();
     if(helmetMesh.geometry!==shell)helmetMesh.geometry.dispose();
     if(steering.geometry!==column)steering.geometry.dispose();

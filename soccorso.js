@@ -77,7 +77,7 @@ const lane=r=>(r.z-r.e.a.z)*r.e.dx-(r.x-r.e.a.x)*r.e.dz
 
 function request(r){
  r.prossimoSoccorso=r.odometer+13
- if(!eligible(r)||r.duo?.alt||r.line?.next||r.wrong||r.light||r.hint||r.cool||r.boost||
+ if(!eligible(r)||r.road?.chase||r.duo?.alt||r.line?.next||r.wrong||r.light||r.hint||r.cool||r.boost||
     r.e.w<6.4||r.v<7||r.v>25||r.range<130||r.left<130||
     cos(r.heading-r.e.dir)<.98||abs(r.steer)>.2)return
  const offer=r.sideOrder

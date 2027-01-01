@@ -253,7 +253,17 @@ function arm(side,top,accent,skin,rider=false){
   hand.rotation.set(-release*.22,side*release*.31,-side*release*.41);
   pose()
  };
- else root.userData.receive=(chest,parcel,t,greet,wave)=>{
+ else root.userData.receive=(chest,parcel,t,greet,wave,speaking)=>{
+  // Dialogue uses the same articulated shoulders and elbows as delivery.
+  // Rest the listener's hands. Only the speaker gestures, on alternate beats.
+  if(speaking!=null){
+   const beat=speaking?Math.max(0,side*wave):0
+   shoulder.set(side*.205,.45,0).applyQuaternion(chest.quaternion).add(chest.position)
+   wrist.set(side*(.266+beat*.104),.813+.34*beat,.1+.205*beat)
+   hand.rotation.set(.18+beat*.43,0,side*(.56-.92*beat),'ZXY')
+   pose(0)
+   return
+  }
   const waves=greet===0&&side>0||greet===1&&side<0;
   const ready=ease(t/.27),close=ease((t-.22)/.225);
   const high=waves?1.562+.038*wave:greet===2?1.2+.034*wave:greet===3?1.103:.909;
@@ -379,8 +389,19 @@ function eveningHair(face,id,hair,accent){
  }
 }
 
-export function customer(variant){
- const [skin,hair,top,accent,jeans]=[
+// Six city regulars used to share the exact face and clothes of the
+// family. Keep the cast recognisable from the film to their doorstep.
+const neighbours={
+ 0:[0xbb7552,0x231e21,0x0b6466,0xf5c85a,0x39314e],
+ 2:[0xf6bf92,0xffeee0,0x802337,0xeac690,0x3e3647],
+ 4:[0xe2a276,0x913320,0x578434,0xffecab,0x2a3642],
+ 5:[0x945139,0x271e26,0x1d7d94,0x81f1d8,0x322449],
+ 9:[0xf7b484,0xa35321,0xc5404d,0xfee1c2,0x534273],
+ 14:[0xc9855c,0x4b2b26,0xe9a138,0x344961,0x2e4149]
+}
+export function customer(variant,ordinary=false){
+ const local=ordinary&&neighbours[variant]
+ const [skin,hair,top,accent,jeans]=local||[
   [0xe8a274,0x542a22,0x854633,0xffe6be,0x24364e],
   [0xc6825d,0x3c2525,0xc43259,0xffda73,0x1b4051],
   [0xe9ad80,0xcac0b2,0x315580,0xd86044,0x6a483d],
@@ -403,8 +424,8 @@ export function customer(variant){
  ][variant];
  const group=new T.Group(),chest=new T.Group(),legs=new Part(),body=new Part(),face=new Part(),arms=[];
  const evening=variant>=16,woman=evening?variant===16:variant%2===1,old=variant===2||variant===14;
- const glasses=old||[4,5,11,13,18].includes(variant);
- const curls=[4,6,7,9,10,12,15].includes(variant);
+ const glasses=local?variant===9:old||[4,5,11,13,18].includes(variant);
+ const curls=local?[0,5].includes(variant):[4,6,7,9,10,12,15].includes(variant);
  for(const s of [-1,1]){
   let x=.116*s,z=s*.055;
   legs.box(x,.01,z+.045,.139,.043,.26,0x354352);
@@ -428,7 +449,13 @@ export function customer(variant){
  face.oval(0,.131,.013,.126,.159,.129,skin,10);
  face.oval(0,.212,-.018,.142,.118,.145,hair,10);
  if(evening)eveningHair(face,variant,hair,accent);
- else if(curls){
+ else if(local&&old){
+  for(const s of [-1,1])face.oval(s*.046,.081,.134,.05,.016,.013,hair);
+  if(variant===14){
+   face.oval(0,.248,-.01,.161,.102,.164,accent,10)
+   face.oval(0,.213,.108,.155,.018,.116,top,10)
+  }else for(let i=0;i<4;i++)face.oval(-.093+i*.05,.248,.055,.055,.071,.061,hair)
+ }else if(curls){
   for(let i=0;i<11;i++){
    const a=i*PI/5.5;
    face.oval(.108*sin(a),.238+.028*sin(3*a),.094*cos(a)-.01,.058,.075,.061,hair)
@@ -437,7 +464,7 @@ export function customer(variant){
   if(!woman&&variant!==4)face.oval(0,.034,.052,.11,.08,.08,hair);
  }else if(woman){
   face.oval(0,.069,-.088,.154,.229,.101,hair);
-  if(variant===1)face.oval(.039,.32,-.051,.1,.095,.089,hair)
+  if(variant===1||local)face.oval(.039,.32,-.051,.1,.095,.089,hair)
  }else if(!old){
   face.loft(0,0,-.018,[[.207,.15,.152],[.269,.142,.144],[.324,.104,.105],[.349,0,0]],top,10);
   face.oval(0,.219,.124,.148,.016,.101,accent,10)
@@ -445,7 +472,7 @@ export function customer(variant){
   face.oval(0,.04,.067,.1,.093,.077,hair);
  }
  if(glasses)face.box(0,.143,.148,.046,.01,.009,ink);
- if(variant===8||variant===12){
+ if(variant===8||variant===12||local&&variant===4){
   for(let k=-2;k<=2;k++)body.box(0,1.04+k*.057,.149,.38,.018,.012,accent);
  }
  if(variant===3||variant===13)for(let k=-3;k<=3;k++)body.oval(k*.034,1.263+.007*k*k,.151,.015,.015,.014,ivory);
@@ -482,7 +509,7 @@ export function customer(variant){
  }));
  shadow.rotation.x=-PI/2;shadow.position.y=.018;
  group.add(shadow,legs.mesh(),chest,...arms);
- group.userData.animate=(t,receive,quality)=>{
+ group.userData.animate=(t,receive,quality,speaking)=>{
   const parcel=transfer(receive),{reach,tuck}=parcel;
   const wave=sin(t*(old||variant===18?4.8:6.4)+variant),happy=quality>=75;
   const greet=variant===17?3:variant%4,thanks=ease((receive-.51)/.46);
@@ -501,10 +528,15 @@ export function customer(variant){
   head.rotation.x=.028*sin(t*2.7)*(1-reach)+.17*glance+(happy?.23*nod-.075*reach:.199*reach);
   head.rotation.y=.1*sin(t*2.8)*(1-reach)+(happy?.079*tuck:.178*sin(thanks*PI*2));
   head.rotation.z=(greet%2?-1:1)*(happy?.104*nod:.14*reach);
+  if(local&&happy){
+   if(variant===0||variant===14)chest.rotation.x+=.105*nod
+   if(variant===4||variant===5)head.rotation.x+=.135*sin(thanks*PI*4)*nod
+   if(variant===2||variant===9)head.rotation.z-=.18*nod
+  }
   if(variant===16)head.rotation.z-=.12*(1-reach);
   if(variant===17)head.rotation.x+=.075*(1-reach);
   if(variant===18)head.rotation.y-=.14*(1-reach);
-  for(const a of arms)a.userData.receive(chest,parcel,receive,greet,wave)
+  for(const a of arms)a.userData.receive(chest,parcel,receive,greet,speaking==null?wave:sin(t*3.1+variant),speaking)
  };
  return group
 }
