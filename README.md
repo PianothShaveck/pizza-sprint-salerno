@@ -1,6 +1,6 @@
 # Pizza Sprint · Salerno
 
-[**Gioca nel browser**](https://PianothShaveck.github.io/pizza-sprint-salerno/) · [Storia, conseguenze e verifiche](docs/le-sei-e-dieci.md) · [Resoconto del 1 gennaio](docs/sessione-salerno.md) · [Collaudi e verifiche](docs/collaudi.md) · [Giro libero, turni e Coppa](GUIDA-3.2.md) · [Verifiche e limiti della 3.2](SESSIONE-3.2.md) · [Confronto in cieco](CONFRONTO.md) · [Revisioni precedenti](REVISIONI.md)
+[**Gioca nel browser**](https://PianothShaveck.github.io/pizza-sprint-salerno/) · [Storia, conseguenze e verifiche](docs/le-sei-e-dieci.md) · [Prossima sessione · riscontri di Sonnet](docs/prossima-sessione.md) · [Resoconto del 1 gennaio](docs/sessione-salerno.md) · [Collaudi e verifiche](docs/collaudi.md) · [Giro libero, turni e Coppa](GUIDA-3.2.md) · [Verifiche e limiti della 3.2](SESSIONE-3.2.md) · [Confronto in cieco](CONFRONTO.md) · [Revisioni precedenti](REVISIONI.md)
 
 Tre pizze per turno su 419,6 km di strade di Salerno. Puoi cambiare strada, mettere una tappa sulla mappa, spegnere il GPS o partire senza ordini. La partita e i progressi restano sul dispositivo.
 
@@ -17,7 +17,7 @@ Tocca **Storia**. Tornato a Salerno dopo due anni, trovi tuo padre che sta chiud
 
 ## Mentre guidi
 
-- **Sosta** · Prima di andare a piedi controlla il rischio di trovare la gomma sgonfia. Il posto blu, il pagamento e la segnalazione alla pattuglia evitano il rischio. Anche più buche prese ad alta velocità possono sgonfiare una ruota. Fermati e tieni premuto il freno per 2,5 secondi per ripararla.
+- **Sosta** · Prima di andare a piedi controlla il rischio di trovare la gomma sgonfia. Il posto blu, il pagamento e la segnalazione alla pattuglia evitano il rischio. Anche più buche prese ad alta velocità possono sgonfiare una ruota. Fermati e tieni premuto il freno per 2,5 secondi per ripararla. Il tempo di riparazione conta anche prima di ripartire.
 - **Semafori** · Passare col rosso spezza la serie. Se ti vedono perdi la carica del turbo e puoi pagare una multa fino a 2,50 €.
 - **Strisce** · Rallenta e dai la precedenza. Se urti qualcuno, frena e resta fermo per prestare soccorso. Se scappi perdi i bonus che hai nel baule e parte l’inseguimento. Se ti fermano perdi il turno e fino a 5 €. In giro libero il saldo è protetto.
 - **Extra** · Dopo il tutorial, qualche bivio offre una seconda strada in oro. I secondi indicano il tempo in più stimato. Svolta e passa sulla busta per ricaricare il turbo. A Casa Manzo puoi trovare un ritiro lungo la strada, rallenta a 25 km/h o meno sulla busta. Completa il turno per incassare i 2 o 3 € di premio.

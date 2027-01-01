@@ -13,7 +13,7 @@ Il forno costa 620 €. Ogni obiettivo conquistato per la prima volta vale 5 €
 ## Strada e officina
 
 - Andare a piedi senza pagare il parcheggiatore comporta un rischio di gomma sgonfia del 25%, ridotto di cinque punti per livello di pneumatici. L’interfaccia indica il rischio prima della scelta. Segnalare l’abusivo alla pattuglia libera la sosta nel successivo turno idoneo della zona.
-- Due buche a velocità di almeno 54 km/h a distanza ravvicinata possono sgonfiare una ruota. Con pneumatici di livello due o tre servono tre colpi. La gomma sgonfia resta legata allo scooter. Per gonfiarla basta fermarsi e tenere premuto il freno per 2,5 secondi.
+- Due buche a velocità di almeno 54 km/h a distanza ravvicinata possono sgonfiare una ruota. Con pneumatici di livello due o tre servono tre colpi. La gomma sgonfia resta legata allo scooter. Per gonfiarla basta fermarsi e tenere premuto il freno per 2,5 secondi. Anche da fermi il cronometro scala il tempo effettivo della riparazione.
 - Il rosso interrompe la serie e può costare 2,50 €. La probabilità sale dal 35% al 70% e poi al 100% nel turno. Con pattuglia attiva è del 100%. Il gioco concede un margine al cambio di luce.
 - Dopo un investimento il giocatore può frenare e fermarsi per soccorrere il pedone. La fuga avvia un inseguimento sul percorso seguito. La cattura interrompe il turno e costa fino a 5 €. In giro libero il denaro resta intatto e si può ripartire da Fuorni.
 - La personalizzazione salva i colori e la bandiera per ciascun modello. Si sbloccano altre bandiere dopo il terzo, il settimo e il decimo capitolo.
@@ -28,14 +28,14 @@ La simulazione ripetibile si avvia con `node tools/campagna.mjs`. Quattro profil
 
 | Mezzo e sosta | Turni | Minuti di guida | Km | Obiettivi | Saldo prima della firma | Prezzo |
 |---|---:|---:|---:|---:|---:|---:|
-| Serie, paga | 46 | 65,6 | 57,1 | 25 | 732,74 € | 495 € |
-| Potenziato, paga | 39 | 52,7 | 47,1 | 22 | 539,49 € | 510 € |
-| Serie, a piedi se possibile | 42 | 61,9 | 51,9 | 24 | 698,21 € | 500 € |
-| Potenziato, a piedi se possibile | 43 | 59,6 | 50,7 | 18 | 594,11 € | 530 € |
+| Serie, paga | 45 | 64,2 | 55,9 | 26 | 740,49 € | 490 € |
+| Potenziato, paga | 41 | 55,1 | 49,4 | 21 | 552,29 € | 515 € |
+| Serie, a piedi se possibile | 41 | 60,2 | 50,3 | 26 | 721,88 € | 490 € |
+| Potenziato, a piedi se possibile | 44 | 61,4 | 52,2 | 18 | 627,35 € | 530 € |
 
-Sono tempi di simulazione senza filmati, preparazione e menu. Cambiano anche gli ordini e le sequenze di traffico. I dati non isolano l’effetto di un singolo acquisto e non misurano il divertimento o la durata per un giocatore reale.
+Il pilota di serie che privilegia la camminata ha ripetuto un turno dopo aver esaurito il tempo. I 41 tentativi includono questa ripetizione. Sono tempi di simulazione senza filmati, preparazione e menu. Cambiano anche gli ordini e le sequenze di traffico. I dati non isolano l’effetto di un singolo acquisto e non misurano il divertimento o la durata per un giocatore reale.
 
-Quattro turni completi in Chrome desktop headless con WebGL, viewport 390 × 760 e scala pixel 1, hanno prodotto 41.658 intervalli di rendering in guida. Il 95° percentile dei quattro turni varia tra 7,6 e 7,7 ms, il 99° tra 7,9 e 8,2 ms. Sono esclusi i dialoghi e le soste di consegna. L’avvio, il prologo e l’accesso alla guida sono stati provati anche disattivando WebGL. Manca una prova termica e di precisione dei comandi su telefono fisico.
+Nella prima versione sottoposta a revisione, quattro turni completi in Chrome desktop headless con WebGL, viewport 390 × 760 e scala pixel 1, hanno prodotto 41.658 intervalli di rendering in guida. Il 95° percentile dei quattro turni varia tra 7,6 e 7,7 ms, il 99° tra 7,9 e 8,2 ms. Sono esclusi i dialoghi e le soste di consegna. L’avvio, il prologo e l’accesso alla guida sono stati provati anche disattivando WebGL. Manca una prova termica e di precisione dei comandi su telefono fisico.
 
 ## Revisione del gioco
 
@@ -63,8 +63,21 @@ Per Sonnet mancavano prove appaiate per stimare quanto premia l’abilità. Manc
 
 ### Controllo dell’effetto della guida
 
-Dopo la prima revisione, `node test/confronto-guida.mjs` ha ripetuto 70 itinerari con cinque strategie a parità di seme e dotazione. A uguale velocità obiettivo, la guida base ha prodotto in media 15,54 € e 2,86 urti, quella con correzioni preventive 19,05 € e 1,81 urti. Tutti i 350 turni sono terminati con tre consegne. È un confronto tra piloti automatici. Per valutare la difficoltà del tempo limite servono anche tentativi di principianti.
+Dopo la prima revisione, `node test/confronto-guida.mjs` ha ripetuto 70 itinerari con cinque strategie a parità di seme e dotazione. A uguale velocità obiettivo, la guida base ha prodotto in media 15,51 € e 2,67 urti, quella con correzioni preventive 19,50 € e 1,63 urti. Tutti i 350 turni sono terminati con tre consegne. È un confronto tra piloti automatici. Per valutare la difficoltà del tempo limite servono anche tentativi di principianti.
 
 ### Questioni aperte
 
 Verificare su telefono la leggibilità dei preavvisi in velocità, le sovrapposizioni in orizzontale e la stabilità durante sessioni lunghe. Restano tratti poco caratterizzati in periferia, ostacoli che coprono la visuale nei vicoli e una certa ripetitività della consegna. Per distinguere l’effetto della storia dall’effetto novità occorre osservare il ritorno spontaneo dei giocatori in giorni diversi.
+
+### Secondo esame
+
+Una nuova valutazione indipendente di Neon sulle correzioni intermedie ha assegnato 7 al design, 6 alla varietà, 6 alla direzione artistica, 5,5 alla navigazione e 6 all’identità geografica. Gli altri cinque parametri restano senza voto. Le immagini campionate e la disponibilità delle prove differiscono, quindi mezzo punto di scarto non dimostra un cambiamento per il giocatore.
+
+La revisione puntuale di Neon ha portato a questi interventi.
+
+- L’obiettivo della storia compare alla partenza anche durante il tutorial. Gli avvisi di pericolo e le scelte interattive mantengono la precedenza durante la corsa.
+- Il pulsante di conferma dell’impasto si abilita dopo due settori riusciti, quando è possibile ottenere un bonus. Resta disponibile **Parti subito**.
+- A gomma sgonfia si illumina il freno. In Chrome, la riparazione da fermo ha portato il tempo disponibile da 76 a 73,5 secondi. Poi è tornato attivo il suggerimento sul gas.
+- Il controllo della posizione degli ostacoli riserva sei metri intorno ai 935 attraversamenti privi di semaforo, inclusi quelli senza pedoni animati.
+
+La [lista per la prossima sessione](prossima-sessione.md) parte dalle osservazioni di Sonnet. Restano da verificare anche la posizione delle soste in aree poco edificate, la transizione fra giro libero e banco del forno e l’equilibrio dei due itinerari del sesto capitolo.
