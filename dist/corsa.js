@@ -1124,7 +1124,9 @@ export class Ride{
     if(cash(q.kind)||q.kind==='buca'||q.kind==='dosso')continue;
     let dx=q.x-c.x,dz=q.z-c.z,gap=dx*e.dx+dz*e.dz;
     if(gap< -5||gap>25||gap>=blocked)continue;
-    let offset=dz*e.dx-dx*e.dz+c.lane;
+    // Use the road axis. The car starts yawing before a bend, so
+    // subtracting its lane from its pose can flip the passing side.
+    const offset=(q.z-e.a.z)*e.dx-(q.x-e.a.x)*e.dz;
     if(abs(offset)>=e.w/2)continue;
     if(e.rev&&gap>9&&this.yieldAtBlock(c,q,gap)){
      speed=min(speed,max(0,(gap-11-length)*1.35));continue
@@ -1162,7 +1164,10 @@ export class Ride{
     // A rider already behind the rear bumper leaves the lane clear.
     // Waiting for that rider to pass would pin both vehicles in the middle.
     const closing=same&&!c.follow?clamp((this.v-speed)*.65,0,9):0;
-    if((c.wait-=dt)>0||gap> -l-closing&&gap<l+1.6&&side*direction>0&&abs(side)<abs(switchSide)+w){
+    // After rear contact the scooter may still be inside the safety
+    // margin. It cannot clear a merge if its speed is capped by us.
+    const trailing=same&&c.follow&&gap< -length&&abs(side)<w;
+    if((c.wait-=dt)>0||!trailing&&gap> -l-closing&&gap<l+1.6&&side*direction>0&&abs(side)<abs(switchSide)+w){
      target=c.lane;
      if(blocked>0)speed=min(speed,max(0,(blocked-length-3.1)*1.35))
     }

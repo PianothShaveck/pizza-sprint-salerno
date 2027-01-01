@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import {Ride,streets,field,rng,dist,wrap} from '../dist/corsa.js'
-import {load} from './driver.mjs'
+import {load,Driver} from './driver.mjs'
+import {itinerary,service} from '../dist/itinerari.js'
+import {roadField} from '../dist/pendenza.js'
 
 const net=streets(load('salerno')),ground=field(load('relief')),r=new Ride(net,ground)
 const road=(a,b)=>net.nodes[a].out.find(e=>e.b.i===b)
@@ -107,6 +109,30 @@ for(const hz of [30,60,90,120,144]){
       assert(!r.crashes&&r.passes===1,'Il sorpasso pulito dopo la coda vale una volta')
     }
   }
+}
+// Two real approaches where the leading car used to wait for the scooter
+// behind it to pass, or alternate its indicator at the same construction site.
+const terrain=roadField(ground,net)
+for(const [zone,index,street] of [[0,2,'Via Indipendenza'],[6,32,'Via Belvedere']]){
+  const original=Math.random,seed=2719+index*11+zone*107
+  try{
+    Math.random=rng(seed)
+    const driver=new Driver(13),ride=new Ride(net,terrain),kind=service(zone,index)
+    Object.assign(ride,{intro:false,roundIndex:index,random:rng(seed),wet:index%4===2,
+      tableOrder:kind==='table',offerDouble:kind==='double',patrolShift:index%3===1})
+    ride.reset(zone,false,null,itinerary(net,zone,index,true))
+    let waited=0,reached=false
+    for(let i=0;i<5400&&!ride.finished;i++){
+      if(ride.encounter)ride.resolveParking(true)
+      const input=driver.input(ride)
+      ride.step(1/30,input)
+      if(ride.e.r[0]!==street||!ride.events.some(q=>q.kind==='lavori'&&dist(ride,q)<15))continue
+      reached=true
+      waited=input.gas&&!input.brake&&ride.v<.25?waited+1:0
+      assert(waited<30,street+' · coda bloccata al cantiere')
+    }
+    assert(reached,street+' · cantiere non incontrato')
+  }finally{Math.random=original}
 }
 console.log('Ripartenze ai bordi e in coda, sensi unici, sterzo con GPS contrario e pendenze a 5 frequenze OK')
 
