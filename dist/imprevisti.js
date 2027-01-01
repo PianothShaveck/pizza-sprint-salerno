@@ -395,7 +395,20 @@ function gate(){
  b.box(0,.05,1.061,.093,.466,.053,red);
  return b.mesh()
 }
-const build={slice,portiera:mercato,buca:hole,lavori:barricade,incidente:wreck,bonus:()=>token(true),turbo:()=>token(false)}
+// A folded takeaway bag on a dark medallion. The matching yellow
+// stroke on the radar ends at this pickup, never at the customer.
+function extra(){
+ const b=new Batch()
+ arc(b,0,0,0,0,.81,ink,24)
+ arc(b,0,0,.008,.676,.773,0xffcf39,24)
+ arc(b,0,.215,.013,.187,.241,white,16,0,PI)
+ b.quad([-.32,.231,.018],[.32,.231,.018],[.404,-.406,.018],[-.404,-.406,.018],0xffcb37)
+ b.tri([-.404,-.406,.021],[-.32,.23,.021],[-.248,-.406,.021],0xe28420)
+ b.quad([-.26,-.026,.028],[.26,-.026,.028],[.26,-.136,.028],[-.26,-.136,.028],ink)
+ b.quad([-.057,.137,.029],[.057,.137,.029],[.057,-.289,.029],[-.057,-.289,.029],ink)
+ return b.mesh(flat)
+}
+const build={extra,slice,portiera:mercato,buca:hole,lavori:barricade,incidente:wreck,bonus:()=>token(true),turbo:()=>token(false)}
 export class Imprevisti {
   constructor(scene,Y,cpu=false) {
     this.Y=Y;this.limit=cpu?90:137;this.detail=cpu?37:56
@@ -411,13 +424,13 @@ export class Imprevisti {
     return new T.Mesh(source.geometry,source.material)
   }
   create(kind) {
-    const group=new T.Group(),pickup=kind==='bonus'||kind==='turbo'||kind==='slice'
+    const group=new T.Group(),pickup=kind==='extra'||kind==='bonus'||kind==='turbo'||kind==='slice'
     group.name=kind
     const add=(name,make,parent=group)=>{
       const m=this.mesh(name,make);parent.add(m);return m
     }
     const model=add(kind,build[kind])
-    const far=kind==='portiera'||kind==='slice'?model:add('far-'+kind,()=>distant(kind))
+    const far=kind==='extra'||kind==='portiera'||kind==='slice'?model:add('far-'+kind,()=>distant(kind))
     const o={kind,group,pickup,model,far}
     if(kind==='portiera'){
       o.gate=add('portellone',gate);o.gate.position.set(.709,.806,.279)
@@ -456,15 +469,17 @@ export class Imprevisti {
     const frame=++this.frame
     const cameraX=-sin(r.heading)*3.5,cameraZ=cos(r.heading)*3.5
     const marks=items===r.events?r.line?.marks:null
-    for(let i=0;i<items.length+(marks?.length||0);i++) {
-      const item=i<items.length?items[i]:marks[i-items.length]
+    const extra=items===r.events&&!r.hold?r.sideOrder?.mark:null
+    const base=items.length+(marks?.length||0)
+    for(let i=0;i<base+(extra?1:0);i++) {
+      const item=i===base?extra:i<items.length?items[i]:marks[i-items.length]
       const {id,x,z,kind,hit}=item
       const dx=r.x-x,dz=r.z-z,d2=dx*dx+dz*dz
       if(d2>this.limit*this.limit||!Object.hasOwn(build,kind))continue
       let o=this.active.get(id)
       if(o&&o.kind!==kind){this.retire(id,o);o=null}
       if(!o) {
-        if(hit&&(kind==='turbo'||kind==='bonus'||kind==='slice'))continue
+        if(hit&&(kind==='extra'||kind==='turbo'||kind==='bonus'||kind==='slice'))continue
         o=this.reserve.get(kind)?.pop()||this.create(kind)
         this.root.add(o.group);this.active.set(id,o)
         this.place(o,item)
@@ -496,7 +511,7 @@ export class Imprevisti {
         // Moving traffic can cover a slice after the line was laid.
         // Don't lure the rider into its bumper. Keep the token in place
         // for riders who slow down and let the car clear.
-        if(kind==='slice'&&!hit&&r.cars.some(c=>{
+        if((kind==='extra'||kind==='slice')&&!hit&&r.cars.some(c=>{
           const u=x-c.x,v=z-c.z
           return Math.abs(u*c.e.dx+v*c.e.dz)<c.length+1.6&&Math.abs(v*c.e.dx-u*c.e.dz)<c.width+.54
         })){o.model.visible=o.shadow.visible=false;continue}

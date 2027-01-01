@@ -109,6 +109,23 @@ export function drawMap(canvas,d,r,opt={}){
  const dot=(p,radius,col)=>{
   ctx.beginPath();ctx.arc(p.x,p.z,radius*m,0,7);ctx.lineWidth=3*m;ctx.strokeStyle='#11233b';ctx.stroke();ctx.fillStyle=col;ctx.fill()
  }
+ if(!atlas&&r.sideOrder&&!r.sideOrder.mark.hit&&!r.hold){
+  const {fork,mark,edges}=r.sideOrder
+  ctx.save()
+  if(opt.gps!==false&&!r.waypoint){
+   ctx.beginPath();ctx.moveTo(fork.x,fork.z)
+   for(const e of edges){
+    if(e===mark.e){ctx.lineTo(mark.x,mark.z);break}
+    ctx.lineTo(e.b.x,e.b.z)
+   }
+   ctx.lineWidth=7*m;ctx.strokeStyle='#ffcb37';ctx.stroke()
+  }
+  dot(mark,mini?17:18,'#ffcb37')
+  ctx.translate(mark.x,mark.z);ctx.rotate(-angle);ctx.scale(m,m)
+  ctx.textAlign='center';ctx.textBaseline='middle'
+  ctx.font=(mini?27:29)+'px Bar';ctx.fillStyle='#102842';ctx.fillText('€',0,1)
+  ctx.restore()
+ }
  if(!atlas){
   for(let q of r.events)if(!q.hit&&q.kind!=='bonus'&&q.kind!=='turbo')dot(q,mini?4.6:5,'#ff8154');
   if(!mini)for(let c of r.cars)dot(c,4.2,'#eff3fc');

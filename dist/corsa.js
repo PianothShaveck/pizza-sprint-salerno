@@ -1,3 +1,4 @@
+import {sideOrder,collectSideOrder} from './bivi.js'
 import {nightClient,nightJob} from './notte.js';
 import {resetSoccorso,soccorso} from './soccorso.js';
 import {roadLimits,guideBack} from './rientro.js';
@@ -151,6 +152,7 @@ export class Ride{
  }
  reset(id,free=false,origin=null,order=null,bundle=null){
   this.lastPass=null;this.lastSteer=-Infinity;
+  this.offered=false;this.sideOrder=null;
   this.clean=0;this.reserveUsed=false;this.pending=this.payout=this.stopsClose=this.maxiSafe=this.stopsHot=0;
   this.bundle=!free&&bundle?{...bundle,hot:0,grades:[]}:null;
   Object.assign(this,{finished:false,maxi:null,zone:id,free,done:0,money:0,pts:0,odometer:0,seconds:0,signalWait:0,move:false,cool:0,stun:0,park:0,hold:0,roll:0,v:0,steer:0,lean:0,cars:[],crashes:0,fares:0,tips:0,fees:0,encounter:null,bill:null,bonus:0,bag:0,chain:0,passes:0,charge:1,boost:0,events:[],cell:null,prevWorld:null,waypoint:null,trail:[],hint:null,expired:0,minorHits:0,drift:0});
@@ -229,6 +231,8 @@ export class Ride{
   if(this.cup)this.job=null;
   if(this.job)this.assigned.push(this.job.kind);
   this.bay=parkingBay(this);
+  this.sideOrder=sideOrder(this,forwardLink);
+  if(this.sideOrder)this.offered=true;
   // Pin both kerbside bays to the physical streets before any change
   // of target. Selecting another address must not move either bay.
   if(this.duo?.alt){
@@ -683,6 +687,7 @@ export class Ride{
    const gap=car?14:kind==='incidente'?42:20;
    if(this.goal&&dist(p,this.goal)<gap||this.duo?.alt&&dist(p,this.duo.alt)<gap)return;
    if(!start&&!car&&!cash(kind)&&this.net.lights?.reserved(p))return;
+   if(!first&&!car&&this.sideOrder&&!this.sideOrder.mark.hit&&dist(p,this.sideOrder.mark)<10)return;
    // Allow time to change lanes between successive hazards, especially
    // around the bends of Casa Manzo. Pickups can sit closer to the action.
    if(this.events.some(q=>dist(p,q)<(car?10:cash(kind)||cash(q.kind)?21:profile.step))||
@@ -1153,6 +1158,7 @@ export class Ride{
   if(this.blockedCredits){this.chain=this.chainTime=0;this.corner=null}
   if(this.move){this.traffic(dt,brake);rideLine(this);soccorso(this,dt,brake)}
   if(this.time<=0){this.finished=true;this.emit('timeout');return}
+  if(this.move&&this.sideOrder)collectSideOrder(this);
   const j=this.job;
   if(j?.kind==='turbo'&&j.progress<j.target){
    j.progress=this.boost>0?j.progress+this.odometer-j.last:0;

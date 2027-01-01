@@ -1,3 +1,4 @@
+import {offerAhead} from './bivi.js'
 import {PhysicsClock} from './passo.js'
 import {tests,projects,canFit,fit,record,reserve} from './collaudi.js'
 import {projectList,previewTest,testReport} from './reparto.js'
@@ -362,6 +363,10 @@ function signal(k,value){
  if(k==='collect'){
   const {kind,amount,chain}=value;
   if(!free&&!stock()&&(kind==='pass'||kind==='curve'||kind==='dodge'))save();
+  if(kind==='extra'){
+   stage.effects.burst('bonus');audio.fx('bonus',4)
+   reward(value.label+' ⚡',amount);return
+  }
   if(kind==='soccorso'){audio.fx('bonus');reward('Via libera!',amount);return}
   if(kind==='slice'){
    stage.effects.burst('bonus');
@@ -1151,9 +1156,14 @@ function orderHud(r,focus){
   orderShown=r.job;orderResult=objective?.state;resultSince=r.seconds
  }
  const resolved=orderResult==='won'||orderResult==='lost';
- request.hidden=!objective||(focus&&!r.duo?.alt)||!!r.hold||!!r.encounter||
-  (resolved&&!r.duo?.alt&&r.seconds-resultSince>2.2);
- if(!request.hidden){
+ const offer=!focus&&r.sideOrder&&config.guide&&offerAhead(r);
+ request.hidden=!offer&&(!objective||(focus&&!r.duo?.alt)||!!r.hold||!!r.encounter||
+  (resolved&&!r.duo?.alt&&r.seconds-resultSince>2.2));
+ if(offer){
+  request.classList.remove('choose');request.disabled=true;
+  if(request.dataset.result!=='extra')request.dataset.result='extra';
+  setText(objectiveName,offer);setText(rewardValue,'+'+r.sideOrder.price/100+' €')
+ }else if(!request.hidden){
   const {state,text}=objective;
   const choose=r.canSwap();
   request.classList.toggle('choose',choose);

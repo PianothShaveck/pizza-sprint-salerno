@@ -256,6 +256,8 @@ h1{font:1.95rem/1.15 Race;letter-spacing:-.025em;margin:0}p{margin:8px 0 12px;li
 #request,#combo{position:absolute;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:13px;border:1px solid #fff5;background:#0b213ef2;box-shadow:0 3px 4px #0e233640;pointer-events:none}
 #request{top:calc(var(--top) + 120px);left:54%;transform:translateX(-50%);padding:4px 10px;white-space:nowrap;font:.98rem/1.1 Bar}
 #request b{color:#ffdd62;font-weight:400}
+#request[data-result=extra]:disabled{background:#ffcf39;color:#102842;border-color:#fff1b3}
+#request[data-result=extra] b{color:inherit;border-left:1px solid #10284266;padding-left:6px}
 #request[data-result=won]{background:#07584f}
 #request[data-result=won] b{color:#5dffe3}
 #request[data-result=lost]{color:#e7edf3;background:#302f3de0}

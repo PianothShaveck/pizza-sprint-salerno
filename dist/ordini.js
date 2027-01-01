@@ -174,7 +174,7 @@ export function receipt(r,fee=0,delay=0){
  // Below 50%, the fare drops linearly to zero at 20%. The parking
  // attendant can never collect more than the rider made at this door.
  const fare=Math.round((200+r.initial*.11)*Math.max(0,Math.min(1,(grade-20)/30)))
- const bonus=r.bag
+ const bonus=r.bag+(r.sideOrder?.mark.hit?r.sideOrder.price:0)
  fee=Math.min(fee,fare+tip+bonus)
  const net=fare+tip+bonus-fee
  // The rider keeps the net base fare even after a timeout. Settle
