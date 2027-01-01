@@ -87,7 +87,13 @@ export function newOrder(r){
  if(r.free)return {job:null,customer:null};
  const shop=r.zone>=districts.length;
  const district=shop?r.trafficZone:r.zone,round=r.roundIndex||0;
- const id=((shop?r.stops[0].i:district)*3+r.done+round*5)%names.length;
+ // An address can draw a different neighbour on the next visit. Keep
+ // previews deterministic and never consume traffic or incident randomness.
+ const door=r.goal?.i||0
+ let id=((shop?r.stops[0].i:district)*3+r.done+round*5+door)%names.length
+ for(let n=0;n<names.length&&r.recentCustomers?.includes(id);n++){
+  id=(id+5)%names.length
+ }
  const customer={name:names[id],variant:id,order:'Margherita'};
  if(r.intro!==false&&r.zone===0&&!r.done)return {job:null,customer};
  const index=(r.done+(shop?r.stops[0].i:0)+Math.floor(round/2))%3;

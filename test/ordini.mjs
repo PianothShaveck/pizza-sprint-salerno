@@ -250,3 +250,23 @@ for(const [boxes,done,now] of [[1,1,440],[1,2,515],[2,1,515]]){
  assert.equal(paidNow(r,bill),now)
  assert.equal(r.pending+bill.net-now,now===440?75:0)
 }
+
+// Retry the same district, then switch to an adjacent one. Browsing a
+// quote doesn't count as having met its customer.
+{
+ const seen=[]
+ const ride=new Ride(net,ground)
+ ride.intro=false
+ for(let i=0;i<24;i++){
+  const zone=i<4?0:i%zones.length
+  ride.roundIndex=i<4?0:Math.floor(i/zones.length)
+  ride.reset(zone)
+  const name=ride.customer.name
+  assert(!seen.slice(-8).includes(name))
+  assert.equal(ride.recentCustomers.length,Math.min(i,8))
+  assert.equal(newOrder(ride).customer.name,name)
+  assert(ride.deliver())
+  seen.push(name)
+ }
+ assert(new Set(seen).size>=12)
+}

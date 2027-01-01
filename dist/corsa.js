@@ -217,6 +217,7 @@ function blindEnd(node,from,metres,clearance){
 }
 export class Ride{
  constructor(net,ground,emit=()=>{}){
+  this.recentCustomers=[]
   this.net=net;this.ground=ground;this.emit=emit;this.assist=true;this.tune=[0,0,0,0];this.serial=0;this.reset(0)
  }
  reset(id,free=false,origin=null,order=null,bundle=null){
@@ -256,6 +257,16 @@ export class Ride{
  get approachSpeed(){
   const top=this.maxSpeed+(this.boost?7:0);
   return this.v+min(this.v*.6,6,max(0,top-this.v)*.5)
+ }
+ // Teach the two opening taps only on the scripted straight. A rider
+ // already passing on the opposite side must not be sent across it.
+ get dodgeLesson(){
+  const o=this.warned,h=this.hint
+  if(!this.lessonRoad.length||!o||o.contact||o.spent||!h||h.id!==o.id||
+    h.m<2+max(4,this.v*.75)||!this.lessonRoad.includes(o.e)||cos(o.dir-this.heading)<.9)return ''
+  if(h.kind==='buca'&&this.odometer>22&&this.odometer<76&&h.side>=0)return 'steer'
+  if(h.kind==='lavori'&&this.odometer>83&&this.odometer<140&&h.side<=0)return 'right'
+  return ''
  }
  hazardHint(guided=false){
   const q=this.hint,turn=this.instr;
@@ -1577,6 +1588,12 @@ export class Ride{
   this.pending+=bill.net-this.payout;
   this.pts+=bill.quality*bill.boxes;this.done+=bill.boxes;this.hold=HANDOFF;
   const skill=dropSkill(this);if(skill)bill.skill=skill;
+  // Remember faces across shifts in this session, only after the handoff.
+  const c=this.customer
+  if(!c.guest&&!c.line&&!this.night){
+   this.recentCustomers.push(c.variant)
+   if(this.recentCustomers.length>8)this.recentCustomers.shift()
+  }
   this.emit('drop',bill);return true
  }
  // A satisfied request can offset one minor mistake per shift. It

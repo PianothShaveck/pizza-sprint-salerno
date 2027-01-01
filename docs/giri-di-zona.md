@@ -125,3 +125,46 @@ Con `node tools/gomme.mjs`, 6 itinerari per ognuna delle sette zone. Stessi semi
 | Officina prima della partenza, −1,50 € | 42 | 28 |
 
 La gomma resta utilizzabile a velocità ridotta. La sosta in strada dà una possibilità di completare il turno anche a chi è senza credito. L’officina protegge il tempo disponibile per tenere calda la pizza. Le diverse velocità cambiano anche il traffico incontrato.
+
+### Terzo campione · 54dc15f
+
+Le quattro corse a 390 × 760 si sono chiuse con 12 consegne, nessun errore JavaScript e P95 fra 7,2 e 7,4 ms su PC. In due prove era in corso anche un altro pilota in una finestra separata. Dopo il danno nel centro storico il pilota ha lasciato la gomma sgonfia. Nella corsa successiva a Pastena ha completato la prima tappa al 46% e le tre consegne in 145,7 s. I tempi dipendono anche dal traffico e dai comandi impartiti tra un aggiornamento e il successivo.
+
+Nelle quattro simulazioni di campagna, rispettivamente 43, 43, 41 e 43 incarichi completati, con 26, 23, 26 e 18 obiettivi centrati. I quattro profili hanno acquistato il forno dopo 60–63 minuti di guida simulata, esclusi menu e scene. Le combinazioni di ricambi, scelta al banco e ordine degli incarichi sono diverse fra i profili.
+
+**Preavvisi** con `node test/diagnosi.mjs --misure` e la variante `--misto`. Su 245 turni asciutti a 60 Hz ne sono riusciti 243. I 198 contatti con buche o cantieri hanno avuto almeno 1,15 s di preavviso. Su altre 245 prove a 30 Hz alternando pioggia e asciutto, 245 completamenti e 226 contatti con minimo 1,03 s. Fra gli avvisi totali, compresi quelli senza contatto, 15 e 18 sono rimasti visibili meno di 250 ms. Resta da controllare quanto siano utili questi avvisi brevi.
+
+### Terza revisione indipendente
+
+Gemini Neon ha visto fotogrammi dei due filmati, una selezione delle 19 serie e delle quattro corse, i dati di guida e di campagna, i confronti a parità di percorso e parti del codice. Il materiale è stato esaminato in una nuova conversazione senza comunicare problemi noti né voti precedenti. I voti si riferiscono a `54dc15f`. Le correzioni successive sono state ricontrollate internamente.
+
+| Parametro | Neon | Limite della prova |
+|---|---:|---|
+| Divertimento | NV | Mancano giocatori umani e audio nei filmati |
+| Design | 7,5 | D1–D4 pari a 4, 4, 3, 4. Le simulazioni confrontano due stili di guida |
+| Varietà | 6,5 | Resta riconoscibile lo schema dei tre ordini e della sosta |
+| Direzione artistica | 6 | A1–A4 pari a 3, 3, 3, 3. Espressioni rigide e fondali spogli in periferia |
+| Comandi | NV | Nessuna prova fisica con i pollici |
+| Interfaccia | 6 | Percorsi nei menu osservati, facilità di scoperta da verificare |
+| Salerno | 7 | Giudizio sulle zone campionate, senza riscontro di residenti |
+| Prestazioni | NV | Le misure riguardano il PC |
+| Progressione | 6,5 | Solo struttura e simulazioni. Mancano dati sul ritorno spontaneo |
+| Tutorial | 6,5 | Nessuna prova con principianti |
+
+Nessuna media complessiva. Fra secondo e terzo campione variano le evidenze disponibili e l’interpretazione della scala. Non si può attribuire la variazione dei voti alle sole modifiche del gioco.
+
+Con i ricambi di serie, sui medesimi 174 percorsi e semi, lo sterzo preventivo porta gli obiettivi riusciti da 109 a 134, gli urti da 406 a 214 e le pizze calde da 275 a 363. Con lo sterzo preventivo e tutti i ricambi, 137 obiettivi riusciti, 214 urti e 421 pizze calde. La differenza fra i due tipi di guida è più marcata di quella fra le due configurazioni per gli obiettivi. Da verificare se la spesa per i potenziamenti valga la pena per chi sa già guidare.
+
+| Gravità | Riscontro | Intervento e verifica interna |
+|---|---|---|
+| Media | Istruzione di rientro ancora presente all’urto con i lavori sul Lungomare | La barriera del tutorial è a 1,17 m a sinistra dell’asse. La prova a 60 Hz con tocco sinistro a 55 m e destro a 110 m evita i due ostacoli. Toccando a 134 m si urta la barriera. Ora l’avviso specifica «Lavori», tiene conto del lato di passaggio e si ritira quando resta troppo poco spazio. |
+| Bassa–media | Due pulsanti per aprire Zone | La zona attiva è nel pulsante Consegne. Provati 11 formati e il rientro alla schermata iniziale da Pastena. |
+| Bassa | Titolo dei ricambi tagliato a 568 × 320 | Aumentata la separazione fra sezioni e sfumato il bordo di scorrimento. Controllati il primo riquadro e l’ultimo acquisto. |
+| Bassa | Offerte del parcheggiatore poco leggibili in entrata | Fondo opaco dal primo fotogramma, movimento accorciato. Confrontati ingresso e posa finale sullo scooter rosso. |
+| Trascurabile | Attribuzione visibile nella vetrina dello scooter | Nascosta nella sola vetrina senza città. Rimane nei dialoghi in cui lo sfondo usa OpenStreetMap. |
+
+- In Chrome a 390 × 760, con tocchi simulati e guida in tempo reale, la prima consegna del tutorial è arrivata al 100%, con due schivate e zero urti. Il test di regressione in `test/sosta.mjs` aziona le frecce in risposta agli avvisi a 30, 45, 60 e 90 Hz e controlla anche il caso in cui non si sterza.
+- Per ridurre i volti ripetuti, il gioco considera l’indirizzo e ricorda gli ultimi otto clienti comuni della sessione. Le anteprime non consumano un incontro. Il cast e gli ospiti hanno assegnazioni proprie.
+- Il riepilogo distingue il saldo dal costo della riparazione e, alla consegna, il successo della richiesta del cliente dall’obiettivo di storia. A 7,95 s residui il freno non avvia la riparazione e non può far scadere la tappa per pagare il danno. Ricontrollate 48 combinazioni di mano, comandi e orientamento.
+
+**Verifiche aperte**. Valutare il prezzo del forno con giocatori che investono in officina e con chi risparmia. Le quattro campagne automatiche non giustificano da sole un rincaro. Verificare su smartphone economici il comportamento nei tratti più densi e la leggibilità dei preavvisi più brevi. Restano da migliorare la naturalezza dei volti, la varietà delle soste e le aree meno costruite fuori dal centro.

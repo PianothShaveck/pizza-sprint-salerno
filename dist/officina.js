@@ -153,7 +153,7 @@ export function garage(cfg,tab,sprint=false,proPage=''){
    scooter(bike,cfg.styles?.[id])+'<b>'+bike.name+'</b><span>'+detail+'</span><strong>'+installed+(active?'In uso':ready?'Scegli':icon('lock')+goal)+'</strong></button>'
  }).join('')+'</div>'+(suggestShops?'<p class="center">Anche le pizzerie danno stelle.</p>':'');
  if(readyForChip(cfg))return top+specialty(cfg,sprint)+controllers(cfg,sprint)
- return top+specialty(cfg,sprint)+'<p class="center">Ricambi condivisi</p>'+parts.map(([name,desc,mark],i)=>{
+ return top+specialty(cfg,sprint)+'<p class="center partsTitle">Ricambi condivisi</p>'+parts.map(([name,desc,mark],i)=>{
   const lv=cfg.tune[i],cost=price(cfg,i),full=lv===3;
   return '<button data-act="buy" class="row upgrade '+(full?'maxed':'')+'" data-id="'+i+'" '+(full||cost>cfg.bank?'disabled':'')+'>'+icon(mark)+'<span>'+name+'<small>'+updateDescription(cfg,i)+'</small><em>'+[1,2,3].map(l=>'<i class="'+(lv>=l?'level':'')+'"></i>').join('')+'</em></span><b>'+(full?'MAX':euro(cost))+'</b></button>'
  }).join('')

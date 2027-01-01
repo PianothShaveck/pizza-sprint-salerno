@@ -6,6 +6,27 @@ import {itinerary} from '../dist/itinerari.js'
 import {brakePreview,inBay,parkingBay} from '../dist/sosta.js'
 import {Controls} from '../dist/comandi.js'
 const map=load('salerno'),net=streets(map),ground=field(load('relief')),r=new Ride(net,ground)
+// React to the HUD instead of assuming exact distances for both taps.
+// Once the usable window closes, leave the hazard visible without
+// suggesting a late swerve, including during contact.
+for(const hz of [30,45,60,90])for(const reaction of [0,.5,1,1.7,Infinity]){
+ Math.random=rng(827);r.reset(0)
+ const pad=new Controls(),seen=new Map(),taps=[]
+ for(let i=0;i<hz*20&&r.odometer<210;i++){
+  const cue=r.dodgeLesson
+  if(cue){
+   assert(!r.warned.contact&&r.hint.m>=2+r.v*.75)
+   if(!seen.has(cue))seen.set(cue,i)
+   if(!taps.includes(cue)&&(i-seen.get(cue))/hz>=reaction){
+    taps.push(cue)
+    pad.down(1,cue==='steer'?'left':'right',100);pad.up(1)
+   }
+  }
+  r.step(1/hz,{steer:pad.steering(pad.read(),1/hz,r),gas:true})
+ }
+ assert.deepEqual([...seen.keys()],['steer','right'])
+ assert.equal(r.crashes,reaction===Infinity?2:0)
+}
 let free
 for(const hz of [45,60,90])for(const at of [0,275,302]){
  Math.random=rng(827);r.reset(0)

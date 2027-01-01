@@ -43,10 +43,13 @@ export function hardHole(r){
  if(++s.holes>=limit)damageWheel(r,'buca')
  else if(s.holes===limit-1)r.emit('rim',{count:s.holes,limit})
 }
+// A repair must leave the rider time to continue. The portion already
+// spent holding the brake counts towards the same eight seconds.
+export const repairFits=r=>r.time+r.road.pump>REPAIR_SECONDS+1e-8
 export function pump(r,dt,gas,brake){
  const s=r.road
  if(!s?.flat)return
- if(brake&&r.v<.7&&!s.chase){
+ if(brake&&r.v<.7&&!s.chase&&repairFits(r)){
   s.pump+=dt
   if(s.pump+1e-8>=PUMP_TIME){
    // The previous steps already charged their time. Count only the

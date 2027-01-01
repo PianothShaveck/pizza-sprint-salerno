@@ -10,7 +10,7 @@ import {Workshop} from './carrozzeria.js'
 import {enamel,flagReady} from './smalti.js'
 import {trafficSeconds} from './incroci.js'
 import {SERVICE_COST,repairTyre} from './carriera.js'
-import {PUMP_TIME,REPAIR_SECONDS,potholeLimit,riskAtRed} from './strada.js'
+import {PUMP_TIME,REPAIR_SECONDS,repairFits,potholeLimit,riskAtRed} from './strada.js'
 import {mount,owned,partialBoost} from './centraline.js'
 import {offerAhead} from './bivi.js'
 import {PhysicsClock} from './passo.js'
@@ -313,8 +313,7 @@ function show(next){
  if(next!=='ride')audio.motor(0,false,false);
  if(next==='home'){
   $('#shop').classList.toggle('ready',canBuySkill(config)||projects.some((_,i)=>canFit(config,i))||parts.some((_,i)=>price(config,i)<=config.bank));
-  $('#shop').setAttribute('aria-label','Officina · '+euro(config.bank));$('#place span').textContent=roundName();
-  $('#start').innerHTML=icon('play')+'Consegne'
+  $('#shop').setAttribute('aria-label','Officina · '+euro(config.bank));$('#place').textContent=roundName();
  }
  if(next==='ride'){hud(performance.now());minimapAt=-200}
 }
@@ -329,6 +328,12 @@ function rackOption(){
 // play only a full stop with the brake held can restore the wheel.
 function repairInProgress(){
  return !!(ride.road?.repairPenalty&&!ride.road.flat&&ride.hasFlat())
+}
+const brakeTime=String(PUMP_TIME).replace('.',',')+' s'
+function flatHint(r){
+ if(!repairFits(r))return 'Gomma sgonfia · Manca tempo per riparare'
+ const action=r.road.pump?'Ripara · '+Math.min(99,Math.ceil(100*r.road.pump/PUMP_TIME))+'%':'Gomma sgonfia · Tieni il freno'
+ return action+' (−'+REPAIR_SECONDS+' s)'
 }
 function serviceWheel(){
  if(!ride.hasFlat()||state!=='home'&&!ride.finished)return ''
@@ -527,7 +532,7 @@ function signal(k,value){
    config.flats|=1<<config.bike
    save()
   }
-  warn(value.flat?'Gomma sgonfia · Tieni il freno (−'+REPAIR_SECONDS+' s)':'Gomma riparata · −'+REPAIR_SECONDS+' s',!value.flat)
+  warn(value.flat?flatHint(ride):'Gomma riparata · −'+REPAIR_SECONDS+' s',!value.flat)
   audio.fx(value.flat?'bump':'soft')
   return
  }
@@ -633,7 +638,7 @@ function signal(k,value){
   pace?.deliver(ride,value,obiettivo(ride)===ride.exam.target);
   if(sprint&&ride.done===3)sprint.medal=premia(sprint,sprint.targets);
   clearMeeting();resetReward();resetKeys();audio.fx('drop');$('#hud').classList.add('drop');
-  $('#gain').innerHTML='+'+euro(ride.payout)+(ride.pending?' ora':'')+'<span>'+(value.boxes===2?'Tavolata':ride.customer.name)+' · '+value.quality+'%'+(value.extra?' · ★':'')+'</span>'+
+  $('#gain').innerHTML='+'+euro(ride.payout)+(ride.pending?' ora':'')+'<span>'+(value.boxes===2?'Tavolata':ride.customer.name)+' · '+value.quality+'%'+(value.extra?' · Richiesta ✓':'')+'</span>'+
    (ride.pending?'<span>Alla fine +'+euro(ride.pending)+'</span>':ride.done===3&&ride.payout>value.cash?'<span>Bonus inclusi</span>':'')+
    (value.flat?'<span>Gomma sgonfia · Freno −'+REPAIR_SECONDS+' s</span>':value.reported?'<span>'+(ride.reportZone?'Prossimo turno qui · sosta libera':'Posto liberato')+'</span>':value.freeParking?'<span>Parcheggio gratis</span>':'')+
    (learned?'<span>Officina · '+learned+'</span>':value.maxi?'<span>Maxi +'+euro(PREMIUM)+'</span>':value.skill?'<span>'+value.skill+'</span>':'')+
@@ -735,7 +740,7 @@ function controlsHelp(touch){
    ['home','Fermati al segnaposto rosso','Entro 13 m. Mira al cerchio piccolo per uno stop preciso.'],
    ['pin','P blu gratis','La barra a terra indica dove ti fermerai se freni ora. Verde nella zona di consegna, quattro angoli verdi nella P. A piedi perdi tempo e calore. Nei turni di zona, segnala l’abusivo alla pattuglia per avere la sosta libera al prossimo turno qui.'],
    ['car','Strisce e semafori','Dai la precedenza per recuperare turbo e bonus. Se urti un pedone, fermati subito per aiutarlo. Se scappi rischi di perdere il turno e 5 €. Al rosso rischi 2,50 € e il turbo. Il rischio sale a ogni infrazione. In giro libero non spendi soldi.'],
-   ['spanner','Gomma sgonfia','Buche prese da 54 km/h in su e soste incustodite possono danneggiare la gomma. Da fermo, tieni il freno per 2,5 s. La riparazione costa '+REPAIR_SECONDS+' s di turno. Fuori turno puoi pagare '+euro(SERVICE_COST)+' in officina.'],
+   ['spanner','Gomma sgonfia','Buche prese da 54 km/h in su e soste incustodite possono danneggiare la gomma. Da fermo, tieni il freno per '+brakeTime+'. La riparazione costa '+REPAIR_SECONDS+' s di turno. Fuori turno puoi pagare '+euro(SERVICE_COST)+' in officina.'],
    ['car','Ambulanza','Accosta sul lato indicato, o rallenta se sei già al bordo. Lasciarla passare ricarica il turbo.'],
    ['trophy','Recupero stelle','Se soddisfi almeno una richiesta, per le stelle non conta un urto lieve contro una buca o un bordo. I danni alla pizza restano.'],
    ['clock','Calda da 85%','Urti e ritardo rovinano la pizza. Le richieste dei clienti sono facoltative.'],
@@ -951,8 +956,8 @@ function openPanel(mode){
   const regular=won&&!ride.bundle&&!sprint&&!cup
   const pro=regular&&config.tune.every(n=>n===3)&&config.pro.some(n=>n<3)
   const suggest=regular&&!result?.bike&&config.deliveries>=3&&config.deliveries<9&&!pro
-  const action=pro?row('tests','Collaudi','spanner','<b>'+euro(config.bank)+'</b>'):
-    row('garage','Officina','spanner','<b>'+euro(config.bank)+'</b>')
+  const action=row(pro?'tests':'garage',(pro?'Collaudi':'Officina')+
+   '<small>Saldo '+euro(config.bank)+'</small>','spanner',icon('right'))
   const note=ride.exam?testReport(config,ride,grade):cup?award(config,ride,firstCup,betterCup):sprint?dayScore():ratingDetail(ride)
   content='<div class="scoreSide">'+(won&&!cup&&!sprint?'<div class="star">'+stars(ride.stars)+'</div>':'')+
    '<div class="amount">'+euro(ride.money-ride.pending)+'</div><p class="center">'+safeRound()+' · '+(won?'':ride.done+'/3 · ')+metric(ride.odometer)+'</p>'+
@@ -1414,7 +1419,7 @@ function firstGas(){
 }
 function requestTurbo(){
  if(!modal&&state==='ride'&&ride.road?.flat){
-  flash('Freno da fermo 2,5 s · Costo '+REPAIR_SECONDS+' s',2200,'alert');return
+  flash(repairFits(ride)?'Freno da fermo '+brakeTime+' · Costo '+REPAIR_SECONDS+' s':flatHint(ride),2200,'alert');return
  }
  if(modal||state!=='ride'||pad.read().brake||!ride.turboReady)return;
  firstGas();ride.turbo()
@@ -1506,7 +1511,7 @@ $('#world').addEventListener('webglcontextlost',event=>{event.preventDefault();p
 $('#world').addEventListener('webglcontextrestored',()=>{stage.resize();if(modal==='film'){film.dirty=true;return}if(modal==='styling')workshop.dirty=true;else stage.render(0,state==='home')});
 window.addEventListener('resize',()=>{stage.resize();if(modal==='film'){film.dirty=true;return}if(modal==='styling'){workshop.dirty=true;return}paintAtlas();stage.render(0,state==='home')});
 const lessons={
- right:['#rightKey','Tocca → per rientrare','Tocca → per rientrare'],
+ right:['#rightKey','Lavori · Tocca →','Lavori · Premi →'],
  go:['#gas','Tieni il gas per partire','Tieni ↑ per partire'],
  free:['#gas','Gas · Tieni premuto','Tieni ↑ · Spazio frena'],
  greet:['#voice','Tocca il fumetto per salutare','Clicca il fumetto per salutare'],
@@ -1565,13 +1570,9 @@ function teach(r,stop,curve,turn,nearHazard){
   }else if(r.done===2&&r.seconds<95&&!usedPower&&r.turboReady&&r.v>5&&r.left>125&&!curve&&!r.hint&&!r.light)id='turbo';
   else if(!r.done){
    const d=r.odometer;
-   if(!free&&shop<0&&zone===0&&d>22&&d<76&&r.hint?.kind==='buca'){
-    id='steer'
-   }else if((free||shop>=0||zone!==0)&&d>22&&d<65&&r.v>1&&steerTime<.11&&!nearHazard)id='freeSteer';
-   else if(!free&&shop<0&&zone===0&&d>92&&d<156&&
-    (r.hint?.kind==='lavori'||(r.z-r.e.a.z)*r.e.dx-(r.x-r.e.a.x)*r.e.dz < -2.25)){
-    id='right'
-   }else if(r.bay&&r.range<98&&r.range>Math.max(46,r.v*1.35+r.v*r.v/(2*r.brakes)+8)&&!r.hint&&!nearHazard){
+   if(!free&&shop<0&&zone===0&&r.dodgeLesson)id=r.dodgeLesson;
+   else if((free||shop>=0||zone!==0)&&d>22&&d<65&&r.v>1&&steerTime<.11&&!nearHazard)id='freeSteer';
+   else if(r.bay&&r.range<98&&r.range>Math.max(46,r.v*1.35+r.v*r.v/(2*r.brakes)+8)&&!r.hint&&!nearHazard){
     const b=r.bay,side=(b.z-r.z)*b.dx-(b.x-r.x)*b.dz;
     const straight=r.e.dx*b.dx+r.e.dz*b.dz>.998;
     id=!straight||abs(side)<b.width?'bay':side>0?'bayR':'bayL'
@@ -1697,10 +1698,9 @@ function hud(t,brakeHeld){
  setText($('#speed strong'),Math.round(r.v*3.6));$('#speedbar').style.strokeDashoffset=100-min(100,r.v*100/(r.maxSpeed+7));
  const road=r.road,chase=road?.chase
  const power=$('#power')
- if(power.classList.contains('flat')!==!!road?.flat){
-  power.classList.toggle('flat',!!road?.flat)
-  power.setAttribute('aria-label',road?.flat?'Gomma sgonfia. Tieni premuto il freno da fermo.':'Turbo')
- }
+ power.classList.toggle('flat',!!road?.flat)
+ const label=road?.flat?(repairFits(r)?'Gomma sgonfia. Tieni il freno da fermo per '+brakeTime+'. Costo '+REPAIR_SECONDS+' s.':flatHint(r)):'Turbo'
+ if(power.getAttribute('aria-label')!==label)power.setAttribute('aria-label',label)
  $('#hud').classList.toggle('incident',!!chase)
  $('#hud').classList.toggle('cutaway',chase?.phase==='rescue'||chase?.phase==='caught')
  $('#radar').disabled=!!chase
@@ -1834,7 +1834,7 @@ function hud(t,brakeHeld){
   }else if(road.ttl>0&&!stop&&!road.pump&&!nearHazard){
    hint=road.notice;tone=road.ok?'good':'alert';prompt=''
   }else if(road.flat&&!stop&&!nearHazard&&(r.v<5||r.seconds-road.flatAt<6&&!nearTurn&&!tooFast)){
-   hint=road.pump?'Ripara · '+Math.ceil(100*road.pump/PUMP_TIME)+'% (−'+REPAIR_SECONDS+' s)':'Gomma sgonfia · Tieni il freno (−'+REPAIR_SECONDS+' s)';tone='parking';prompt=''
+   hint=flatHint(r);tone='parking';prompt=''
   }else if(r.light?.color==='red'&&!r.light.won&&r.light.m>10&&!free&&!stop&&(!nearHazard||r.light.m<nearHazard.m)){
    hint='Rosso · Rischio multa '+riskAtRed(r)+'%';tone='rosso'
   }

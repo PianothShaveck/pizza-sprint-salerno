@@ -12,7 +12,9 @@
 #start,#explore{grid-column:2;min-width:clamp(170px,50vw,212px);padding-inline:13px;font-size:clamp(1.35rem,6.1vw,1.66rem)}
 #explore{grid-row:2;border-radius:40px;background:linear-gradient(#89fff0,#38e9d8);border:2px solid #ccfff2;color:#0c334b;font:1.28rem/1 Race;box-shadow:0 4px #0e928e,0 6px 0 2px #122342,0 10px 24px #08163552;height:46px}
 #explore svg{width:24px;height:24px}
-#place{top:auto;bottom:calc(100% + 6px);padding:4px 10px;background:#0b203ad9;border-radius:24px;font-size:.86rem}
+#start{flex-direction:column;gap:2px;padding-block:7px}
+#start span{display:flex;align-items:center;gap:5px}
+#place{font:850 .82rem/1.05 Nun,sans-serif;text-transform:none;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:clamp(124px,38vw,180px)}
 .disc.mini{width:44px;height:44px}
 [data-state=ride] #attrib{pointer-events:none}
 #hud.free #nav{cursor:pointer;pointer-events:auto}
@@ -23,8 +25,8 @@
  #launch{bottom:calc(var(--bottom) + 13px);row-gap:12px}
  #launch .disc.large{width:45px;height:45px}
  #start,#explore{min-width:158px;font-size:1.19rem;min-height:44px;padding:7px 12px}
- #place{bottom:calc(100% + 5px)}
- #place span{max-width:23vw}
+ #start{padding-block:4px}
+ #place{font-size:.75rem;max-width:126px}
  .brand{top:12%;font-size:min(9vw,15vh)}
 }
 @media(max-height:380px){
@@ -176,5 +178,4 @@ body.lookMode #hud{display:none}
 }
 @media(min-aspect-ratio:117/100) and (max-height:380px){
  .brand{top:calc(var(--top) + 47px);font-size:min(8vw,12vh)}
- #place{padding:2px 8px;font-size:.78rem}
 }

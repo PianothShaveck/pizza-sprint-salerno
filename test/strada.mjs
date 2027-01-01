@@ -104,6 +104,15 @@ for(const hz of [30,60,90]){
  assert(Math.abs(budget-r.time-REPAIR_SECONDS)<1e-6)
  assert(Math.abs(trafficSeconds(r)-redClock-PUMP_TIME)<1e-6)
  assert.equal(count('wheel'),1)
+ for(const margin of [-2,0,.1]){
+  start();r.move=true;r.time=REPAIR_SECONDS+margin
+  for(let i=0;i<hz*PUMP_TIME;i++)r.step(1/hz,{brake:true})
+  assert(!r.finished)
+  assert.equal(r.road.flat,margin<=0)
+  assert.equal(r.road.pump,0)
+  assert.equal(count('wheel'),Number(margin>0))
+  assert(Math.abs(r.time-(margin>0?margin:REPAIR_SECONDS+margin-PUMP_TIME))<1e-6)
+ }
 }
 flat=false
 
