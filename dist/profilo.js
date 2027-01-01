@@ -14,6 +14,9 @@ function merge(base,local,next){
   const changed=local[key]^base[key]
   next[key]=(next[key]&~changed)|(local[key]&changed)
  }
+ for(const [id,palette] of local.styles.entries()){
+  if(palette.some((v,i)=>v!==base.styles[id][i]))next.styles[id]=palette.slice()
+ }
  next.played ||= local.played
  next.bestChain=Math.max(next.bestChain,local.bestChain)
  Object.assign(next.found,local.found)

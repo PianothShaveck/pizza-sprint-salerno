@@ -1,3 +1,4 @@
+import {enamel} from './smalti.js'
 import {chips,readyForChip,owned} from './centraline.js'
 import {bikes,parts,price,totalStars,cardCount,unlocked,skills,canBuySkill,activeSkill} from './carriera.js'
 import {icon,euro} from './ui.js'
@@ -6,9 +7,10 @@ const hex=color=>'#'+color.toString(16).padStart(6,'0');
 
 // The workshop shows the same case, fairing, helmet and wheels as the
 // rider. Keep a strong outer contour even on the small unlock banner.
-function scooter(bike){
+function scooter(bike,style){
  const model=Math.max(0,bikes.indexOf(bike));
- const [body,dark,light,,,,helmet]=bike.colors.map(hex);
+ const colors=enamel(bike,style).map(hex);
+ const [body,dark,light,,,,helmet]=colors;
  const cream='#fff2cf',aqua='#57fff0',pink='#ff70db',rim=['#a2bfcd',cream,aqua,'#e5af60','#f9bf53',pink][model];
  const sports=model===2||model===5;
  const path=(d,fill,stroke='none',w=2.6)=>`<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="${w}"/>`;
@@ -25,6 +27,7 @@ function scooter(bike){
    ${disc(0,0,model===1?13:11,rim)+disc(0,0,8,'#243249')+line(spokes,rim,sports?3.5:2)+disc(0,0,3.7,'#e7edf5')}</g>`
  }
  function box(){
+  const [body,dark,light]=colors.length>8?colors.slice(8):colors;
   switch(model){
    case 0:return outline('M10 15H54V40Q54 46 48 46H17Q10 46 10 40Z',body)+
     outline('M12 9H52Q58 9 56 18H8Q6 9 12 9Z',light)+disc(32,32,11,cream)+
@@ -139,14 +142,14 @@ export function garage(cfg,tab,sprint=false,proPage=''){
  if(proPage)return top+proPage;
  const suggestShops=tab&&!sprint&&totalStars(cfg)>=7&&!unlocked(cfg,bikes[3])&&
   !Object.keys(cfg.wins).some(id=>id.startsWith('p'));
- if(tab)return top+'<div class="bikes">'+bikes.map((bike,id)=>{
+ if(tab)return top+'<button class="styleEntry" data-act="styling"><i></i>Personalizza '+bikes[cfg.bike].name+icon('right')+'</button><div class="bikes">'+bikes.map((bike,id)=>{
   const ready=unlocked(cfg,bike),active=cfg.bike===id;
   const goal=bike.stars?bike.stars+' stelle':bike.cards+' cartoline';
   const braking=bike.brake?'+'+Math.round(100*bike.brake/(14.8+cfg.tune[1]*2.15))+'% frenata, ':'';
   const detail=(braking+bike.detail).replaceAll(', ','<br>').replaceAll(' ','\u00a0');
   const installed=!sprint&&cfg.kits[skills[id].key]?icon('bolt'):'';
   return '<button data-act="paint" data-id="'+id+'" class="model '+(active?'active':'')+'" aria-pressed="'+active+'" '+(ready?'':'disabled')+'>'+
-   scooter(bike)+'<b>'+bike.name+'</b><span>'+detail+'</span><strong>'+installed+(active?'In uso':ready?'Scegli':icon('lock')+goal)+'</strong></button>'
+   scooter(bike,cfg.styles?.[id])+'<b>'+bike.name+'</b><span>'+detail+'</span><strong>'+installed+(active?'In uso':ready?'Scegli':icon('lock')+goal)+'</strong></button>'
  }).join('')+'</div>'+(suggestShops?'<p class="center">Anche le pizzerie danno stelle.</p>':'');
  if(readyForChip(cfg))return top+specialty(cfg,sprint)+controllers(cfg,sprint)
  return top+specialty(cfg,sprint)+'<p class="center">Ricambi condivisi</p>'+parts.map(([name,desc,mark],i)=>{

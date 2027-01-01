@@ -1,3 +1,5 @@
+import {Workshop} from './carrozzeria.js'
+import {enamel,flagReady} from './smalti.js'
 import {trafficSeconds} from './incroci.js'
 import {PUMP_TIME,riskAtRed} from './strada.js'
 import {mount,owned,partialBoost} from './centraline.js'
@@ -44,6 +46,7 @@ const {config,save,sync}=profile();
 let cup=null,cupZone=0,cupBack='',firstCup=false,betterCup=false;
 let zoneSelection=null,showChallenges=false;
 let pace=null,department=0,proTab=false,selectedTest=null,grade=0;
+let workshop=null
 let bikeTab=false,result=null,reserved=false;
 const extraReady=()=>reserved&&!cup&&!ride.night&&!free&&!sprint&&!ride.bundle&&canHire(config);
 const pad=new Controls();
@@ -157,7 +160,8 @@ function equip(){
  ride.pro=stock()?null:config.pro;ride.reserveBoost=stock()?0:reserve(config);
  ride.skill=stock()?null:activeSkill(config);
  ride.setup=bikes[model];ride.tune=stock()?[0,0,0,0]:config.tune;
- stage.bike.userData.paint(ride.setup.colors,model);
+ const style=stock()?null:config.styles[model]
+ stage.bike.userData.paint(enamel(ride.setup,style),model,flagReady(config,style?.[4])?style[4]:0);
  stage.bike.userData.cup(cupCount(config),config.livery,ride.pro,ride.reserveBoost)
 }
 equip();
@@ -624,7 +628,7 @@ function openPanel(mode){
  }
  if(mode==='garage'||mode==='zones'){sync();album.count()}
  if(mode==='album'&&modal!=='sight'&&modal!=='album')albumReturn=modal;
- if(mode==='garage'&&modal!=='garage'&&modal!=='testRoad')returnTo=modal;
+ if(mode==='garage'&&modal!=='garage'&&modal!=='testRoad'&&modal!=='styling')returnTo=modal;
  if(mode==='gps'&&modal!=='gps')view=null;
  const inSettings=modal==='options'&&mode==='options'
  const scroll=inSettings?$('#card').scrollTop:0
@@ -633,6 +637,14 @@ function openPanel(mode){
  const title=$('#heading'),body=$('#body'),card=$('#card');
  $('#panel').hidden=false;card.scrollTop=0;card.className='';
  $('[data-act=close]').hidden=false;let content='';
+ if(mode==='styling'){
+  card.className='atelier';title.textContent=bikes[config.bike].name
+  document.body.classList.add('styling')
+  workshop??=new Workshop(stage)
+  workshop.open(body,config,cupCount(config),reserve(config),()=>audio.fx('tap'))
+  workshop.render()
+  return
+ }
  if(mode==='arrest'){
   title.textContent='Carcere di Fuorni'
   body.innerHTML='<div class="custody" aria-hidden="true"><i></i></div><p class="center">Fuga dopo l’investimento<br>'+(free?'Giro interrotto':('Turno interrotto'+(ride.road.arrest?' · −'+euro(ride.road.arrest):'')))+'</p>'+
@@ -799,6 +811,10 @@ function paintAtlas(){
  }
 }
 function close(){
+ if(modal==='styling'){
+  document.body.classList.remove('styling')
+  equip();stage.render(0,state==='home');openPanel('garage');return
+ }
  if(modal==='testRoad'){openPanel('garage');return}
  if(modal==='event'){openPanel('cup');return}
  if(modal==='cup'){openPanel(cupBack);return}
@@ -839,6 +855,17 @@ document.addEventListener('click',async e=>{
  }
  audio.enable();audio.fx('tap');
  switch(a){
+  case 'styling':
+   if(modal==='garage'&&inWorkshop()){sync();openPanel('styling')}
+   break
+  case 'applyStyle':
+   if(modal==='styling'){
+    sync()
+    config.styles[workshop.id]=workshop.draft.slice()
+    config.livery=false
+    save();audio.fx('bonus');close()
+   }
+   break
   case 'night':
    if(modal==='zones'&&config.deliveries>=3){
     zone=4;free=false;shop=-1;origin=null;
@@ -1189,8 +1216,8 @@ function pause(){resetKeys();if(modal==='look')close();if(!modal&&state==='ride'
 document.addEventListener('visibilitychange',()=>{audio.setActive(!document.hidden);if(document.hidden)pause()});
 window.addEventListener('blur',pause);
 $('#world').addEventListener('webglcontextlost',event=>{event.preventDefault();pause()});
-$('#world').addEventListener('webglcontextrestored',()=>{stage.resize();stage.render(0,state==='home')});
-window.addEventListener('resize',()=>{stage.resize();paintAtlas();stage.render(0,state==='home')});
+$('#world').addEventListener('webglcontextrestored',()=>{stage.resize();if(modal==='styling')workshop.dirty=true;else stage.render(0,state==='home')});
+window.addEventListener('resize',()=>{stage.resize();if(modal==='styling'){workshop.dirty=true;return}paintAtlas();stage.render(0,state==='home')});
 const lessons={
  right:['#rightKey','Tocca → per rientrare','Tocca → per rientrare'],
  go:['#gas','Tieni il gas per partire','Tieni ↑ per partire'],
@@ -1510,6 +1537,7 @@ function hud(t,brakeHeld){
 const timer=new PhysicsClock();
 let avg=0,frames=0;
 function frame(time){
+ if(modal==='styling'){workshop.render();latest=time;requestAnimationFrame(frame);return}
  let delta=(time-latest)/1000;
  if(modal==='look'&&!document.hidden){
   if(delta>=(stage.cpu?1/26:1/50)){stage.render(min(.07,delta),false);look.guide(time);latest=time}

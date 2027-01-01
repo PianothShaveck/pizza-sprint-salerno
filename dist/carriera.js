@@ -1,3 +1,4 @@
+import {readStyles} from './smalti.js'
 import {restoreChips} from './centraline.js'
 import {restoreTests} from './collaudi.js'
 import {skills,slalomAction} from './specialita.js';
@@ -92,7 +93,7 @@ export function earnStars(cfg,id,ride){
 const int=(n,cap=1e9)=>Number.isSafeInteger(n)&&n>=0?Math.min(n,cap):0;
 export function restore(raw){
  const cfg={sound:true,music:true,oneHand:false,leftHand:false,bigKeys:false,dusk:false,rain:false,assist:true,far:false,stars:{},best:{},wins:{},played:false,
-  mastery:{},kits:{},flats:0,patrolled:0,entries:0,crowns:0,cupTimes:{},livery:false,
+  mastery:{},kits:{},styles:readStyles(),flats:0,patrolled:0,entries:0,crowns:0,cupTimes:{},livery:false,
   chips:0,chip:0,times:Array(28).fill(0),pro:[0,0,0,0],bank:0,tune:[0,0,0,0],guide:true,tourTraffic:true,tourPeople:true,tourGuide:true,ghost:true,school:0,found:{},foto:{},visits:{},bike:0,deliveries:0,bestChain:0,perfect:0,requests:0};
  let old;
  try{old=JSON.parse(raw)}catch{return cfg}
@@ -101,6 +102,7 @@ export function restore(raw){
   if(typeof cfg[key]==='boolean'&&typeof old[key]==='boolean')cfg[key]=old[key];
   if(typeof cfg[key]==='number')cfg[key]=int(old[key])
  }
+ cfg.styles=readStyles(old.styles);
  cfg.flats=int(old.flats,63);
  cfg.patrolled=int(old.patrolled,127);
  cfg.tune=cfg.tune.map((_,i)=>int(old.tune?.[i],3));
