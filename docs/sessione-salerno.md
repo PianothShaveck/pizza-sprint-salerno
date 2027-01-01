@@ -85,3 +85,41 @@ Sul sito pubblico `5b23415` Chrome ha raggiunto via ricerca sette luoghi, fra cu
 La registrazione ha evidenziato due problemi ulteriori. Alla sosta il pulsante indicava 4,90 € e la ricevuta 4,40 € immediati. I 50 centesimi di premio si sarebbero aggiunti soltanto a turno completato. Su `529bf74` il preventivo e l’accredito condividono il calcolo, compresi i premi in sospeso all’ultima porta. Riprodotti in Chrome entrambi i pulsanti con 50 centesimi di premio simulato, gli importi immediati corrispondono alla ricevuta. In orizzontale il pannello poteva nascondere il parcheggiatore sulla sinistra. Ora la camera lo inquadra a destra delle opzioni. Verificati 14 formati con margini di sicurezza, compresa la variante con lato di arrivo imposto nel test.
 
 L’ultima coppia di esami usa la versione congelata `753c8b4`. La misura della copia offline, la ripartenza ai due cantieri e i ritocchi alla sosta sono successivi alla raccolta di quel materiale.
+
+## Terzo esame e limiti del confronto
+
+Due nuovi incarichi Antigravity, entrambi eseguiti da `gemini-4-neon-high`. Per la scheda `fx21zn` il revisore dichiara di aver esaminato oltre 100 immagini, fotogrammi dei due filmati, sorgenti e risultati delle simulazioni. L’esame separato `pk65hr` cerca difetti puntuali sulla stessa versione senza assegnare voti.
+
+| Parametro | b9a5f42 | 7bbcea6 | 753c8b4 |
+| --- | ---: | ---: | ---: |
+| Divertimento | NV | NV | NV |
+| Design e profondità | 6 | 7 | 8 |
+| Varietà | 6 | 6 | 6 |
+| Direzione artistica | 6 | 6 | 6 |
+| Comandi e UX mobile | NV | NV | NV |
+| Chiarezza e navigazione | 5,5 | 5,5 | 5,5 |
+| Identità geografica | 6,5 | 6,5 | 6,5 |
+| Prestazioni e stabilità | NV | NV | NV |
+| Progressione e ritorno | NV | NV | 6,5* |
+| Tutorial e apprendimento | NV | NV | NV |
+
+Il terzo giudice assegna 4, 4, 4, 4 alle quattro domande di design e 3, 3, 3, 3 a quelle artistiche. Cita frenata, stime alla sosta e vantaggi della guida precisa. Il giudice di dettaglio mette in luce i limiti di quelle scelte. L’asterisco segnala un cambio nel modo di applicare la scala. Il 6,5 valuta la struttura dei premi sulla base di 480 turni simulati e 291 collaudi. Mancano ancora prove del ritorno nei giorni successivi. La differenza da NV non indica un aumento. Mancano inoltre una prova del primo avvio con principianti, l’audio nelle registrazioni e misure su dispositivi fisici. Nessun voto complessivo calcolato.
+
+### Rilievi puntuali e seguito
+
+| Rilievo di Neon | Gravità | Esito dopo l’esame |
+| --- | --- | --- |
+| 1. Pagare tende a salvare stelle, effetto della pattuglia nascosto | Alta | Su 49 coppie pagare vince 7 volte per stelle con 42 pareggi, 28 per denaro contro 21. Segnala esplicita il beneficio futuro prima del tocco. Confermato a 320 × 568. Rimane uno squilibrio fra denaro e stelle. |
+| 2. Ricambi oltre il bauletto poco redditizi | Alta | Aperto. Con lo stesso pilota su 49 percorsi il mezzo completo riduce il tempo di 2,5 s rispetto al solo bauletto, ma incassa 0,01 € in meno per turno. I quattro ricambi arrivano ancora al massimo in circa 10–15 turni. Verificare l’utilità delle specializzazioni con persone che hanno finito la prima progressione. |
+| 3. Frenare a ogni buca riduce urti e incasso | Media | Su 49 coppie, 1,06 urti in meno e 2,63 € in meno per turno. Il messaggio ora indica anche la schivata. Il costo in tempo della guida prudente resta da bilanciare. |
+| 4. Turbo in rettilineo poco remunerativo | Media | Il confronto su 70 percorsi conferma che il guadagno di tempo spesso costa stelle. Da provare un’indicazione di uscita dal turbo all’avvicinarsi del traffico. |
+| 5. Bordo del gas sovrapposto al freno nel comando unico | Media | Evidenziazione interna al pedale e gesto verso l’alto mostrato già in partenza. La separazione fra sterzo e gesto verticale va provata su vetro. |
+| 6. Tagli dello scooter e stacco dall’anteprima | Media | Aperto soprattutto nei vicoli, dove camera sul portone e punto di guida possono essere distanti. |
+| 7. Preavvisi brevi coperti da Rallenta | Media | L’ostacolo vicino ha precedenza su Rallenta. Restano alcuni preavvisi inferiori a 0,8 s nella simulazione. |
+| 8. Vie anonime con etichette incoerenti | Bassa | Usato il riferimento di zona della mappa entro 550 m, altrimenti Salerno. Coperti Mercatello, Pastena e tratto distante. |
+| 9. Prezzo nascosto alla conferma e statistiche perse | Bassa | La conferma mantiene il prezzo e a livello massimo restano velocità, frenata, curva e protezione. Verificati acquisto, seconda installazione e persistenza. |
+| 10. Targhe stirate, colori di Ciro e muro al Museo Città Creativa | Bassa | Ricalcolate le dimensioni delle targhe e rivisti San Giorgio e San Lorenzo. Cambiati i colori di Ciro. Restano la fessura al museo e compenetrazioni segnalate anche al Palazzo delle Poste. |
+| 11. Inversioni GPS e costo delle deviazioni | Media | Aperto. Il ritiro migliora il ricavo medio di 1,09 € ma in 32 casi su 96 il ricavo scende. Va chiarito il rischio prima di svoltare e verificato lo spazio per le inversioni. |
+| 12. Modelli del parcheggiatore ricreati al cambio | Bassa | Riutilizzo delle tre varianti su richiesta. Il codice precedente creava risorse a ogni cambio. La telemetria da sola non dimostrava una crescita continua. |
+
+Le modifiche successive alla scheda sono verificate internamente. La priorità per la prossima sessione è capire con giocatori veri quali ricambi cambiano il modo di affrontare i percorsi e dove ricominciano a ripetersi gli eventi. Seguono la leggibilità delle funzioni secondarie e le transizioni fra vista del luogo e strada.
